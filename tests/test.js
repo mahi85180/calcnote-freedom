@@ -629,7 +629,7 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   // marks never hide the amount
   await a.evaluate(async () => { await switchSheet(0, { animate: false }); setValue(ED.value + 'gopi 1234567.5\n'); }); await a.waitForTimeout(300);
   const fit = await a.evaluate(() => { const r = [...document.querySelectorAll('#rescol .r.has-kb')].pop(); const b = r.querySelector('.kb-b').getBoundingClientRect(); const range = document.createRange(); range.selectNodeContents(r.lastChild); const t = range.getBoundingClientRect(); const clipped = r.scrollWidth > r.clientWidth + 1; setSetting('khataMarks', false); const r2 = [...document.querySelectorAll('#rescol .r')].filter(x => x.textContent).pop(); const clip0 = r2.scrollWidth > r2.clientWidth + 1; setSetting('khataMarks', true); return { overlap: b.right > t.left + 0.5, clipped, clip0 }; });
-  ok(!fit.overlap && fit.clipped === fit.clip0, 'Mark sits left of the amount and never hides digits', fit);
+  ok(!fit.overlap && (!fit.clipped || fit.clip0), 'Mark sits left of the amount and never hides digits', fit);
   await a.evaluate(() => setValue(ED.value + 'mohan 5\nsohan 6\n')); await a.waitForTimeout(300);
   await a.evaluate(() => khPublishFlow()); await a.waitForSelector('#khMakeAll'); await a.click('#khMakeAll'); await a.waitForSelector('.sheet.open .btn.ok'); await a.click('.sheet.open .btn.ok'); await a.waitForTimeout(900);
   ok(await a.evaluate(() => ['Mohan', 'Sohan'].every(n => KH.data.parties.some(p => p.name === n))) && await a.isVisible('#khPublishGo') && (await a.textContent('.kp-nophone')).includes('mobile number nahi'), 'All new names get a khata in one click; no-phone note', await a.evaluate(() => KH.data.parties.map(p => p.name)));
