@@ -13,6 +13,10 @@ Every push to `main` builds a new APK automatically (see the **Actions** tab).
 
 ## ✨ Features
 
+- **v4.0 – professional look** – one calm design across the app (brand blue from the icon, line icons instead of emoji, light settings pages, proper dark mode), faster typing in very long notes (the calculation restarts just above the edited line), long khata lists load in parts.
+- **Edit / delete any khata entry** – also entries that came from a note (that note line is then marked ⊘ / ✓ and is never published again), long-press to select many and delete together (with Undo), "Delete ki gayi entries" to bring one back, and **Naye sire se shuru** – the owner can clear the whole khata in one go (carry balances forward as opening balance, or everything to zero, or remove the khata too), with a full copy kept for "Reset wapas lein".
+- **Bank-style statement PDF** – header strip, party statement title, phone and period, a box with Opening balance / Total Debit / Total Credit / Net balance (Dr / Cr), entries table with tinted Debit and Credit columns and running balance, Grand Total, UPI QR and "Report Generated" footer. The khata picture and the note PDF use the same layout.
+
 - **Worker mode** – hand the phone to a worker: owner PIN (+ recovery code), 26 permissions you switch on/off (new entries, changing old lines, notes, tabs, khata, balances, publish, messages, manual entries, undo, reports, history, recycle bin, backup, settings…), old lines locked, every entry remembers who made it, activity log of what the worker did or tried.
 
 - **PDF** – any note (one tab or all tabs) and any khata report as an A4 PDF; "Sabka baaki" PDF. **Customer link** – every SMS / WhatsApp can carry a link: the customer sees their whole hisaab, a **Pay** button (PhonePe / GPay / Paytm / any UPI) and a UPI QR. The data travels inside the link (after #), nothing is stored on a server; the page is `docs/k/` (needs GitHub Pages on). UPI QR also on khata pictures and PDFs.

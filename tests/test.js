@@ -192,7 +192,7 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   await p.evaluate(() => shareImage()); await p.waitForTimeout(400);
   [dl] = await Promise.all([p.waitForEvent('download'), p.click('#btnDownload')]); fs.copyFileSync(await dl.path(), path.join(OUT, 'share_small.png'));
   ok(await p.evaluate(() => imageRows().find(r => r.type === 'item').text) === 'vfc 9', 'Image keeps the number after the item (vfc 9)');
-  ok(await p.$eval('#mirror .ml.dl .dmark', e => getComputedStyle(e).backgroundColor) === 'rgb(255, 241, 118)' && await p.$eval('#mirror .ml.dl', e => getComputedStyle(e).textAlign) === 'center', 'Date centred with yellow highlighter');
+  ok(await p.$eval('#mirror .ml.dl .dmark', e => getComputedStyle(e).backgroundColor) === 'rgb(228, 235, 255)' && await p.$eval('#mirror .ml.dl', e => getComputedStyle(e).textAlign) === 'center', 'Date centred with soft blue highlighter');
   await p.evaluate(() => setSetting('dateHl', 'pink'));
   ok(await p.$eval('#mirror .ml.dl .dmark', e => getComputedStyle(e).backgroundColor) === 'rgb(248, 187, 208)', 'Highlighter colour can be changed');
   await p.evaluate(() => setSetting('dateHl', 'yellow'));
@@ -932,6 +932,98 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   ok(await w.evaluate(() => { const s = Object.assign({}, settings); WORKER_KEYS.forEach(k => delete s[k]); return !('ownerHash' in s); }), 'Owner PIN never goes into a settings export');
   ok(errs10.length === 0, 'No JS errors (worker mode)', errs10);
   await wc.close();
+  }
+
+  // 21. Khata: edit / delete any entry (also from notes), select many, owner reset, restore, statement PDF
+  {
+  const xc = await mk(); const x = await xc.newPage(); x.setDefaultTimeout(8000); const errs11 = [];
+  x.on('pageerror', e => errs11.push(e.message));
+  await x.goto('https://app.local/'); await ready(x);
+  await x.evaluate(async () => { window.openLink = () => {}; for (const n of ['Gopi', 'Suri']) await khUpsertParty({ name: n, phone: '9876543210' }); await createFile('Shop', ['18/12/2026', 'gopi 100', 'suri 50', 'gopi 100', '', '19/12/2026', 'gopi 30', '']); await new Promise(r => setTimeout(r, 300)); await khApplyPlan(khPlan()); });
+  const gid = await x.evaluate(() => khResolve('gopi').id);
+  await x.evaluate(() => openKhata()); await x.waitForSelector('.kk-row'); await x.evaluate(id => khOpenParty(id), gid); await x.waitForSelector('.page[data-page=kparty] .kk-e');
+  // delete a note entry from the khata → the note line is "done" (⊘), never published again
+  await x.click('.page[data-page=kparty] .kk-e'); await x.waitForSelector('#khDelEntry'); ok(await x.isVisible('#khEditEntry'), 'Note entry can be edited / deleted in the khata');
+  await x.click('#khDelEntry'); await x.waitForTimeout(500);
+  ok(await x.evaluate(id => khBalance(id), gid) === 200 && await x.evaluate(() => khPlan().count) === 0, 'Deleting a note entry: balance drops, nothing to publish again', await x.evaluate(() => khPlan().count));
+  await x.evaluate(() => closeAllPages()); await x.waitForTimeout(400); await x.evaluate(() => render(true));
+  ok(await x.evaluate(() => [...document.querySelectorAll('.kb-b')].map(b => b.className.split(' ')[1]).includes('del')), 'Note line shows ⊘ (deleted in khata)');
+  // edit a note entry in the khata → khata value wins, the note line shows ✓
+  await x.evaluate(async () => { const e = KH.data.entries.find(z => !z.deleted && z.partyId === khResolve('suri').id); khEntryForm({ entry: e }); });
+  await x.waitForSelector('#khEntrySave'); await x.fill('.sheet.open input[inputmode=decimal]', '75'); await x.click('#khEntrySave'); await x.waitForTimeout(500); await x.evaluate(() => { if (Sheet.isOpen) Sheet.close(); });
+  ok(await x.evaluate(() => khBalance(khResolve('suri').id)) === 75 && await x.evaluate(() => khPlan().count) === 0, 'Editing a note entry in the khata keeps the khata value (no re-publish)');
+  await x.evaluate(() => { ED.value = ED.value.replace('suri 50', 'suri 55'); ED.dispatchEvent(new Event('input')); }); await x.waitForTimeout(300);
+  ok(await x.evaluate(() => { const p = khPlan(); return p.changes.length === 1 && p.adds.length === 0; }), 'Changing that note line later → a normal change again');
+  await x.evaluate(async () => { await khApplyPlan(khPlan()); });
+  ok(await x.evaluate(() => khBalance(khResolve('suri').id)) === 55, 'Republished from the note: 55');
+  // select many + delete + undo
+  await x.evaluate(() => openKhata()); await x.waitForSelector('.kk-row'); await x.evaluate(id => khOpenParty(id), gid); await x.waitForSelector('.page[data-page=kparty] .kk-e');
+  await x.dispatchEvent('.page[data-page=kparty] .kk-e', 'contextmenu'); await x.waitForSelector('.kk-selbar');
+  await x.click('.kk-selall'); await x.waitForTimeout(200);
+  ok((await x.textContent('.kk-selbar b')).startsWith('2'), 'Long-press → select mode, select all', await x.textContent('.kk-selbar b'));
+  await x.click('#khSelDel'); await x.waitForSelector('.sheet.open .btn.danger'); await x.click('.sheet.open .btn.danger'); await x.waitForTimeout(500);
+  ok(await x.evaluate(id => khBalance(id), gid) === 0, 'Selected entries deleted together');
+  await x.click('#toast .tact'); await x.waitForTimeout(500);
+  ok(await x.evaluate(id => khBalance(id), gid) === 200, 'Undo brings them back');
+  // restore from "Delete ki gayi entries"
+  await x.evaluate(id => khTrashSheet(khParty(id)), gid); await x.waitForSelector('.sheet.open .kb-rrow .chip'); await x.click('.sheet.open .kb-rrow .chip'); await x.waitForTimeout(400);
+  ok(await x.evaluate(id => khBalance(id), gid) === 230, 'Deleted entry restored from the list');
+  await x.evaluate(() => Sheet.close()); await x.waitForTimeout(300);
+  // statement PDF in the bank layout
+  const st = await x.evaluate(id => { KHU.rep = { pid: id, period: 'all', from: '', to: '', q: '' }; const sp = khStatementSpec(khParty(id), khReportData()); return { head: sp.head[0], sum: sp.summary.map(z => z.label), cols: sp.cols.map(c => c.label), net: sp.summary[3].value, rows: sp.rows.length, total: sp.total.cells.map(c => c.t) }; }, gid);
+  ok(st.head === 'Gopi Statement' && st.cols.join() === 'Date,Details,Debit(-),Credit(+),Balance' && st.net === '230 Dr' && st.total[0] === '230' && st.rows === 3, 'Statement: header, summary, columns, Dr balance, grand total', st);
+  const pages = await x.evaluate(id => khReportPdfPages(khParty(id), khReportData()).length, gid);
+  ok(pages === 1, 'Statement PDF builds');
+  // owner-only reset: carry balances forward, old note lines stay done, undo restores everything
+  await x.evaluate(() => closeAllPages()); await x.waitForTimeout(300);
+  await x.evaluate(() => khResetAll()); await x.waitForSelector('#khResetGo');
+  await x.click('#khResetGo'); ok(await x.isVisible('#khResetGo'), 'Reset needs the word DELETE');
+  await x.fill('#khResetWord', 'delete'); await x.click('#khResetGo'); await x.waitForTimeout(600);
+  ok(await x.evaluate(() => KH.data.entries.every(e => e.deleted) && khBalance(khResolve('gopi').id) === 230 && khParty(khResolve('gopi').id).opening === 230), 'Reset (carry forward): entries cleared, balance becomes opening');
+  ok(await x.evaluate(() => khPlan().count) === 0, 'Old note lines are not published again after reset');
+  await x.evaluate(() => khUndoReset(true)); await x.waitForTimeout(500);
+  ok(await x.evaluate(() => KH.data.entries.filter(e => !e.deleted).length === 4 && khParty(khResolve('gopi').id).opening === 0), 'Reset can be undone');
+  // worker cannot reset
+  await x.evaluate(() => { settings.workerOn = true; settings.ownerHash = 'x'; W.owner = false; khResetAll(); }); await x.waitForTimeout(300);
+  ok(await x.evaluate(() => !document.querySelector('#khResetGo')), 'Worker cannot reset the khata (owner PIN asked)');
+  await x.evaluate(() => { Sheet.close(); settings.workerOn = false; settings.ownerHash = ''; });
+  ok(errs11.length === 0, 'No JS errors (khata edit / reset)', errs11);
+  await xc.close();
+  }
+
+  // 22. Publishing stress: random edits across tabs, every publish must match the note exactly
+  {
+  const fc = await mk(); const f = await fc.newPage(); const errs12 = []; f.on('pageerror', e => errs12.push(e.message));
+  await f.goto('https://app.local/'); await ready(f);
+  const res = await f.evaluate(async () => {
+    let s = 7; const rnd = () => { s = (s * 1103515245 + 12345) % 2147483648; return s / 2147483648; }; const pick = a => a[Math.floor(rnd() * a.length)];
+    const names = ['Gopi', 'Suri Lal', 'Ramesh', 'Om']; for (const n of names) await khUpsertParty({ name: n });
+    const amt = () => pick(['50', '120+70', '12*3', '5.5', '1,200', '-30', '0', '99/3']);
+    const dates = ['15/12/2026', '16/12/2026', '17 Dec 2026', '2026-12-18'];
+    const line = () => rnd() < 0.12 ? pick(dates) : rnd() < 0.06 ? pick(['chai 20', '', 'total', 'nobody 40']) : pick(names).toLowerCase() + ' ' + amt();
+    await createFile('F', [pick(dates), line(), line(), line()]); await new Promise(r => setTimeout(r, 200));
+    const tick = () => new Promise(r => setTimeout(r, 0)); const bad = [];
+    for (let it = 0; it < 220; it++) {
+      let L = ED.value.split('\n'); const op = pick(['ins', 'ins', 'del', 'amt', 'name', 'dup', 'date', 'move', 'tab', 'switch']); const i = Math.floor(rnd() * Math.max(1, L.length));
+      if (op === 'ins') L.splice(i, 0, line()); else if (op === 'del' && L.length > 1) L.splice(i, 1);
+      else if (op === 'amt' && / [\d,.+*/\-]+$/.test(L[i] || '')) L[i] = L[i].replace(/ [\d,.+*/\-]+$/, ' ' + amt());
+      else if (op === 'name') { const m = (L[i] || '').match(/ [\d,.+*/\-]+$/); if (m) L[i] = pick(names).toLowerCase() + m[0]; }
+      else if (op === 'dup') L.splice(i, 0, L[i] || ''); else if (op === 'date') { const j = L.findIndex(z => parseDateLine(z)); if (j >= 0) L[j] = pick(dates); }
+      else if (op === 'move' && L.length > 2) { const [z] = L.splice(i, 1); L.splice(Math.floor(rnd() * L.length), 0, z); }
+      ED.value = L.join('\n'); ED.dispatchEvent(new Event('input'));
+      if (op === 'tab' && state.sheets.length < 3) { await addSheet(); ED.value = [pick(dates), line(), line()].join('\n'); ED.dispatchEvent(new Event('input')); }
+      if (op === 'switch' && state.sheets.length > 1) showSheet((state.sheetIdx + 1) % state.sheets.length);
+      await tick(); if (rnd() < 0.5) continue;
+      await khApplyPlan(khPlan());
+      const want = []; state.sheets.forEach(sh => { const items = khSheetItems(sh, sh.text.split('\n'), sh === state.sheets[state.sheetIdx] ? state.calc : khCalc(sh.text)); for (const z of items) if (z.party && !z.err && !z.zero && !z.ignored) want.push([z.party.id, z.date, z.amount, z.effect].join('|')); });
+      const have = KH.data.entries.filter(e => !e.deleted && e.src && e.src.fileId === state.fileId && !e.src.detached).map(e => [e.partyId, e.date, e.amount, e.effect].join('|'));
+      want.sort(); have.sort(); if (JSON.stringify(want) !== JSON.stringify(have) || khPlan().count) { bad.push({ it, op }); break; }
+    }
+    return { bad, n: KH.data.entries.length };
+  });
+  ok(!res.bad.length && res.n > 20, 'Random edits in 3 tabs → khata always matches the note exactly', res);
+  ok(errs12.length === 0, 'No JS errors (publishing stress)', errs12);
+  await fc.close();
   }
 
   await browser.close();

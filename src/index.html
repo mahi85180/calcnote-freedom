@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#66BB6A">
+<meta name="theme-color" content="#2F5BEA">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="CalcNote Freedom">
@@ -14,20 +14,20 @@
 <link rel="manifest" href="manifest.webmanifest">
 <style>
 :root{
-  --primary:#66BB6A; --strong:#2E7D32; --on-primary:#fff;
-  --bg:#F3F9F3; --surface:#FFFFFF; --surface-2:#EDF3ED; --sidebar:#F7FAF4;
-  --text:#1B1F1C; --text-2:#5F6A62; --text-3:#98A29A;
-  --res:var(--text); --res-muted:#7E8A80; --res-agg:#1565C0; --neg:#D32F2F;
-  --op:#E69100; --fn:#1976D2; --com:#9AA39C;
-  --row-border:rgba(0,0,0,.07); --divider:#C9DEC9;
-  --row-active:color-mix(in srgb,var(--primary) 14%,var(--bg));
-  --total-bg:color-mix(in srgb,var(--primary) 30%,#fff); --total-text:color-mix(in srgb,var(--strong) 85%,#000);
-  --keypad-bg:#E7ECE8; --key-bg:#FFFFFF; --key-text:#263238;
-  --key-op-bg:color-mix(in srgb,var(--primary) 20%,#fff); --key-op-text:var(--strong);
-  --key-fn-bg:#E3EEFB; --key-fn-text:#1565C0; --key-cu-bg:#FFF3E0; --key-cu-text:#E65100;
-  --key-nav-bg:#F1F3F2; --key-danger-bg:#FFE5E5; --key-danger-text:#C62828;
-  --border:#D5DDD6; --overlay:rgba(0,0,0,.45); --danger:#D32F2F;
-  --shadow:0 10px 30px rgba(0,0,0,.18);
+  --primary:#2F5BEA; --strong:#1D3FB0; --on-primary:#fff;
+  --bg:#F4F6FA; --surface:#FFFFFF; --surface-2:#EEF1F6; --sidebar:#FFFFFF;
+  --text:#0F172A; --text-2:#475569; --text-3:#94A3B8;
+  --res:var(--text); --res-muted:#64748B; --res-agg:var(--strong); --neg:#DC2626;
+  --op:#E69100; --fn:#2563EB; --com:#94A3B8;
+  --row-border:rgba(15,23,42,.06); --divider:#E2E8F0;
+  --row-active:color-mix(in srgb,var(--primary) 8%,var(--bg));
+  --total-bg:var(--surface); --total-text:var(--text);
+  --keypad-bg:#E8ECF2; --key-bg:#FFFFFF; --key-text:#0F172A;
+  --key-op-bg:color-mix(in srgb,var(--primary) 11%,#fff); --key-op-text:var(--strong);
+  --key-fn-bg:#EEF2F7; --key-fn-text:#334155; --key-cu-bg:#FFF4E5; --key-cu-text:#B45309;
+  --key-nav-bg:#F1F4F8; --key-danger-bg:#FDECEC; --key-danger-text:#B91C1C;
+  --border:#E2E8F0; --overlay:rgba(15,23,42,.45); --danger:#DC2626;
+  --shadow:0 12px 32px rgba(15,23,42,.16); --radius:14px;
   --font-size-editor:20px; --lh:1.6; --editor-font:system-ui,'Segoe UI',Roboto,sans-serif; --editor-style:normal;
   --row-h:calc(var(--font-size-editor) * var(--lh));
   --result-width:36%; --num-w:34px; --key-h:50px; --ed-top:4px;
@@ -39,20 +39,20 @@
   color-scheme:light;
 }
 html[data-theme="dark"],html[data-theme="black"]{
-  --bg:#171A18; --surface:#20241F; --surface-2:#2A2F2B; --sidebar:#1B1E1C;
-  --text:#E6EAE7; --text-2:#A3ADA5; --text-3:#6E7870;
-  --res-muted:#8E998F; --res-agg:#64B5F6; --fn:#64B5F6; --com:#6E7870; --neg:#EF7A77;
-  --row-border:rgba(255,255,255,.07); --divider:#343B35;
-  --row-active:color-mix(in srgb,var(--primary) 16%,var(--bg));
-  --total-bg:color-mix(in srgb,var(--primary) 26%,#111); --total-text:#E8F5E9;
-  --keypad-bg:#1C1F1D; --key-bg:#2D322E; --key-text:#F1F4F2;
-  --key-op-bg:color-mix(in srgb,var(--primary) 30%,#222); --key-op-text:#fff;
-  --key-fn-bg:#1D3550; --key-fn-text:#90CAF9; --key-cu-bg:#4A3218; --key-cu-text:#FFCC80;
-  --key-nav-bg:#262A27; --key-danger-bg:#4A2426; --key-danger-text:#FFCDD2;
-  --border:#3A403C; --overlay:rgba(0,0,0,.6); --danger:#EF5350; --shadow:0 10px 30px rgba(0,0,0,.5);
+  --bg:#000000; --surface:#000000; --surface-2:#141414; --sidebar:#000000;
+  --text:#E6EAF0; --text-2:#A2ADBF; --text-3:#6A7689;
+  --res-muted:#8A96A8; --res-agg:#8FB0FF; --fn:#7AA2FF; --com:#6A7689; --neg:#F87171;
+  --row-border:rgba(255,255,255,.07); --divider:#1F1F1F;
+  --row-active:color-mix(in srgb,var(--primary) 14%,var(--bg));
+  --total-bg:var(--surface); --total-text:var(--text);
+  --keypad-bg:#000000; --key-bg:#161616; --key-text:#EEF2F7;
+  --key-op-bg:color-mix(in srgb,var(--primary) 26%,#111); --key-op-text:#fff;
+  --key-fn-bg:#121212; --key-fn-text:#B8C4D6; --key-cu-bg:#2A1E0E; --key-cu-text:#FCD38D;
+  --key-nav-bg:#101010; --key-danger-bg:#2E1416; --key-danger-text:#FECACA;
+  --border:#2A2A2A; --overlay:rgba(0,0,0,.6); --danger:#F87171; --shadow:0 12px 32px rgba(0,0,0,.55);
   color-scheme:dark;
 }
-html[data-theme="black"]{ --bg:#000; --surface:#0E0F0E; --surface-2:#1A1C1A; --sidebar:#0A0B0A; --keypad-bg:#0A0B0A; --key-bg:#1C1F1D; --divider:#262A27 }
+html[data-theme="black"]{ --bg:#000; --surface:#000; --surface-2:#141414; --sidebar:#000; --keypad-bg:#000; --key-bg:#161616; --divider:#1F1F1F }
 
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{overscroll-behavior:none}
@@ -485,6 +485,7 @@ body.kp-open .toast{bottom:auto;top:calc(var(--header-h) + var(--safe-top) + 14p
    CalcNote Freedom – notepad calculator
    ===================================================================== */
 const APP = { name: 'CalcNote Freedom', version: '3.1.0', build: 0, repo: 'https://github.com/mahi85180/calcnote-freedom', api: 'https://api.github.com/repos/mahi85180/calcnote-freedom/releases/latest' };
+const APP_ICON = '/*APP_ICON*/';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const el = (tag, props = {}, ...kids) => {
@@ -620,7 +621,7 @@ const DEFAULT_KEYS = [
   { l: 'GST 18%', i: ' + 18%' }, { l: '½', i: ' / 2' }, { l: 'round', i: 'round({c}, 2)' }, { l: 'x', i: ' x ' }
 ];
 const DEFAULTS = {
-  theme: 'light', accent: 'green', opColor: 'orange', font: 'system', italic: false, fontSize: 20, resultBold: false, resultColor: 'text', amountColor: 'blue', itemColor: 'accent', dateHl: 'yellow', dateColor: 'purple', rowSpacing: 'normal',
+  theme: 'light', accent: 'brand', opColor: 'orange', font: 'system', italic: false, fontSize: 20, resultBold: false, resultColor: 'text', amountColor: 'blue', itemColor: 'accent', dateHl: 'soft', dateColor: 'navy', rowSpacing: 'normal',
   lineNumbers: true, divider: true, separators: false, resultAlign: 'right', resultWidth: 36, highlightLine: true,
   showTotalBar: true, totalModeHint: true, toolbar: ['undo', 'publish', 'khata', 'settings'], keepAwake: false,
   syntax: true, autoBrackets: false, tapCopy: true, lineMenu: true, swipe: true, undoEnabled: true, copyFormat: 'lines',
@@ -630,7 +631,7 @@ const DEFAULTS = {
   xMultiply: true, currency: true, defaultTotal: 'sum',
   keypadEnabled: true, kpStart: false, vibrate: true, keySound: false, kpHeight: 'normal', kpOrder: '789',
   sciTab: true, customTab: true, customKeys: DEFAULT_KEYS,
-  sideActions: ['khata', 'publish', 'save', 'serial', 'date', 'image', 'pdf', 'sharetext', 'copy', 'csv', 'redo', 'clear', 'update', 'settings', 'help'],
+  sideActions: ['khata', 'publish', 'date', 'image', 'pdf', 'sharetext', 'copy', 'csv', 'settings', 'help'],
   sortBy: 'updated', tabsEnabled: true, tabTotals: true, swipeTabs: true, hideTabsTyping: true, newTabName: 'date',
   imgCols: 'auto', imgSize: 'L', imgSno: true, imgSkipBlank: true, imgDate: true, textStyle: 'table',
   autoUpdate: true,
@@ -665,7 +666,12 @@ const settings = (() => {
     for (const a of ['save', 'publish', 'khata']) if (!out.sideActions.includes(a)) out.sideActions.unshift(a);
   }
   if ((s._v || 0) < 35) { if (!out.sideActions.includes('pdf')) { const i = out.sideActions.indexOf('image'); out.sideActions.splice(i >= 0 ? i + 1 : 0, 0, 'pdf'); } }
-  out._v = 35;
+  if ((s._v || 0) < 36) {                                   // v4.0: new professional look (only when the old defaults were in use)
+    if (!s.accent || s.accent === 'green') out.accent = 'brand';
+    if ((!s.dateHl || s.dateHl === 'yellow') && (!s.dateColor || s.dateColor === 'purple')) { out.dateHl = 'soft'; out.dateColor = 'navy'; }
+    out.sideActions = out.sideActions.filter(a => !['save', 'serial', 'update', 'redo', 'clear'].includes(a));
+  }
+  out._v = 36;
   return out;
 })();
 function persistSettings() { LS.set(SKEY, JSON.stringify(settings)); }
@@ -785,12 +791,30 @@ const Engine = (() => {
     });
     return status;
   }
+  /* typing in a long note: the lines above the edit give the same answers as before, so the run restarts from a
+     saved state (every 100 lines) just above the first changed line instead of from line 1 */
+  const STEP = 100; let memo = null;
   function run(texts, o = {}) {
-    const scope = o.angle === 'deg' ? degScope() : {};
-    const userVars = new Set(), labelVarSet = new Set();
-    const extStatus = loadExtensions(o.extensions, scope, userVars, o);
-    const lines = []; let block = []; let last; let running = 0;
-    texts.forEach((raw, idx) => {
+    const memoId = o.memo; const okey = memoId ? JSON.stringify([o.angle, o.labelVars, o.excludeAssign, o.units, o.sumKeyword, o.xMultiply, o.currency, o.extensions]) : '';
+    let scope, userVars, labelVarSet, extStatus, lines, block, last, running = 0, start = 0;
+    if (memoId && memo && memo.id === memoId && memo.key === okey) {
+      const pt = memo.texts; const n = Math.min(pt.length, texts.length); let d = 0; while (d < n && pt[d] === texts[d]) d++;
+      let c = Math.floor(d / STEP) * STEP; while (c > 0 && !memo.cps.has(c)) c -= STEP;
+      if (c > 0) {
+        const cp = memo.cps.get(c); start = c;
+        scope = Object.assign({}, cp.scope); userVars = new Set(cp.userVars); labelVarSet = new Set(cp.labelVarSet); block = cp.block.slice(); last = cp.last; running = cp.running;
+        lines = memo.lines.slice(0, c); extStatus = memo.extStatus;
+        for (const k of [...memo.cps.keys()]) if (k > c) memo.cps.delete(k);
+      }
+    }
+    if (!start) {
+      scope = o.angle === 'deg' ? degScope() : {};
+      userVars = new Set(); labelVarSet = new Set();
+      extStatus = loadExtensions(o.extensions, scope, userVars, o);
+      lines = []; block = []; last = undefined;
+      if (memoId) memo = { id: memoId, key: okey, cps: new Map(), texts: null, lines: null, extStatus };
+    }
+    const step = (raw, idx) => {
       const lineNo = idx + 1;
       let text = String(raw || '').replace(/[\r\n]+/g, ' ').trim();
       const out = { kind: 'empty', value: null, display: '', countable: false, label: '' };
@@ -832,7 +856,12 @@ const Engine = (() => {
         if (o.labelVars !== false && label && IDENT.test(label) && !RESERVED.has(label) && !(label in math) && !/^(line|row)\d+$/.test(label)) { scope[label] = res.r.value; userVars.add(label); labelVarSet.add(label); out.labelVar = true; }
         finish(out, lineNo);
       } else Object.assign(out, { kind: 'other', display: res.r.display, label });
-    });
+    };
+    for (let idx = start; idx < texts.length; idx++) {
+      if (memoId && idx && idx % STEP === 0) memo.cps.set(idx, { scope: Object.assign({}, scope), userVars: new Set(userVars), labelVarSet: new Set(labelVarSet), block: block.slice(), last, running });
+      step(texts[idx], idx);
+    }
+    if (memoId) { memo.texts = texts.slice(); memo.lines = lines; }
     function finish(out, lineNo) {
       scope['line' + lineNo] = out.value; scope['row' + lineNo] = out.value;
       last = out.value; if (!out.agg) block.push(out.value);
@@ -1025,6 +1054,7 @@ function replaceRange(str, s, e, caret) { ED.setRangeText(str, s, e, 'end'); if 
 
 let renderQueued = false, lastVarsKey = '';
 const cells = { m: [], g: [], r: [] }; const htmlCache = [];
+let measureKey = '';
 function syncCount(n) {
   while (cells.m.length < n) {
     const i = cells.m.length;
@@ -1036,7 +1066,7 @@ function syncCount(n) {
 function render(forcePaint) {
   renderQueued = false;
   const texts = getTexts();
-  const res = Engine.run(texts, engineOpts({ total: state.total }));
+  const res = Engine.run(texts, engineOpts({ total: state.total, memo: (state.fileId || '') + '|' + ((state.sheets[state.sheetIdx] || {}).id || '') }));
   state.calc = res;
   const labelVars = new Set(res.lines.filter(l => l.labelVar).map(l => l.label));
   const varsKey = [...res.vars].sort().join(',') + '|' + [...labelVars].join(',') + '|' + settings.syntax;
@@ -1068,10 +1098,14 @@ function render(forcePaint) {
     if (r.className !== cls) r.className = cls;
   });
   // line heights: measure the mirror once, copy to the number & result columns
+  // only rows whose text changed are measured again (a 5000-line note stays smooth); everything when the width / font changes
   if (cells.m.length) {
-    const tops = cells.m.map(m => m.getBoundingClientRect().top);
-    const lastH = cells.m[cells.m.length - 1].getBoundingClientRect().height;
-    cells.m.forEach((m, i) => { const h = (i < cells.m.length - 1 ? tops[i + 1] - tops[i] : lastH) + 'px'; if (cells.g[i].style.height !== h) { cells.g[i].style.height = h; cells.r[i].style.height = h; } });
+    const mk = MIR.clientWidth + '|' + settings.fontSize + '|' + settings.font + '|' + settings.rowSpacing + '|' + settings.italic + '|' + (repaint ? Math.random() : '');
+    const all = mk !== measureKey; measureKey = mk;
+    const todo = [];
+    cells.m.forEach((m, i) => { if (all || m._hk !== htmlCache[i] || m._hc !== m.className) todo.push(i); });
+    const hs = todo.map(i => cells.m[i].getBoundingClientRect().height);
+    todo.forEach((i, j) => { const m = cells.m[i]; m._hk = htmlCache[i]; m._hc = m.className; const h = hs[j] + 'px'; if (cells.g[i].style.height !== h) { cells.g[i].style.height = h; cells.r[i].style.height = h; } });
   }
   const digits = String(texts.length).length;
   document.documentElement.style.setProperty('--num-w', `calc(${Math.max(2, digits)} * 0.56em + ${settings.lineNumbers ? 14 : 0}px)`);
@@ -1271,7 +1305,7 @@ function updateSuggest() {
   const prefix = before.toLowerCase(); const all = labelFreq();
   const list = (prefix ? all.filter(x => x.w.toLowerCase().startsWith(prefix) && x.w.toLowerCase() !== prefix) : all).slice(0, 12);
   if (!list.length) return hideSuggest();
-  sgBar.replaceChildren(...list.map(x => el('button', { class: 'sg' + (x.kh ? ' kh' : ''), 'data-w': x.w, tabindex: '-1', html: (x.kh ? '📒 ' : '') + (prefix ? `<b>${escHtml(x.w.slice(0, prefix.length))}</b>${escHtml(x.w.slice(prefix.length))}` : escHtml(x.w)) })));
+  sgBar.replaceChildren(...list.map(x => el('button', { class: 'sg' + (x.kh ? ' kh' : ''), 'data-w': x.w, tabindex: '-1', html: (x.kh ? `<svg class="ii sgi" viewBox="0 0 24 24"><path d="${ICON.book}"/></svg>` : '') + (prefix ? `<b>${escHtml(x.w.slice(0, prefix.length))}</b>${escHtml(x.w.slice(prefix.length))}` : escHtml(x.w)) })));
   sgBar.classList.add('show');
 }
 sgBar.addEventListener('mousedown', e => e.preventDefault());
@@ -1816,15 +1850,15 @@ const ACTIONS = {
   image: { label: 'Share as image', icon: 'image', emoji: '🖼️', run: () => shareImage() },
   pdf: { label: 'Share as PDF', icon: 'file', emoji: '📄', run: () => { closeSidebar(); pdfMenu(); } },
   sharetext: { label: 'Share as text', icon: 'share', emoji: '📝', run: () => shareText() },
-  csv: { label: 'Export CSV', icon: 'file', emoji: '📊', run: () => exportCsv() },
+  csv: { label: 'Export CSV', icon: 'table', emoji: '📊', run: () => exportCsv() },
   newline: { label: 'Insert new line', icon: 'newline', emoji: '↵', run: () => { closeSidebar(); newLineAfterCaretLine(); } },
   keypad: { label: 'Keypad', icon: 'keyboard', emoji: '⌨️', run: () => toggleKeypad() },
   theme: { label: 'Light / dark', icon: 'theme', emoji: '🌓', run: () => setSetting('theme', document.documentElement.dataset.theme === 'light' ? 'dark' : 'light') },
-  rename: { label: 'Rename file', icon: 'edit', emoji: '🏷️', run: () => { closeSidebar(); renameFlow(); } },
+  rename: { label: 'Rename file', icon: 'label', emoji: '🏷️', run: () => { closeSidebar(); renameFlow(); } },
   move: { label: 'Move to folder', icon: 'folder', emoji: '📁', run: () => { closeSidebar(); moveFlow(state.fileId); } },
-  clear: { label: 'Clear all lines', icon: 'file', emoji: '🧹', run: () => { closeSidebar(); clearAll(); }, danger: true },
-  newtab: { label: 'New tab', icon: 'add', emoji: '📑', run: () => { closeSidebar(); addSheet(); } },
-  tabs: { label: 'All tabs', icon: 'toggles', emoji: '▦', run: () => { closeSidebar(); openTabPicker(); } },
+  clear: { label: 'Clear all lines', icon: 'sweep', emoji: '🧹', run: () => { closeSidebar(); clearAll(); }, danger: true },
+  newtab: { label: 'New tab', icon: 'tabs', emoji: '📑', run: () => { closeSidebar(); addSheet(); } },
+  tabs: { label: 'All tabs', icon: 'tabs', emoji: '▦', run: () => { closeSidebar(); openTabPicker(); } },
   khata: { label: 'Khata book', icon: 'book', emoji: '📒', run: () => openKhata() },
   publish: { label: 'Publish to khata', icon: 'publish', emoji: '📤', run: () => { closeSidebar(); khPublishFlow(); } },
   update: { label: 'Check for update', icon: 'update', emoji: '⬆️', run: () => { closeSidebar(); Updater.check(false); } },
@@ -1838,23 +1872,23 @@ function renderToolbar() {
   }));
   History.ui();
 }
-function renderSideActions() { $('#sideActions').replaceChildren(...settings.sideActions.filter(k => ACTIONS[k] && actionAllowed(k)).map(k => el('button', { class: 'side-item', 'data-action': k, onclick: () => { if (!['copy', 'serial'].includes(k)) closeSidebar(); ACTIONS[k].run(); } }, el('span', { class: 'ic', text: ACTIONS[k].emoji }), ACTIONS[k].label))); }
+function renderSideActions() { $('#sideActions').replaceChildren(...settings.sideActions.filter(k => ACTIONS[k] && actionAllowed(k)).map(k => el('button', { class: 'side-item', 'data-action': k, onclick: () => { if (!['copy', 'serial'].includes(k)) closeSidebar(); ACTIONS[k].run(); } }, el('span', { class: 'ic', html: svg(ACTIONS[k].icon) }), ACTIONS[k].label))); }
 async function moreMenu() { const keys = Object.keys(ACTIONS).filter(k => !settings.toolbar.includes(k) && k !== 'more' && actionAllowed(k)); const k = await dialogMenu('', keys.map(key => ({ key, icon: ACTIONS[key].emoji, label: ACTIONS[key].label, danger: ACTIONS[key].danger }))); if (k) ACTIONS[k].run(); }
 
 /* ---------------- Apply settings ---------------- */
-const ACCENTS = { green: ['#66BB6A', '#2E7D32'], teal: ['#26A69A', '#00695C'], blue: ['#42A5F5', '#1565C0'], indigo: ['#5C6BC0', '#283593'], purple: ['#AB47BC', '#6A1B9A'], pink: ['#EC407A', '#AD1457'], red: ['#EF5350', '#C62828'], orange: ['#FFA726', '#E65100'], brown: ['#8D6E63', '#4E342E'], grey: ['#78909C', '#37474F'], black: ['#424242', '#212121'] };
+const ACCENTS = { brand: ['#2F5BEA', '#1D3FB0'], green: ['#43A047', '#1B5E20'], teal: ['#26A69A', '#00695C'], blue: ['#42A5F5', '#1565C0'], indigo: ['#5C6BC0', '#283593'], purple: ['#AB47BC', '#6A1B9A'], pink: ['#EC407A', '#AD1457'], red: ['#EF5350', '#C62828'], orange: ['#FFA726', '#E65100'], brown: ['#8D6E63', '#4E342E'], grey: ['#78909C', '#37474F'], black: ['#424242', '#212121'] };
 const AMOUNTS = { blue: ['#1565C0', '#64B5F6'], green: ['#2E7D32', '#81C784'], purple: ['#6A1B9A', '#CE93D8'], orange: ['#E65100', '#FFB74D'], red: ['#C62828', '#EF9A9A'], teal: ['#00695C', '#4DB6AC'], brown: ['#5D4037', '#BCAAA4'], text: ['#1B1F1C', '#E6EAE7'] };
-const HILITES = { yellow: '#FFF176', green: '#C5E1A5', pink: '#F8BBD0', orange: '#FFCC80', blue: '#B3E5FC', purple: '#E1BEE7', none: 'transparent' };
-const DATECOLS = { purple: '#4A148C', red: '#B71C1C', blue: '#0D47A1', green: '#1B5E20', brown: '#4E342E', black: '#111111' };
+const HILITES = { soft: '#E4EBFF', yellow: '#FFF176', green: '#C5E1A5', pink: '#F8BBD0', orange: '#FFCC80', blue: '#B3E5FC', purple: '#E1BEE7', none: 'transparent' };
+const DATECOLS = { navy: '#1D3FB0', purple: '#4A148C', red: '#B71C1C', blue: '#0D47A1', green: '#1B5E20', brown: '#4E342E', black: '#111111' };
 const OPCOLORS = { orange: '#E69100', red: '#E53935', blue: '#1E88E5', purple: '#8E24AA', pink: '#D81B60', accent: 'var(--strong)', text: 'var(--text)' };
 const FONTS = { system: "system-ui,'Segoe UI',Roboto,sans-serif", condensed: "'Roboto Condensed','Arial Narrow',sans-serif-condensed,sans-serif", serif: "Georgia,'Noto Serif',serif", mono: "ui-monospace,'Roboto Mono',Menlo,Consolas,monospace", rounded: "'Nunito','Varela Round','Comic Sans MS',system-ui,sans-serif" };
 const darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 const resolvedTheme = () => settings.theme === 'system' ? (darkMQ && darkMQ.matches ? 'dark' : 'light') : settings.theme;
 function applySettings() {
   const root = document.documentElement, b = document.body; const theme = resolvedTheme(); root.dataset.theme = theme;
-  const [pri, strong] = ACCENTS[settings.accent] || ACCENTS.green;
+  const [pri, strong] = ACCENTS[settings.accent] || ACCENTS.brand;
   const set = (k, v) => root.style.setProperty(k, v);
-  set('--primary', pri); set('--strong', strong); set('--op', OPCOLORS[settings.opColor] || OPCOLORS.orange);
+  set('--primary', pri); set('--strong', theme === 'light' ? strong : `color-mix(in srgb, ${pri} 52%, #fff)`); set('--op', OPCOLORS[settings.opColor] || OPCOLORS.orange);
   const amt = AMOUNTS[settings.amountColor] || AMOUNTS.blue; set('--res', amt[theme === 'light' ? 0 : 1]);
   const itm = settings.itemColor === 'accent' ? [strong, null] : (AMOUNTS[settings.itemColor] || [strong, null]);
   set('--date-hl', HILITES[settings.dateHl] || HILITES.yellow); set('--date-col', DATECOLS[settings.dateColor] || DATECOLS.purple);
@@ -1864,7 +1898,7 @@ function applySettings() {
   set('--editor-style', settings.italic ? 'italic' : 'normal'); set('--result-width', settings.resultWidth + '%');
   set('--lh', { compact: '1.35', normal: '1.6', relaxed: '1.9' }[settings.rowSpacing] || '1.6');
   set('--key-h', { compact: '42px', normal: '50px', large: '60px' }[settings.kpHeight] || '50px');
-  const meta = $('meta[name="theme-color"]'); if (meta) meta.content = theme === 'light' ? pri : '#141614';
+  const meta = $('meta[name="theme-color"]'); if (meta) meta.content = theme === 'light' ? pri : '#000000';
   Native.bars();
   b.classList.toggle('no-linenums', !settings.lineNumbers); b.classList.toggle('divider', settings.divider); b.classList.toggle('separators', settings.separators);
   b.classList.toggle('align-left', settings.resultAlign === 'left'); b.classList.toggle('fixed-col', settings.divider || settings.resultAlign === 'left');
@@ -2081,7 +2115,7 @@ function drawNoteImage(opt = {}) {
   const sno = opt.sno !== undefined ? opt.sno : settings.imgSno;
   const showDate = opt.date !== undefined ? opt.date : settings.imgDate;
   const FONT = '"Roboto","Segoe UI",system-ui,"Noto Sans","Noto Sans Devanagari",Arial,sans-serif';
-  const [pri, strong] = ACCENTS[settings.accent] || ACCENTS.green;
+  const [pri, strong] = ACCENTS[settings.accent] || ACCENTS.brand;
   const amtCol = (AMOUNTS[settings.amountColor] || AMOUNTS.blue)[0];
   const itemCol = settings.itemColor === 'accent' ? strong : (AMOUNTS[settings.itemColor] || [strong])[0];
   const rows = imageRows();
@@ -2481,7 +2515,7 @@ const SETTINGS_PAGES = {
     { t: 'switch', key: 'syntax', icon: '🎨', label: 'Syntax colours', sub: 'Labels, numbers and operators in different colours' },
     { t: 'swatch', key: 'opColor', icon: '±', label: 'Operator colour', options: Object.entries(OPCOLORS) },
     { t: 'swatch', key: 'amountColor', icon: '=', label: 'Amount (result) colour', options: () => Object.entries(AMOUNTS).map(([k, v]) => [k, v[0]]) },
-    { t: 'swatch', key: 'itemColor', icon: 'Aa', label: 'Item / name colour', sub: 'Numbers you type after the name stay black', options: () => [['accent', (ACCENTS[settings.accent] || ACCENTS.green)[1]], ...Object.entries(AMOUNTS).filter(([k]) => k !== 'text').map(([k, v]) => [k, v[0]])] },
+    { t: 'swatch', key: 'itemColor', icon: 'Aa', label: 'Item / name colour', sub: 'Numbers you type after the name stay black', options: () => [['accent', (ACCENTS[settings.accent] || ACCENTS.brand)[1]], ...Object.entries(AMOUNTS).filter(([k]) => k !== 'text').map(([k, v]) => [k, v[0]])] },
     { t: 'section', label: 'Typing' },
     { t: 'switch', key: 'autoBrackets', icon: '()', label: 'Auto-close brackets' },
     { t: 'chips', key: 'copyFormat', icon: '⧉', label: 'Copy all format', options: [opt('lines', 'Lines'), opt('both', 'Lines = results'), opt('results', 'Results'), opt('table', 'Table'), opt('report', 'Report')] }
@@ -2626,7 +2660,7 @@ function renderItem(it) {
     case 'chips': { const options = typeof it.options === 'function' ? it.options() : it.options; return el('div', { class: 'p-item col' }, el('div', { class: 'p-row' }, pIcon(it.icon), txt()),
       el('div', { class: 'p-chips p-ctrl' }, ...options.map(([v, l]) => el('button', { class: 'p-chip' + (String(settings[it.key]) === String(v) ? ' active' : ''), 'data-key': it.key, 'data-v': v, text: l, onclick: e => { setSetting(it.key, v); e.currentTarget.parentNode.querySelectorAll('.p-chip').forEach(c => c.classList.toggle('active', c === e.currentTarget)); if (it.key === 'theme') refreshOpenPage(); } })))); }
     case 'swatch': return el('div', { class: 'p-item col' }, el('div', { class: 'p-row' }, pIcon(it.icon), txt()),
-      el('div', { class: 'p-sw p-ctrl' }, ...(typeof it.options === 'function' ? it.options() : it.options).map(([v, c]) => el('button', { class: 'swatch' + (settings[it.key] === v ? ' active' : ''), title: v, 'aria-label': v, 'data-v': v, style: `background:${c.startsWith('var') ? (v === 'accent' ? (ACCENTS[settings.accent] || ACCENTS.green)[1] : '#ECECEC') : c}`, onclick: e => { setSetting(it.key, v); e.currentTarget.parentNode.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', s === e.currentTarget)); } }))));
+      el('div', { class: 'p-sw p-ctrl' }, ...(typeof it.options === 'function' ? it.options() : it.options).map(([v, c]) => el('button', { class: 'swatch' + (settings[it.key] === v ? ' active' : ''), title: v, 'aria-label': v, 'data-v': v, style: `background:${c.startsWith('var') ? (v === 'accent' ? (ACCENTS[settings.accent] || ACCENTS.brand)[1] : '#ECECEC') : c}`, onclick: e => { setSetting(it.key, v); e.currentTarget.parentNode.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', s === e.currentTarget)); } }))));
     case 'range': {
       const val = el('b', { text: settings[it.key] + (it.unit || '') }); const input = el('input', { type: 'range', min: it.min, max: it.max, step: 1, 'data-key': it.key }); input.value = settings[it.key];
       input.addEventListener('input', () => { val.textContent = input.value + (it.unit || ''); setSetting(it.key, parseInt(input.value, 10)); });
@@ -2743,6 +2777,7 @@ async function init() {
   if (settings.lock && settings.pinHash) await Lock.unlock();
   await loadLists(); await khLoad();
   try { applyWorker(); } catch (e) { console.error(e); }
+  try { startIcons(); const lg = $('.sidebar-header .logo'); if (lg && APP_ICON) lg.style.backgroundImage = `url(${APP_ICON})`; } catch (e) { console.error(e); }
   const last = await Store.get('lastFileId'); let opened = false;
   if (last && state.files.some(f => f.id === last)) opened = await openFile(last);
   while (!opened && state.files.length) opened = await openFile(sortedFiles()[0].id);

@@ -42,72 +42,149 @@ function qrCanvas(text, px = 360) {
 }
 const upiLink = (amount, note) => settings.khataUpi ? `upi://pay?pa=${encodeURIComponent(settings.khataUpi.trim())}&pn=${encodeURIComponent(settings.khataShop || APP.name)}${amount > 0 ? `&am=${(Math.round(amount * 100) / 100).toFixed(2)}` : ''}&cu=INR${note ? `&tn=${encodeURIComponent(note.slice(0, 40))}` : ''}` : '';
 
-/* generic paginated table:  spec = { title, sub, cols:[{label,w,align}], rows:[{kind,cells:[{t,color,bold}]}], footer:[{t,color,big}], qr:{canvas,label} } */
-function pdfPages(spec) {
-  const M = 64, ROW = 50, HEAD = 190, COLH = 52, FOOT = 70;
-  const pages = []; let c, x, y, pageNo = 0;
-  const [pri, strong] = ACCENTS[settings.accent] || ACCENTS.green;
-  const colX = []; { let cx = M; for (const col of spec.cols) { colX.push(cx); cx += col.w; } }
-  const fit = (s, w) => { s = String(s); if (x.measureText(s).width <= w) return s; while (s.length > 1 && x.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; };
-  const seal = () => {                                             // page done → page number, JPEG, free the canvas
+/* =====================================================================
+   STATEMENT LAYOUT (bank / Khatabook style) – used by every PDF and report image.
+   spec = {
+     band: { left, right },                      dark header strip (shop name · app name)
+     head: ['Gopi Statement', 'Phone : …', '(01 Jul 2026 - 31 Dec 2026)'],
+     summary: [{ label, value, sub, color, bold }],  boxed figures with dividers
+     meta: 'No. of Entries: 12',
+     cols: [{ label, w (fraction), align, bg }],
+     rows: [{ cells: [{ t, color, bold }] } | { kind: 'band', t, bg, color } | { kind: 'sum', cells }],
+     total: { label, span, cells: [{ t, color }] },   Grand Total line under the table
+     qr: { canvas, label, lines }, generated: 'Report Generated : …'
+   }
+   opts.single → one tall image (share as picture) instead of A4 pages.
+   ===================================================================== */
+const DOC = { ink: '#1F2937', ink2: '#4B5563', ink3: '#6B7280', line: '#D5DAE1', headBg: '#F1F4F7', band: '#0B3A82', red: '#C62828', green: '#0F7B4F', debitBg: '#FFF4F2', creditBg: '#E9F6F1' };
+let docLogo = null;
+setTimeout(() => docLogoImg(), 500);
+function docLogoImg() {
+  if (docLogo) return docLogo;
+  if (typeof APP_ICON !== 'string' || !APP_ICON) return null;
+  const im = new Image(); im.src = APP_ICON; docLogo = im; return im;
+}
+function docPages(spec, opts = {}) {
+  const single = !!opts.single;
+  const W = single ? 1080 : 1550, PH = Math.round(1550 * 297 / 210);       // A4 ≈ 188 dpi
+  const k = W / 1240 * (single ? 1.15 : 1);                             // sizes below are written for a 1240 px page (picture: a bit bigger for phones)
+  const M = Math.round(20 * k), ROW = Math.round(42 * k), COLH = Math.round(44 * k), FS = Math.round(19 * k), BAND = Math.round(78 * k), FOOT = Math.round(70 * k);
+  const TW = W - 2 * M; const cols = spec.cols || []; const fr = cols.reduce((a, c) => a + (c.w || 1), 0);
+  const colW = cols.map(c => Math.round(TW * (c.w || 1) / fr)); const colX = []; { let cx = M; colW.forEach(w => { colX.push(cx); cx += w; }); }
+  const rows = (spec.rows || []).length > 6000 ? spec.rows.slice(0, 6000) : (spec.rows || []);
+  const rowH = r => r.kind === 'band' ? Math.round(ROW * 0.95) : ROW;
+  // height of the parts above / below the table
+  const headH = Math.round(36 * k) + (spec.head || []).length * Math.round(34 * k) + Math.round(8 * k);
+  const sumH = spec.summary && spec.summary.length ? Math.round(124 * k) : 0;
+  const metaH = spec.meta ? Math.round(44 * k) : Math.round(14 * k);
+  const totH = spec.total ? Math.round(ROW + 30 * k) : 0;
+  const qrH = spec.qr && spec.qr.canvas ? Math.round(300 * k) : 0;
+  const genH = Math.round(54 * k) + FOOT;
+  const firstTop = BAND + headH + sumH + metaH;
+  const H = single ? firstTop + COLH + rows.reduce((a, r) => a + rowH(r), 0) + totH + qrH + genH + Math.round(10 * k) : PH;
+  const pages = []; let c, x, y;
+  const font = (w, s) => `${w} ${Math.round(s * k)}px ${PDF_FONT}`;
+  const fit = (s, w) => { s = String(s == null ? '' : s); if (x.measureText(s).width <= w) return s; while (s.length > 1 && x.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; };
+  const hline = (x1, x2, yy) => { x.fillRect(x1, Math.round(yy), x2 - x1, Math.max(1, Math.round(k))); };
+  const vline = (xx, y1, y2) => { x.fillRect(Math.round(xx), y1, Math.max(1, Math.round(k)), y2 - y1); };
+  const drawBand = () => {
+    x.fillStyle = DOC.band; x.fillRect(0, 0, W, BAND);
+    x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.textAlign = 'left'; x.font = font(600, 22); x.fillText(fit((spec.band || {}).left || '', W * 0.55), M + Math.round(28 * k), BAND / 2);
+    const lg = docLogoImg(); const rt = (spec.band || {}).right || APP.name; x.font = font(800, 24); x.textAlign = 'right';
+    const tw = x.measureText(rt).width; x.fillText(rt, W - M - Math.round(10 * k), BAND / 2);
+    if (lg && lg.complete && lg.naturalWidth) { const s = Math.round(40 * k); x.drawImage(lg, W - M - Math.round(10 * k) - tw - s - Math.round(10 * k), BAND / 2 - s / 2, s, s); }
+  };
+  const drawColHead = () => {
+    x.fillStyle = DOC.headBg; x.fillRect(M, y, TW, COLH);
+    x.fillStyle = DOC.ink2; x.font = font(500, 18); x.textBaseline = 'middle';
+    cols.forEach((col, i) => { x.textAlign = 'center'; x.fillText(fit(col.label, colW[i] - 10), colX[i] + colW[i] / 2, y + COLH / 2); });
+    x.fillStyle = DOC.line; hline(M, M + TW, y); hline(M, M + TW, y + COLH); colX.forEach(cx => vline(cx, y, y + COLH)); vline(M + TW, y, y + COLH);
+    y += COLH;
+  };
+  const seal = (last) => {
     if (!c) return; const i = pages.length - 1;
-    x.textBaseline = 'middle'; x.fillStyle = '#9A9A9A'; x.font = `600 20px ${PDF_FONT}`; x.textAlign = 'left'; x.fillText('Made with ' + APP.name, M, PDF_H - 36); x.textAlign = 'right'; x.fillText(`Page ${i + 1}`, PDF_W - M, PDF_H - 36);
-    pages[i] = { width: c.width, height: c.height, jpg: b64ToBytes(c.toDataURL('image/jpeg', 0.86).split(',')[1]) };
+    x.textBaseline = 'middle';
+    if (last) {
+      const gy = H - FOOT - Math.round(30 * k);
+      x.textAlign = 'left'; x.fillStyle = DOC.band; x.font = font(500, 15); x.fillText(spec.generated || '', M, gy);
+      x.fillStyle = DOC.band; x.fillRect(0, H - FOOT, W, FOOT);
+      x.fillStyle = '#fff'; x.font = font(600, 17); x.fillText('Made with ' + APP.name + ' – notes + khata book, offline', M + Math.round(8 * k), H - FOOT / 2);
+      if (!single) { x.textAlign = 'right'; x.fillText(`Page ${i + 1}`, W - M - Math.round(8 * k), H - FOOT / 2); }
+    } else { x.textAlign = 'right'; x.fillStyle = '#9AA1AB'; x.font = font(500, 15); x.fillText(`Page ${i + 1}`, W - M, H - Math.round(28 * k)); x.textAlign = 'left'; x.fillText(fit((spec.band || {}).left || '', W / 2), M, H - Math.round(28 * k)); }
+    if (single) return;
+    pages[i] = { width: c.width, height: c.height, jpg: b64ToBytes(c.toDataURL('image/jpeg', pages.length > 40 ? 0.8 : 0.88).split(',')[1]) };
     c.width = c.height = 1;
   };
-  const newPage = () => {
-    seal();
-    c = document.createElement('canvas'); c.width = PDF_W; c.height = PDF_H; x = c.getContext('2d'); pages.push(c); pageNo++;
-    x.fillStyle = '#fff'; x.fillRect(0, 0, PDF_W, PDF_H);
-    x.fillStyle = strong; x.fillRect(0, 0, PDF_W, 112);
-    x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = `800 40px ${PDF_FONT}`; x.fillText(fit(spec.title, PDF_W - 2 * M - 260), M, 58);
-    x.font = `600 24px ${PDF_FONT}`; x.textAlign = 'right'; x.fillText(spec.right || '', PDF_W - M, 58);
-    x.textAlign = 'left'; x.fillStyle = '#333'; x.font = `600 26px ${PDF_FONT}`; if (spec.sub) x.fillText(fit(spec.sub, PDF_W - 2 * M), M, 150);
-    y = HEAD;
-    x.fillStyle = '#ECEFF1'; x.fillRect(M - 12, y, PDF_W - 2 * M + 24, COLH);
-    x.fillStyle = '#37474F'; x.font = `800 22px ${PDF_FONT}`;
-    spec.cols.forEach((col, i) => { x.textAlign = col.align === 'right' ? 'right' : 'left'; x.fillText(col.label, col.align === 'right' ? colX[i] + col.w - 8 : colX[i] + 4, y + COLH / 2); });
-    y += COLH + 6;
+  const newPage = first => {
+    seal(false);
+    c = document.createElement('canvas'); c.width = W; c.height = H; x = c.getContext('2d'); pages.push(c);
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    if (first) {
+      drawBand(); y = BAND + Math.round(36 * k);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = DOC.ink;
+      (spec.head || []).forEach((t, j) => { x.font = j === 0 ? font(500, 28) : font(400, 21); x.fillStyle = j === 0 ? '#111' : DOC.ink; x.fillText(fit(t, TW), W / 2, y + Math.round(10 * k)); y += Math.round(34 * k); });
+      y += Math.round(8 * k);
+      if (sumH) {
+        const bx = M + Math.round(2 * k), bw = TW - Math.round(4 * k), bh = sumH - Math.round(18 * k), n = spec.summary.length, cw = bw / n;
+        x.fillStyle = '#fff'; x.strokeStyle = DOC.line; x.lineWidth = Math.max(1, 1.5 * k); x.beginPath(); x.roundRect ? x.roundRect(bx, y, bw, bh, 8 * k) : x.rect(bx, y, bw, bh); x.stroke();
+        spec.summary.forEach((s, j) => {
+          const cx0 = bx + j * cw; const al = j === 0 ? 'left' : j === n - 1 ? 'right' : 'left'; const tx = j === 0 ? cx0 + 18 * k : j === n - 1 ? cx0 + cw - 26 * k : cx0 + cw * 0.3;
+          if (j) { x.fillStyle = '#C9CED6'; x.fillRect(cx0, y + 16 * k, Math.max(2, 3 * k), bh - 32 * k); }
+          x.textAlign = al; x.textBaseline = 'middle';
+          x.fillStyle = '#111'; x.font = font(400, 20); x.fillText(fit(s.label, cw - 30 * k), tx, y + 32 * k);
+          x.fillStyle = s.color || '#111'; x.font = font(s.bold ? 800 : 500, 21); x.fillText(fit(s.value, cw - 30 * k), tx, y + 63 * k);
+          if (s.sub) { x.fillStyle = '#111'; x.font = font(400, 19); x.fillText(fit(s.sub, cw - 30 * k), tx, y + 93 * k); }
+        });
+        y += sumH;
+      }
+      if (spec.meta) { x.textAlign = 'left'; x.fillStyle = '#111'; x.font = font(400, 15); x.fillText(spec.meta, M, y + Math.round(8 * k)); y += metaH; } else y += metaH;
+    } else y = M + Math.round(10 * k);
+    drawColHead();
   };
-  newPage();
-  if (spec.rows.length > 6000) spec.rows = spec.rows.slice(-6000);    // a few hundred pages at most
-  let zebra = 0;
-  for (const r of spec.rows) {
-    const h = r.kind === 'date' ? ROW + 10 : r.kind === 'gap' ? 16 : ROW;
-    if (y + h > PDF_H - FOOT - 10) newPage();
-    if (r.kind === 'gap') { y += h; continue; }
-    if (r.kind === 'date') {
-      x.fillStyle = r.bg || '#FFF176'; const t = String(r.cells[0].t); x.font = `800 27px ${PDF_FONT}`; const w = x.measureText(t).width + 40;
-      x.fillRect((PDF_W - w) / 2, y + 6, w, h - 12); x.fillStyle = r.color || '#4A148C'; x.textAlign = 'center'; x.fillText(t, PDF_W / 2, y + h / 2); y += h; zebra = 0; continue;
+  newPage(true);
+  const bottom = () => H - (single ? genH : Math.round(70 * k));
+  for (const r of rows) {
+    const h = rowH(r);
+    if (!single && y + h > bottom()) newPage(false);
+    if (r.kind === 'band') {
+      x.fillStyle = r.bg || '#EEF2FF'; x.fillRect(M, y, TW, h);
+      x.fillStyle = r.color || DOC.band; x.font = font(700, 18); x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(fit(r.t, TW - 30 * k), M + 14 * k, y + h / 2);
+      x.fillStyle = DOC.line; hline(M, M + TW, y + h); vline(M, y, y + h); vline(M + TW, y, y + h); y += h; continue;
     }
-    if (r.kind === 'sum') { x.fillStyle = color(pri, .18); x.fillRect(M - 12, y, PDF_W - 2 * M + 24, h); }
-    else if (zebra++ % 2) { x.fillStyle = '#F6F8F6'; x.fillRect(M - 12, y, PDF_W - 2 * M + 24, h); }
-    spec.cols.forEach((col, i) => {
+    cols.forEach((col, i) => { const bg = r.kind === 'sum' ? '#EEF2F7' : col.bg; if (bg) { x.fillStyle = bg; x.fillRect(colX[i], y, colW[i], h); } });
+    x.textBaseline = 'middle';
+    cols.forEach((col, i) => {
       const cell = r.cells[i]; if (!cell || cell.t == null || cell.t === '') return;
-      x.fillStyle = cell.color || '#111'; x.font = `${cell.bold || r.kind === 'sum' ? 800 : 600} ${cell.size || 26}px ${PDF_FONT}`;
-      if (col.align === 'right') { x.textAlign = 'right'; x.fillText(fit(cell.t, col.w - 12), colX[i] + col.w - 8, y + h / 2); }
-      else { x.textAlign = 'left'; x.fillText(fit(cell.t, col.w - 12), colX[i] + 4, y + h / 2); }
+      x.fillStyle = cell.color || (r.kind === 'sum' ? '#111' : '#3F4651'); x.font = font(cell.bold || r.kind === 'sum' ? 700 : 400, cell.size || 18);
+      const al = col.align || 'left'; x.textAlign = al;
+      const tx = al === 'right' ? colX[i] + colW[i] - 12 * k : al === 'center' ? colX[i] + colW[i] / 2 : colX[i] + 12 * k;
+      x.fillText(fit(cell.t, colW[i] - 22 * k), tx, y + h / 2);
     });
+    x.fillStyle = DOC.line; hline(M, M + TW, y); hline(M, M + TW, y + h); colX.forEach(cx => vline(cx, y, y + h)); vline(M + TW, y, y + h);
     y += h;
   }
-  // totals + QR at the end
-  const fh = (spec.footer || []).reduce((a, f) => a + (f.big ? 76 : 50), 30) + (spec.qr ? 330 : 0);
-  if (y + fh > PDF_H - FOOT) newPage();
-  y += 14; x.fillStyle = strong; x.fillRect(M - 12, y, PDF_W - 2 * M + 24, 4); y += 20;
-  for (const f of spec.footer || []) {
-    const h = f.big ? 76 : 50;
-    if (f.big) { x.fillStyle = f.bg || color(pri, .22); x.fillRect(M - 12, y, PDF_W - 2 * M + 24, h - 8); }
-    x.fillStyle = f.color || '#111'; x.font = `${f.big ? 900 : 700} ${f.big ? 36 : 27}px ${PDF_FONT}`;
-    x.textAlign = 'left'; x.fillText(f.t, M, y + (h - 8) / 2); if (f.r) { x.textAlign = 'right'; x.fillText(f.r, PDF_W - M, y + (h - 8) / 2); }
-    y += h;
+  if (spec.total) {
+    if (!single && y + totH > bottom()) newPage(false);
+    y += Math.round(26 * k); const span = spec.total.span || 2; const lw = colX[span] - M; const rest = cols.length - span; const vw = (TW - lw) / Math.max(1, spec.total.cells.length);
+    x.fillStyle = DOC.headBg; x.fillRect(M, y, lw, ROW);
+    x.fillStyle = DOC.ink2; x.font = font(500, 18); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(spec.total.label || 'Grand Total', M + lw / 2, y + ROW / 2);
+    const aligned = spec.total.cells.length === rest; const cx = j => aligned ? colX[span + j] : M + lw + j * vw, cw = j => aligned ? colW[span + j] : vw;
+    spec.total.cells.forEach((cl, j) => { const xx = cx(j); if (cl.bg) { x.fillStyle = cl.bg; x.fillRect(xx, y, cw(j), ROW); } x.fillStyle = cl.color || '#3F4651'; x.font = font(cl.bold ? 700 : 500, 18); x.textAlign = 'right'; x.fillText(fit(cl.t, cw(j) - 20 * k), xx + cw(j) - 12 * k, y + ROW / 2); });
+    x.fillStyle = DOC.line; hline(M, M + TW, y); hline(M, M + TW, y + ROW); vline(M, y, y + ROW); vline(M + lw, y, y + ROW); spec.total.cells.forEach((_, j) => vline(cx(j) + cw(j), y, y + ROW));
+    y += ROW;
   }
-  if (spec.qr && spec.qr.canvas) {
-    y += 16; const s = 270; x.drawImage(spec.qr.canvas, M, y, s, s);
-    x.fillStyle = '#111'; x.textAlign = 'left'; x.font = `800 30px ${PDF_FONT}`; x.fillText(spec.qr.label || 'Scan karke pay karein', M + s + 30, y + 70);
-    x.font = `600 24px ${PDF_FONT}`; x.fillStyle = '#555'; (spec.qr.lines || []).forEach((l, i) => x.fillText(l, M + s + 30, y + 120 + i * 38));
+  if (qrH) {
+    if (!single && y + qrH + 20 > bottom()) newPage(false);
+    y += Math.round(30 * k); const s = Math.round(240 * k);
+    x.strokeStyle = DOC.line; x.lineWidth = Math.max(1, 1.5 * k); x.beginPath(); x.roundRect ? x.roundRect(M, y - 10 * k, TW, s + 20 * k, 8 * k) : x.rect(M, y - 10 * k, TW, s + 20 * k); x.stroke();
+    x.drawImage(spec.qr.canvas, M + 14 * k, y, s, s);
+    x.fillStyle = '#111'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = font(700, 26); x.fillText(spec.qr.label || 'Scan to pay', M + s + 44 * k, y + 70 * k);
+    x.font = font(400, 20); x.fillStyle = DOC.ink2; (spec.qr.lines || []).forEach((l, i) => x.fillText(l, M + s + 44 * k, y + 120 * k + i * 36 * k));
+    y += qrH - Math.round(30 * k);
   }
-  seal();
-  return pages;
+  if (!single && y > H - genH) newPage(false);
+  seal(true);
+  return single ? c : pages;
 }
 function color(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
 async function shareBlobFile(blob, name, title) {
@@ -136,20 +213,26 @@ function sheetRows(sh, isCur) {
   return { rows, total, label: sh.total.label || 'Total' };
 }
 function notePdfPages(all) {
-  const cols = [{ label: 'S.NO', w: 90 }, { label: 'ITEM', w: 760 }, { label: 'AMOUNT', w: 262, align: 'right' }];
+  const cols = [{ label: 'S.No', w: 1, align: 'center' }, { label: 'Item', w: 6.4 }, { label: 'Amount', w: 2.6, align: 'right', bg: '#F3F6FF' }];
   const sheets = all ? state.sheets.map((sh, i) => [sh, i === state.sheetIdx]) : [[state.sheets[state.sheetIdx], true]];
-  const rows = []; const footer = [];
+  const rows = []; const summary = []; let total = null;
   for (const [sh, cur] of sheets) {
     const r = sheetRows(sh, cur);
-    if (all && state.sheets.length > 1) rows.push({ kind: 'date', cells: [{ t: '📑 ' + sh.name }], bg: '#C8E6C9', color: '#1B5E20' });
-    rows.push(...r.rows);
-    if (all && state.sheets.length > 1) { rows.push({ kind: 'sum', cells: [{ t: '' }, { t: `${r.label} · ${sh.name}` }, { t: r.total }] }); rows.push({ kind: 'gap' }); footer.push({ t: sh.name, r: r.total }); }
-    else footer.push({ t: r.label, r: r.total, big: true, color: '#fff', bg: (ACCENTS[settings.accent] || ACCENTS.green)[1] });
+    if (all && state.sheets.length > 1) rows.push({ kind: 'band', t: sh.name, bg: '#E8EEFF' });
+    for (const x of r.rows) {
+      if (x.kind === 'gap') continue;
+      if (x.kind === 'date') { rows.push({ kind: 'band', t: x.cells[0].t, bg: '#FFF7D6', color: '#5B4300' }); continue; }
+      rows.push(x);
+    }
+    if (all && state.sheets.length > 1) { rows.push({ kind: 'sum', cells: [{ t: '' }, { t: `${r.label} · ${sh.name}` }, { t: r.total }] }); summary.push({ label: sh.name, value: r.total }); }
+    else total = { label: r.label, span: 2, cells: [{ t: r.total, bold: true, color: '#111', bg: '#E8EEFF' }] };
   }
-  if (all && state.sheets.length > 1) footer.push({ t: 'Sab tabs ka total', r: fmtNum(grandTotal()), big: true, color: '#fff', bg: (ACCENTS[settings.accent] || ACCENTS.green)[1] });
-  const sub = [state.folder ? '📁 ' + folderName(state.folder) : '', !all && state.sheets.length > 1 ? '📑 ' + state.sheets[state.sheetIdx].name : '', all && state.sheets.length > 1 ? `${state.sheets.length} tabs` : ''].filter(Boolean).join('  ·  ');
-  return pdfPages({ title: displayTitle(), right: fmtDate(), sub, cols, rows, footer });
+  if (all && state.sheets.length > 1) total = { label: 'Sab tabs ka total', span: 2, cells: [{ t: fmtNum(grandTotal()), bold: true, color: '#111', bg: '#E8EEFF' }] };
+  const sub = [state.folder ? 'Folder: ' + folderName(state.folder) : '', !all && state.sheets.length > 1 ? 'Tab: ' + state.sheets[state.sheetIdx].name : '', all && state.sheets.length > 1 ? `${state.sheets.length} tabs` : ''].filter(Boolean).join('  ·  ');
+  const n = rows.filter(r => !r.kind || r.kind === 'row').length;
+  return docPages({ band: { left: settings.khataShop || APP.name }, head: [displayTitle(), sub, fmtDate()].filter(Boolean), summary: summary.length > 1 && summary.length <= 5 ? summary : null, meta: `No. of lines: ${n}`, cols, rows, total, generated: docGenerated() });
 }
+function docGenerated() { const d = new Date(); let h = d.getHours(); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `Report Generated : ${String(h).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} ${ap} | ${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`; }
 async function sharePdf(all) {
   toast('PDF ban rahi hai…', 1200);
   await new Promise(r => setTimeout(r, 30));

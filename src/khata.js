@@ -47,7 +47,8 @@ function khNormalize(d) {
     reasons: reasons.length ? reasons : JSON.parse(JSON.stringify(KH_DEFAULT_REASONS)),
     ignore: Array.isArray(d.ignore) ? d.ignore.filter(Boolean) : [],
     pub: d.pub && typeof d.pub === 'object' ? d.pub : {},
-    lastPub: d.lastPub && Array.isArray(d.lastPub.ops) ? d.lastPub : null
+    lastPub: d.lastPub && Array.isArray(d.lastPub.ops) ? d.lastPub : null,
+    resetAt: typeof d.resetAt === 'string' ? d.resetAt : ''
   };
 }
 function khLoad() {
@@ -117,14 +118,15 @@ function khMaps() {
     byId.set(p.id, p); bal.set(p.id, khRound(+p.opening || 0)); last.set(p.id, p.updatedAt || p.createdAt || '');
     for (const n of [p.name, ...(p.aliases || [])]) { const k = khNorm(n); if (k && !names.has(k)) names.set(k, p); }
   }
+  const tomb = new Map();                                           // note entries deleted in the khata: their note line must not come back as new
   for (const e of D.entries) {
-    if (e.deleted) continue;
+    if (e.deleted) { if (e.src && e.src.lock === 'del' && e.src.fileId && !e.src.detached) { let a = tomb.get(e.src.fileId); if (!a) tomb.set(e.src.fileId, a = []); a.push(e); } continue; }
     if (e.effect === 'gave') bal.set(e.partyId, khRound((bal.get(e.partyId) || 0) + e.amount));
     else if (e.effect === 'got') bal.set(e.partyId, khRound((bal.get(e.partyId) || 0) - e.amount));
     const t = e.updatedAt || e.createdAt || ''; if (t > (last.get(e.partyId) || '')) last.set(e.partyId, t);
     if (e.src && e.src.fileId && !e.src.detached) { let a = byFile.get(e.src.fileId); if (!a) byFile.set(e.src.fileId, a = []); a.push(e); }
   }
-  KH.maps = { names, byId, bal, byFile, last, reasons }; KH.mapsVer = KH.ver;
+  KH.maps = { names, byId, bal, byFile, tomb, last, reasons }; KH.mapsVer = KH.ver;
   return KH.maps;
 }
 const khParty = id => khMaps().byId.get(id) || null;
@@ -252,8 +254,21 @@ function khSheetItems(sh, texts, calc, fallbackDate) {
 }
 /* compare the tab's lines with what was published from it before */
 function khDiffSheet(fileId, sheetId, items) {
-  const published = (khMaps().byFile.get(fileId) || []).filter(e => e.src.sheetId === sheetId).sort((a, b) => (a.src.pos || 0) - (b.src.pos || 0) || (a.createdAt || '').localeCompare(b.createdAt || ''));
-  const live = items.filter(it => it.party && !it.err && !it.zero && !it.ignored);
+  let published = (khMaps().byFile.get(fileId) || []).filter(e => e.src.sheetId === sheetId).sort((a, b) => (a.src.pos || 0) - (b.src.pos || 0) || (a.createdAt || '').localeCompare(b.createdAt || ''));
+  let live = items.filter(it => it.party && !it.err && !it.zero && !it.ignored);
+  // entries changed or deleted by hand in the khata are "locked": the khata wins.  They stay tied to their note line
+  // (same text) – that line shows ✓ / ⊘ and is never published again.  Once the line itself is edited, it counts as normal.
+  const locked = [...published.filter(e => e.src.lock), ...(khMaps().tomb.get(fileId) || []).filter(e => e.src.sheetId === sheetId)];
+  if (locked.length) {
+    const used = new Set();
+    for (const e of locked) {
+      const k = khNorm(e.src.line);
+      const it = items.find(x => !used.has(x) && !x.ignored && x.raw && khNorm(x.raw) === k && x.date === (e.src.date || e.date));
+      if (!it) continue;
+      used.add(it); it.entry = e; it.status = e.deleted ? 'deleted' : 'ok'; it.locked = true;
+    }
+    live = live.filter(it => !used.has(it)); published = published.filter(e => !(e.src.lock && items.some(it => it.entry === e && it.locked)));
+  }
   const same = (it, e) => Math.abs(it.amount - e.amount) < 0.005 && it.reason === e.reason && !!it.flip === !!e.flip;
   const group = (arr, keyFn) => { const m = new Map(); for (const x of arr) { const k = keyFn(x); let a = m.get(k); if (!a) m.set(k, a = []); a.push(x); } return m; };
   const pairs = [], adds = [], removes = [], gone = new Set();
@@ -274,7 +289,7 @@ function khDiffSheet(fileId, sheetId, items) {
   const goneDates = [...new Set(leftPub.filter(e => !dates.has(e.date)).map(e => e.date))];
   const newDates = [...new Set(leftLive.map(it => it.date))];
   for (const g of goneDates) for (const nd of newDates) {
-    const olds = leftPub.filter(e => e.date === g), news = leftLive.filter(it => it.date === nd && !it._paired);
+    const olds = leftPub.filter(e => e.date === g && !e.src.lock), news = leftLive.filter(it => it.date === nd && !it._paired);
     if (!olds.length || !news.length) continue;
     const m = []; const used = new Set();
     for (const it of news) { const e = olds.find(x => !used.has(x) && x.partyId === it.party.id && same(it, x)); if (e) { used.add(e); m.push([it, e]); } }
@@ -286,6 +301,7 @@ function khDiffSheet(fileId, sheetId, items) {
   // a line that still exists but has a typo (#tag, formula) or a name that no longer matches keeps its entry as it is
   const held = items.filter(it => !it.zero && !it.ignored && (it.err || it.unknown) && it.raw);
   for (const e of leftPub) {
+    if (e.src.lock) continue;                                      // changed by hand in the khata → stays even if the line is gone
     const j = held.findIndex(h => (h.party && h.party.id === e.partyId) || (e.src && (khNorm(h.raw) === khNorm(e.src.line) || (h.i === e.src.pos && Math.abs((h.amount || 0) - e.amount) < 0.005))));
     if (j >= 0) { held[j].held = e; held.splice(j, 1); }
     else { removes.push(e); if (!dates.has(e.date)) gone.add(e.id); }    // gone: its whole date block was cleared from the note
@@ -313,8 +329,9 @@ function khLineMarks(calc, texts) {
     let c, t;
     if (it.ignored) continue;
     if (it.err) { c = 'err'; t = '!'; }
-    else if (it.unknown) { c = 'unk'; t = '⚠'; }
+    else if (it.unknown) { c = 'unk'; t = '⚠\uFE0E'; }
     else if (it.zero) { c = 'zero'; t = '·'; }
+    else if (it.status === 'deleted') { c = 'del'; t = '⊘'; }
     else if (it.status === 'ok') { c = 'ok'; t = '✓'; }
     else if (it.status === 'changed') { c = 'chg'; t = '✎'; }
     else { c = 'new'; t = '↑'; }
@@ -333,14 +350,14 @@ function khPlan() {
     if (!calc) return;
     const items = khSheetItems(sh, texts, calc);
     const cfg = khCfg(sh);
-    if (!cfg.on) { (khMaps().byFile.get(fileId) || []).filter(e => e.src.sheetId === sh.id).forEach(e => { plan.removes.push(e); plan.gone.add(e.id); }); return; }
+    if (!cfg.on) { (khMaps().byFile.get(fileId) || []).filter(e => e.src.sheetId === sh.id && !e.src.lock).forEach(e => { plan.removes.push(e); plan.gone.add(e.id); }); return; }
     plan.sheets++;
     const d = khDiffSheet(fileId, sh.id, items);
     plan.adds.push(...d.adds); plan.changes.push(...d.changes); plan.removes.push(...d.removes); d.gone.forEach(id => plan.gone.add(id));
     for (const it of items) { if (it.err && !it.ignored) plan.errors.push(it); else if (it.unknown && !it.zero) plan.unknown.push(it); }
   });
   // tabs that were deleted: their published entries are cancelled too
-  (khMaps().byFile.get(fileId) || []).forEach(e => { if (!liveSheetIds.has(e.src.sheetId)) { plan.removes.push(e); plan.gone.add(e.id); } });
+  (khMaps().byFile.get(fileId) || []).forEach(e => { if (!liveSheetIds.has(e.src.sheetId) && !e.src.lock) { plan.removes.push(e); plan.gone.add(e.id); } });
   plan.count = plan.adds.length + plan.changes.length + plan.removes.length;
   return plan;
 }
@@ -509,14 +526,16 @@ async function khPublishFlow() {
   const eff = (effect, amt) => effect === 'gave' ? amt : effect === 'got' ? -amt : 0;
   // possible double posting: same person + date + amount already in the khata.  From another note / by hand / kept from this
   // note → not ticked;  from another tab of this note (a moved line) → ticked with a warning.  Lines being removed now don't count.
-  const removing = new Set(plan.removes.map(e => e.id)); const strong = new Set(), weak = new Set();
+  const removing = new Set(plan.removes.map(e => e.id)); const strong = new Set(), weak = new Set(), old = new Set();
   for (const e of KH.data.entries) {
     if (removing.has(e.id) || (e.deleted && !e.delParty)) continue;
     const key = khDupKey(e.delParty || (khParty(e.partyId) || {}).name, e.date, e.amount);
     const sameNote = e.src && !e.src.detached && e.src.fileId === plan.fileId && !e.deleted;
-    if (sameNote) { if (plan.adds.some(it => it.sheetId !== e.src.sheetId)) weak.add(key); } else strong.add(key);
+    if (sameNote) { if (plan.adds.some(it => it.sheetId !== e.src.sheetId)) weak.add(key); } else if (e.delParty) old.add(key); else strong.add(key);
   }
-  for (const it of plan.adds) { const k = khDupKey(it.party.name, it.date, it.amount); const dup = strong.has(k) ? 'strong' : weak.has(k) ? 'weak' : ''; add(it.party, { kind: 'add', ref: it, on: dup !== 'strong', dup, date: it.date, reasonName: it.reasonName, amount: it.amount, flip: it.flip, delta: eff(it.effect, it.amount) }); }
+  // a khata that was deleted and made again: its old lines are NOT ticked (they were already counted once);
+  // the same amount elsewhere (another note / by hand) is ticked – every line goes in – but shown with a warning
+  for (const it of plan.adds) { const k = khDupKey(it.party.name, it.date, it.amount); const dup = old.has(k) ? 'old' : strong.has(k) ? 'strong' : weak.has(k) ? 'weak' : ''; add(it.party, { kind: 'add', ref: it, on: dup !== 'old', dup, date: it.date, reasonName: it.reasonName, amount: it.amount, flip: it.flip, delta: eff(it.effect, it.amount) }); }
   for (const [it, e] of plan.changes) add(it.party, { kind: 'change', ref: [it, e], on: !it.dateEdit, dateEdit: !!it.dateEdit, newDelta: eff(it.effect, it.amount), date: it.date, reasonName: it.reasonName, amount: it.amount, flip: it.flip, old: e.amount, oldDate: e.date, oldReason: khReasonOf(e).name, delta: eff(it.effect, it.amount) - eff(e.effect, e.amount) });
   for (const e of plan.removes) { const p = khParty(e.partyId); if (!p) continue; const gn = plan.gone.has(e.id); add(p, { kind: 'remove', ref: e, on: !gn, gone: gn, date: e.date, reasonName: khReasonOf(e).name, amount: e.amount, delta: -eff(e.effect, e.amount) }); }
   const G = [...groups.values()].sort((a, b) => a.party.name.localeCompare(b.party.name));
@@ -556,7 +575,7 @@ async function khPublishFlow() {
       const row = el('label', { class: 'kp-line ' + x.kind + (x.on ? '' : ' off') });
       const cb = el('input', { type: 'checkbox', class: 'kp-cb' }); cb.checked = x.on; if (x.kind === 'change' && !x.dateEdit) cb.disabled = true;
       cb.addEventListener('change', () => { x.on = cb.checked; row.classList.toggle('off', !x.on); drawBal(); updBtn(); });
-      const note = x.dup ? el('small', { class: 'kp-dup', text: x.dup === 'strong' ? '⚠ shayad pehle se hai – isliye tick nahi' : '⚠ doosre tab mein bhi thi – line hili hai?' }) : x.dateEdit ? el('small', { class: 'kp-dup', text: 'tick sirf tab karein jab date likhne mein galti thi – warna ye nayi entry banegi' }) : x.kind === 'remove' ? el('small', { class: 'kp-dup', text: x.gone ? 'note se saaf – tick karein to khate se hategi' : 'note se hataayi gayi' }) : null;
+      const note = x.dup ? el('small', { class: 'kp-dup', text: x.dup === 'old' ? '⚠ shayad pehle se hai – purane (delete kiye) khate mein thi, isliye tick nahi' : x.dup === 'strong' ? '⚠ aisi hi entry pehle se khate mein hai – double ho to tick hata dein' : '⚠ doosre tab mein bhi thi – line hili hai?' }) : x.dateEdit ? el('small', { class: 'kp-dup', text: 'tick sirf tab karein jab date likhne mein galti thi – warna ye nayi entry banegi' }) : x.kind === 'remove' ? el('small', { class: 'kp-dup', text: x.gone ? 'note se saaf – tick karein to khate se hategi' : 'note se hataayi gayi' }) : null;
       row.append(cb, el('span', { class: 'ic', text: x.kind === 'add' ? '＋' : x.kind === 'change' ? '✎' : '✕' }), el('span', { class: 'tx', text: khEntryLine(x) }), note || '');
       return row;
     };
@@ -614,7 +633,7 @@ async function khApplyPlan(plan) {
   const now = new Date().toISOString(); const touched = new Map();
   const mark = (pid, id) => { let a = touched.get(pid); if (!a) touched.set(pid, a = []); a.push(id); };
   const title = displayTitle();
-  const src = it => ({ fileId: plan.fileId, fileTitle: title, sheetId: it.sheetId, sheetName: it.sheetName, line: it.raw, pos: it.i, x: it.x, formula: it.formula });
+  const src = it => ({ fileId: plan.fileId, fileTitle: title, sheetId: it.sheetId, sheetName: it.sheetName, line: it.raw, pos: it.i, x: it.x, formula: it.formula, date: it.date });
   const undo = { at: now, fileId: plan.fileId, title, prevPub: KH.data.pub[plan.fileId] || null, ops: [] };
   const snap = e => ({ partyId: e.partyId, date: e.date, amount: e.amount, effect: e.effect, flip: e.flip, reason: e.reason, reasonName: e.reasonName, src: e.src ? Object.assign({}, e.src) : null, updatedAt: e.updatedAt, histLen: (e.hist || []).length });
   for (const it of plan.adds) {
@@ -642,7 +661,7 @@ const khWord = b => b > 0.5 ? 'lena hai' : b < -0.5 ? 'dena hai' : 'barabar';
 function khAvatar(p, big) { return el('span', { class: 'kk-av ' + (p.type === 'supplier' ? 'sup' : 'cus') + (big ? ' big' : ''), text: khInitials(p.name) }); }
 const KHU = (() => { let u = {}; try { u = JSON.parse(LS.get('cnf_khata_ui', '{}')) || {}; } catch (e) {} return Object.assign({ type: 'all', sort: 'recent', filter: 'all', q: '', pid: null, rep: { pid: null, period: 'month', from: '', to: '', q: '' } }, u, { q: '', pid: null }); })();
 const khSaveUi = () => LS.set('cnf_khata_ui', JSON.stringify({ type: KHU.type, sort: KHU.sort }));
-function khOpenParty(pid) { KHU.pid = pid; if (pageStack.includes('kparty')) { const pg = $('#pages .page[data-page="kparty"]'); if (pg) renderPage(pg, 'kparty'); } else openPage('kparty'); }
+function khOpenParty(pid) { KHU.pid = pid; KHU.sel = null; KHU.more = 0; if (pageStack.includes('kparty')) { const pg = $('#pages .page[data-page="kparty"]'); if (pg) renderPage(pg, 'kparty'); } else openPage('kparty'); }
 async function openKhata() { closeSidebar(); if (document.activeElement === ED) ED.blur(); await khLoad(); if (pageStack.includes('khata')) return; openPage('khata'); }
 
 /* ---- list of all khata ---- */
@@ -729,43 +748,70 @@ function khRenderParty(body, pg) {
     el('button', { onclick: () => khRemind(p, 'sms') }, el('span', { text: '✉️' }), 'SMS'),
     el('button', { id: 'khLinkBtn', onclick: () => khLinkMenu(p) }, el('span', { text: '🔗' }), 'Link')));
   const rows = khWithRunning(khPartyEntries(p.id), p.id);
+  const sel = KHU.sel && KHU.sel.pid === p.id ? KHU.sel : null;
+  if (sel) {
+    const ids = sel.ids; const n = ids.size;
+    wrap.append(el('div', { class: 'kk-selbar' },
+      el('button', { class: 'kk-selx', 'aria-label': 'Cancel', text: '✕', onclick: () => { KHU.sel = null; refreshKhataPages(); } }),
+      el('b', { text: n ? `${n} chuni` : 'Entry chunein' }),
+      el('button', { class: 'kk-selall', text: n === rows.length ? 'Koi nahi' : 'Sab chunein', onclick: () => { if (n === rows.length) ids.clear(); else rows.forEach(r => ids.add(r.e.id)); refreshKhataPages(); } }),
+      el('button', { class: 'kk-seldel', id: 'khSelDel', disabled: !n, text: 'Delete', onclick: async () => { const list = rows.filter(r => ids.has(r.e.id)).map(r => r.e); if (await khDeleteEntries(list)) { KHU.sel = null; refreshKhataPages(); } } })));
+  }
   if (Math.abs(+p.opening || 0) >= 0.5) wrap.append(el('div', { class: 'kk-open' }, `Shuru ka baaki: `, el('b', { class: 'kk-' + khCls(+p.opening), text: khMoney(+p.opening) + ' ' + khWord(+p.opening) })));
   if (rows.length) {
     wrap.append(el('div', { class: 'kk-cols' }, el('span', { text: 'ENTRY' }), el('span', { class: 'gave', text: 'AAPNE DIYE' }), el('span', { class: 'got', text: 'AAPKO MILE' })));
-    let day = '';
-    for (const r of rows.slice().reverse()) {
-      if (r.e.date !== day) { day = r.e.date; wrap.append(el('div', { class: 'kk-day', text: khDayHead(day) })); }
-      wrap.append(khEntryRow(r.e, r.run));
+    let day = ''; const lim = KHU.more || 300; const list = rows.slice(-lim).reverse();
+    const frag = document.createDocumentFragment();
+    for (const r of list) {
+      if (r.e.date !== day) { day = r.e.date; frag.append(el('div', { class: 'kk-day', text: khDayHead(day) })); }
+      frag.append(khEntryRow(r.e, r.run, false, sel));
     }
+    wrap.append(frag);
+    if (rows.length > lim) wrap.append(el('button', { class: 'kk-more', id: 'khMore', text: `Purani ${Math.min(500, rows.length - lim)} entry aur dikhayein (${rows.length - lim} baaki)`, onclick: () => { KHU.more = lim + 500; refreshKhataPages(); } }));
   } else wrap.append(el('div', { class: 'kk-empty', text: 'Abhi koi entry nahi. Neeche button se entry daalein, ya note mein naam likh kar Publish karein.' }));
   if (can('khataAdd')) wrap.append(el('div', { class: 'kk-btns' },
     el('button', { class: 'btn kk-gave', id: 'khGave', text: 'AAPNE DIYE ₹', onclick: () => khEntryForm({ pid: p.id, effect: 'gave' }) }),
     el('button', { class: 'btn kk-got', id: 'khGot', text: 'AAPKO MILE ₹', onclick: () => khEntryForm({ pid: p.id, effect: 'got' }) })));
   body.replaceChildren(wrap);
 }
-function khEntryRow(e, run, withName) {
+function khEntryRow(e, run, withName, sel) {
   const r = khReasonOf(e); const p = withName ? khParty(e.partyId) : null;
   const desc = [r.name, e.mode === 'upi' ? 'UPI/Bank' : e.mode === 'cash' ? 'Cash' : '', e.note].filter(Boolean).join(' · ');
-  return el('button', { class: 'kk-e' + (e.effect === 'none' ? ' rec' : ''), 'data-eid': e.id, onclick: () => khEntryDetail(e) },
+  const on = sel && sel.ids.has(e.id);
+  const row = el('button', { class: 'kk-e' + (e.effect === 'none' ? ' rec' : '') + (sel ? ' selm' : '') + (on ? ' sel' : ''), 'data-eid': e.id, onclick: () => {
+      if (sel) { if (sel.ids.has(e.id)) sel.ids.delete(e.id); else sel.ids.add(e.id); refreshKhataPages(); return; }
+      khEntryDetail(e);
+    }, oncontextmenu: ev => {                                       // long-press → select many
+      ev.preventDefault(); if (withName || sel || !can('khataEdit')) return;
+      KHU.sel = { pid: e.partyId, ids: new Set([e.id]) }; if (navigator.vibrate) try { navigator.vibrate(18); } catch (x) {} refreshKhataPages();
+    } },
+    sel ? el('span', { class: 'kk-ck' + (on ? ' on' : '') }) : null,
     el('span', { class: 'l' },
-      el('span', { class: 'when', text: (withName ? khShortDate(e.date) + ' · ' : '') + khTime(e.createdAt) + (e.src ? ' · 📝' : '') + (e.msgs && e.msgs.some(m => m.ok) ? ' · ✓ msg' : '') }),
+      el('span', { class: 'when', text: (withName ? khShortDate(e.date) + ' · ' : '') + khTime(e.createdAt) + (e.src ? ' · note' : '') + (e.src && e.src.lock === 'edit' ? ' (badli)' : '') + (e.by ? ' · ' + e.by : '') + (e.msgs && e.msgs.some(m => m.ok) ? ' · msg ✓' : '') }),
       p ? el('b', { class: 'who', text: p.name }) : null,
       el('span', { class: 'what' }, el('i', { class: 'dot', style: `background:${r.color}` }), desc),
       e.effect === 'none' ? el('span', { class: 'kk-bal rec', text: 'Record: ' + khMoney(e.amount) }) : run != null ? el('span', { class: 'kk-bal ' + khCls(run), text: 'Baaki ' + khMoney(run) }) : null),
     el('span', { class: 'c gave', text: e.effect === 'gave' ? khMoney(e.amount) : '' }),
     el('span', { class: 'c got', text: e.effect === 'got' ? khMoney(e.amount) : '' }));
+  return row;
 }
 function khPartyMenu(p) {
   dialogMenu('⚙ ' + p.name, [
     can('partyEdit') ? { key: 'edit', icon: '✏️', label: 'Naam, number, purana baaki badlein' } : null,
     can('messages') ? { key: 'remind', icon: '💬', label: 'Baaki ki yaad dilayein', sub: can('khataBalance') ? khBalanceLine(khBalance(p.id)) : '' } : null,
     can('reports') ? { key: 'report', icon: '📄', label: 'Report / statement' } : null,
+    can('khataEdit') && khPartyEntries(p.id).length ? { key: 'select', icon: '☑', label: 'Entry chun kar delete karein', sub: 'Ya kisi entry ko der tak dabayein' } : null,
+    can('khataEdit') && khPartyEntries(p.id).length ? { key: 'clear', icon: '🧹', label: 'Is khate ki sab entry hatayein', sub: 'Khata (naam, number) bana rahega', danger: true } : null,
+    can('khataEdit') && KH.data.entries.some(e => e.partyId === p.id && e.deleted && !e.reset) ? { key: 'trash', icon: '♻', label: 'Delete ki gayi entries', sub: 'Galti se hati entry wapas laayein' } : null,
     can('partyDelete') ? { key: 'del', icon: '🗑', label: 'Khata delete karein', danger: true } : null
   ]).then(k => {
     if (k === 'edit') khPartyForm(p);
     else if (k === 'remind') khRemind(p);
     else if (k === 'report') { KHU.rep.pid = p.id; openPage('kreport'); }
     else if (k === 'del') khDeleteParty(p);
+    else if (k === 'select') { KHU.sel = { pid: p.id, ids: new Set() }; refreshKhataPages(); }
+    else if (k === 'clear') khDeleteEntries(khPartyEntries(p.id), { ask: true });
+    else if (k === 'trash') khTrashSheet(p);
   });
 }
 async function khDeleteParty(p) {
@@ -779,6 +825,35 @@ async function khDeleteParty(p) {
   await khSave();
   if (pageStack.includes('kparty')) Overlays.remove('page:kparty');
   toast(`"${p.name}" ka khata delete hua`, 5000, { label: 'Undo', run: async () => { KH.data.parties.push(p); for (const e of removed) { delete e.deleted; delete e.delParty; } await khSave(); toast('Wapas aa gaya ✓'); } });
+}
+/* delete one or many entries (also ones that came from a note – that note line is then never published again) */
+async function khDeleteEntries(list, opts = {}) {
+  list = list.filter(e => e && !e.deleted); if (!list.length) return false;
+  if (!need('khataEdit')) return false;
+  const sum = list.reduce((a, e) => a + (e.effect === 'gave' ? e.amount : e.effect === 'got' ? -e.amount : 0), 0);
+  if (!opts.noAsk && (list.length > 1 || opts.ask)) {
+    const ok = await dialogConfirm({ title: `${list.length} entry delete karein?`, message: (can('khataBalance') && Math.abs(sum) >= 0.5 ? `Baaki ${khMoney(sum)} ${sum > 0 ? 'kam' : 'zyada'} ho jaayega.\n` : '') + 'Note se aayi entries dobara publish nahi hongi. Turant "Undo" se wapas la sakte hain.', okText: 'Delete', danger: true });
+    if (!ok) return false;
+  }
+  const now = new Date().toISOString(); const before = list.map(e => [e, e.src, e.updatedAt]);
+  for (const e of list) {
+    e.deleted = now; e.updatedAt = now; (e.hist = e.hist || []).push({ at: now, kind: 'removed', amount: e.amount, by: workerName() || undefined });
+    if (e.src && !e.src.detached) e.src = Object.assign({}, e.src, { lock: 'del', date: e.src.date || e.date });
+  }
+  WLog.add('khata', `${list.length} entry delete`);
+  await khSave();
+  toast(list.length > 1 ? `${list.length} entry delete hui` : 'Entry delete hui', 6000, { label: 'Undo', run: async () => { for (const [e, src, up] of before) { delete e.deleted; e.src = src; e.updatedAt = up; if (e.hist && e.hist.length && e.hist[e.hist.length - 1].kind === 'removed') e.hist.pop(); } await khSave(); toast('Wapas aa gayi ✓'); } });
+  return true;
+}
+function khTrashSheet(p) {
+  const list = KH.data.entries.filter(e => e.partyId === p.id && e.deleted && !e.reset).sort((a, b) => String(b.deleted).localeCompare(String(a.deleted))).slice(0, 200);
+  const box = el('div', { class: 'kb-rlist' });
+  const draw = () => box.replaceChildren(...list.filter(e => e.deleted).map(e => el('div', { class: 'kb-rrow' },
+    el('span', { class: 'nm' }, `${khShortDate(e.date)} · ${khReasonOf(e).name} · ${khMoney(e.amount)}`, el('small', { style: 'display:block;font-weight:400;color:var(--text-2)', text: `hataya: ${khAgo(e.deleted)}` })),
+    el('button', { class: 'chip', text: 'Wapas', onclick: async () => { delete e.deleted; if (e.src && e.src.lock === 'del') { e.src = Object.assign({}, e.src); delete e.src.lock; } if (e.hist && e.hist.length && e.hist[e.hist.length - 1].kind === 'removed') e.hist.pop(); await khSave(); toast('✓ Entry wapas aa gayi'); draw(); } }))));
+  draw();
+  Sheet.show(el('div', {}, el('h3', { text: '♻ Delete ki gayi entries · ' + p.name }), el('p', { class: 'msg', text: 'Note se aayi entry wapas laane par note ki line phir se khate se jud jaati hai.' }), box,
+    el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Band', onclick: () => Sheet.close() }))));
 }
 function khRemind(p, ch) {
   if (!khHasPhone(p.phone)) { toast('Pehle mobile number jodein'); khPartyForm(p); return; }
@@ -861,7 +936,8 @@ function khEntryForm({ pid, effect = 'gave', entry = null }) {
     const r = cur(); const now = new Date().toISOString();
     let eff = r.effect, a = khRound(v); if (a < 0) { a = -a; eff = eff === 'gave' ? 'got' : eff === 'got' ? 'gave' : 'none'; }
     let e = entry;
-    if (e) { (e.hist = e.hist || []).push({ at: now, amount: e.amount, effect: e.effect, reasonName: e.reasonName, date: e.date, by: workerName() || undefined }); Object.assign(e, { amount: a, effect: eff, flip: false, reason: r.id, reasonName: r.name, date: date.value, mode, note: note.value.trim(), updatedAt: now, src: null }); }
+    if (e) { (e.hist = e.hist || []).push({ at: now, amount: e.amount, effect: e.effect, reasonName: e.reasonName, date: e.date, by: workerName() || undefined }); const src = e.src && !e.src.detached && state.files.some(f => f.id === e.src.fileId) ? Object.assign({}, e.src, { lock: 'edit', date: e.src.date || e.date }) : e.src ? Object.assign({}, e.src, { detached: e.src.detached || now }) : null;
+      Object.assign(e, { amount: a, effect: eff, flip: false, reason: r.id, reasonName: r.name, date: date.value, mode, note: note.value.trim(), updatedAt: now, src }); }
     else { e = { id: newId('ke_'), partyId: p.id, date: date.value, amount: a, effect: eff, reason: r.id, reasonName: r.name, mode, note: note.value.trim(), src: null, createdAt: now, updatedAt: now, hist: [], msgs: [], by: workerName() || undefined }; KH.data.entries.push(e); }
     WLog.add('khata', `${p.name}: ${entry ? 'entry badli' : r.name} ${khMoney(a)}`);
     await khSave();
@@ -893,19 +969,16 @@ function khEntryDetail(e) {
   const msgs = (can('history') ? (e.msgs || []) : []).slice(-6).reverse().map(m => el('div', { class: 'kd-h', text: `${m.ch === 'sms' ? '✉️ SMS' : '💬 WhatsApp'} · ${khLongDate(String(m.at).slice(0, 10))} ${khTime(m.at)} ${m.ok ? '✓' : '✗'}` }));
   const btns = [];
   const orphan = e.src && (e.src.detached || !state.files.some(f => f.id === e.src.fileId));
-  if (e.src && !orphan) btns.push(el('button', { class: 'btn ok', text: '📝 Note kholein', onclick: () => { Sheet.close(); khOpenNote(e); } }));
-  else if (can('khataEdit')) {
-    btns.push(el('button', { class: 'btn cancel', text: '✏️ Badlein', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khEntryForm({ entry: e }), 250); } }));
-    btns.push(el('button', { class: 'btn danger', text: '🗑 Delete', onclick: async () => {
-      Sheet.onClose = null; Sheet.close(); const src = e.src; e.deleted = new Date().toISOString(); e.src = null; await khSave();
-      toast('Entry delete hui', 5000, { label: 'Undo', run: async () => { delete e.deleted; e.src = src; await khSave(); } });
-    } }));
+  if (e.src && !orphan) btns.push(el('button', { class: 'btn cancel', id: 'khOpenNoteBtn', text: 'Note', onclick: () => { Sheet.close(); khOpenNote(e); } }));
+  if (can('khataEdit')) {
+    btns.push(el('button', { class: 'btn danger', id: 'khDelEntry', text: 'Delete', onclick: () => { Sheet.onClose = null; Sheet.close(); khDeleteEntries([e]); } }));
+    btns.push(el('button', { class: 'btn ok', id: 'khEditEntry', text: 'Badlein', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khEntryForm({ entry: e }), 250); } }));
   }
   Sheet.show(el('div', { class: 'kd' }, el('h3', { text: p ? p.name : 'Entry' }),
     el('div', { class: 'kd-big ' + e.effect }, el('span', { text: e.effect === 'gave' ? 'Aapne diye' : e.effect === 'got' ? 'Aapko mile' : 'Record' }), el('b', { text: khMoney(e.amount) })),
     kv('Tareekh', khLongDate(e.date)), kv('Reason', r.name), kv('Kisne', e.by || ''), kv('Kaise', e.mode === 'upi' ? 'UPI / Bank' : e.mode === 'cash' ? 'Cash' : ''), kv('Note', e.note),
     e.src ? kv('Note se', `${e.src.fileTitle || 'Note'} · ${e.src.sheetName || ''}`) : null, e.src ? kv('Line', e.src.line) : null,
-    e.src ? el('p', { class: 'msg', text: orphan ? 'Ye entry ab note se judi nahi hai – yahin se badal ya hata sakte hain.' : 'Ye entry note se aayi hai. Badalne ke liye note ki line badlein aur phir Publish dabayein.' }) : null,
+    e.src ? el('p', { class: 'msg', text: orphan ? 'Ye entry ab note se judi nahi hai – yahin se badal ya hata sakte hain.' : e.src.lock ? 'Ye entry note se aayi thi aur khate mein haath se badli gayi – ab khate wali rakam final hai.' : 'Ye entry note se aayi hai. Yahin badal / delete kar sakte hain – note ki line phir dobara publish nahi hogi.' }) : null,
     hist.length ? el('label', { class: 'lbl', text: 'Badlav' }) : null, ...hist, msgs.length ? el('label', { class: 'lbl', text: 'Messages' }) : null, ...msgs,
     p && khHasPhone(p.phone) ? el('button', { class: 'kp-link', text: '📨 Is entry ka message bhejein', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khOfferSend(p, [e], 'add'), 260); } }) : null,
     el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Band', onclick: () => Sheet.close() }), ...btns)));
@@ -965,7 +1038,9 @@ function khRenderReport(body, pg) {
     D.rec ? el('div', { class: 'r1' }, el('span', { text: 'Sirf record (nagad / cash sale…)' }), el('b', { text: khMoney(D.rec) })) : null));
   if (D.rows.length) {
     wrap.append(el('div', { class: 'kk-cols' }, el('span', { text: 'ENTRY' }), el('span', { class: 'gave', text: 'AAPNE DIYE' }), el('span', { class: 'got', text: 'AAPKO MILE' })));
-    D.rows.slice().reverse().slice(0, 800).forEach(r => wrap.append(khEntryRow(r.e, r.run, !p)));
+    const lim = KHU.repMore || 300; const frag = document.createDocumentFragment();
+    D.rows.slice(-lim).reverse().forEach(r => frag.append(khEntryRow(r.e, r.run, !p))); wrap.append(frag);
+    if (D.rows.length > lim) wrap.append(el('button', { class: 'kk-more', text: `${D.rows.length - lim} purani entry aur – dikhayein`, onclick: () => { KHU.repMore = lim + 500; refreshKhataPages(); } }));
   } else wrap.append(el('div', { class: 'kk-empty', text: 'Is samay mein koi entry nahi.' }));
   if (!p || can('khataBalance')) wrap.append(el('div', { class: 'kk-btns three' }, el('button', { class: 'btn cancel', text: '📝 Text', onclick: () => khShareReportText(p, D) }), el('button', { class: 'btn cancel', id: 'khRepPdf', text: '📄 PDF', onclick: () => khReportPdf(p, D) }), el('button', { class: 'btn ok', id: 'khRepImg', text: '🖼️ Image', onclick: () => khShareReportImage(p, D) })));
   if (D.rows.length) setTimeout(() => { if (pageStack.includes('kreport')) khPrepareImage(p, D).catch(() => {}); }, 250);
@@ -986,49 +1061,9 @@ async function khShareReportText(p, D) {
   if (navigator.share) { try { await navigator.share({ title: 'Khata report', text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   toast((await copyText(text)) ? 'Report copy hui ✓' : 'Copy nahi hua');
 }
-function khDrawStatement(p, D) {
-  const W = 1080, PAD = 40, ROW = 66, HEAD = p ? 250 : 210, rows = D.rows.slice(-300);
-  const balAll = p ? D.opening + D.gave - D.got : 0;
-  const qr = p && !D.filtered && balAll > 0.5 && settings.khataUpi ? qrCanvas(upiLink(balAll, p.name), 300) : null;
-  const H = HEAD + 70 + rows.length * ROW + 250 + (qr ? 330 : 0);
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  const FONT = 'system-ui, "Segoe UI", Roboto, sans-serif';
-  x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, W, H);
-  x.fillStyle = '#2E7D32'; x.fillRect(0, 0, W, 120);
-  x.fillStyle = '#fff'; x.font = `800 44px ${FONT}`; x.textAlign = 'left'; x.fillText(settings.khataShop || APP.name, PAD, 72);
-  x.font = `600 26px ${FONT}`; x.textAlign = 'right'; x.fillText(D.label, W - PAD, 72);
-  x.fillStyle = '#111'; x.textAlign = 'left'; x.font = `800 40px ${FONT}`; x.fillText(p ? p.name : 'Sab khate – report', PAD, 178);
-  if (p && !D.filtered) { x.font = `600 28px ${FONT}`; x.fillStyle = '#555'; x.fillText(`Shuru ka baaki: ${khMoney(D.opening)} ${khWord(D.opening)}`, PAD, 225); }
-  let y = HEAD; const cD = PAD, cX = 210, cG = W - PAD - 420, cR = W - PAD - 220, cB = W - PAD;
-  x.fillStyle = '#ECEFF1'; x.fillRect(PAD - 10, y, W - PAD * 2 + 20, 56);
-  x.fillStyle = '#37474F'; x.font = `800 24px ${FONT}`; x.textAlign = 'left'; x.fillText('TAREEKH', cD, y + 37); x.fillText(p ? 'DETAIL' : 'NAAM · DETAIL', cX, y + 37);
-  x.textAlign = 'right'; x.fillText('DIYE', cG + 180, y + 37); x.fillText('MILE', cR + 180, y + 37); if (p) x.fillText('BAAKI', cB, y + 37);
-  y += 70;
-  const fit = (s, w) => { if (x.measureText(s).width <= w) return s; while (s.length > 1 && x.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; };
-  rows.forEach((r, i) => {
-    if (i % 2) { x.fillStyle = '#F7F9F7'; x.fillRect(PAD - 10, y - 8, W - PAD * 2 + 20, ROW); }
-    x.font = `700 28px ${FONT}`; x.fillStyle = '#333'; x.textAlign = 'left'; x.fillText(khShortDate(r.e.date), cD, y + 36);
-    const nm = p ? '' : ((khParty(r.e.partyId) || {}).name || '') + ' · ';
-    x.font = `600 27px ${FONT}`; x.fillText(fit(nm + [khReasonOf(r.e).name, r.e.note].filter(Boolean).join(' · '), (p ? cG : cG + 40) - cX - 20), cX, y + 36);
-    x.textAlign = 'right'; x.font = `800 30px ${FONT}`;
-    if (r.e.effect === 'gave') { x.fillStyle = '#C62828'; x.fillText(khMoney(r.e.amount), cG + 180, y + 36); }
-    else if (r.e.effect === 'got') { x.fillStyle = '#1B7F4B'; x.fillText(khMoney(r.e.amount), cR + 180, y + 36); }
-    else { x.fillStyle = '#757575'; x.font = `700 24px ${FONT}`; x.fillText('(' + khMoney(r.e.amount) + ')', cG + 180, y + 36); }
-    if (p && r.run != null) { x.fillStyle = r.run > 0.5 ? '#C62828' : r.run < -0.5 ? '#1B7F4B' : '#555'; x.font = `700 26px ${FONT}`; x.fillText(khMoney(r.run), cB, y + 36); }
-    y += ROW;
-  });
-  y += 20; x.fillStyle = '#2E7D32'; x.fillRect(PAD - 10, y, W - PAD * 2 + 20, 4); y += 60;
-  x.textAlign = 'left'; x.fillStyle = '#C62828'; x.font = `800 32px ${FONT}`; x.fillText(`Aapne diye: ${khMoney(D.gave)}`, PAD, y);
-  x.fillStyle = '#1B7F4B'; x.textAlign = 'right'; x.fillText(`Aapko mile: ${khMoney(D.got)}`, W - PAD, y);
-  y += 70; const bal = p ? D.opening + D.gave - D.got : D.gave - D.got;
-  x.textAlign = 'center'; x.fillStyle = '#111'; x.font = `900 40px ${FONT}`; if (!D.filtered) x.fillText(p ? khBalanceLine(bal) : `Fark: ${khMoney(bal)}`, W / 2, y);
-  if (qr) {
-    y += 40; x.drawImage(qr, PAD, y, 270, 270);
-    x.textAlign = 'left'; x.fillStyle = '#111'; x.font = `800 34px ${FONT}`; x.fillText(`Scan karke ${khMoney(balAll)} pay karein`, PAD + 300, y + 90);
-    x.font = `600 26px ${FONT}`; x.fillStyle = '#555'; x.fillText('PhonePe · Google Pay · Paytm · koi bhi UPI', PAD + 300, y + 140); x.fillText('UPI: ' + settings.khataUpi, PAD + 300, y + 184);
-  }
-  x.textAlign = 'center'; x.fillStyle = '#9A9A9A'; x.font = `600 22px ${FONT}`; x.fillText('Made with ' + APP.name, W / 2, H - 30);
-  return c;
+function khDrawStatement(p, D) {                                      // the same statement as the PDF, as one long picture
+  const spec = khStatementSpec(p, D); if (spec.rows.length > 400) { spec.rows = spec.rows.slice(0, 400); spec.meta += ` (naye 400 dikhaye – poora PDF mein)`; }
+  return docPages(spec, { single: true });
 }
 const khImgCache = { sig: '', job: null };
 const khRepSig = (p, D) => [p ? p.id : '', KH.ver, D.rows.length, D.gave, D.got, D.label, settings.khataUpi, settings.khataShop].join('|');
@@ -1109,7 +1144,7 @@ function khLineSheet(i) {
   const it = KH.last && KH.last.items.find(x => x.i === i); if (!it) return;
   if (it.unknown && !it.err) { khUnknownSheet(it); return; }
   const p = it.party;
-  const status = it.err ? ['err', '✗ ' + it.err] : it.zero ? ['zero', 'Rakam 0 hai – khate mein nahi jaayegi'] : it.status === 'ok' ? ['ok', '✓ Khate mein publish ho chuki hai'] : it.status === 'changed' ? ['chg', `✎ Badli hai: ${khMoney(it.entry.amount)} ➜ ${khMoney(it.amount)} – Publish baaki`] : ['new', '↑ Nayi entry – Publish baaki'];
+  const status = it.err ? ['err', '✗ ' + it.err] : it.zero ? ['zero', 'Rakam 0 hai – khate mein nahi jaayegi'] : it.status === 'deleted' ? ['del', '⊘ Ye entry khate se delete ki gayi thi – dobara publish nahi hogi'] : it.status === 'ok' && it.locked ? ['ok', `✓ Khate mein hai – wahan haath se badli gayi (${khMoney(it.entry.amount)}), wahi final hai`] : it.status === 'ok' ? ['ok', '✓ Khate mein publish ho chuki hai'] : it.status === 'changed' ? ['chg', `✎ Badli hai: ${khMoney(it.entry.amount)} ➜ ${khMoney(it.amount)} – Publish baaki`] : ['new', '↑ Nayi entry – Publish baaki'];
   const kv = (k, v) => el('div', { class: 'kd-kv' }, el('span', { text: k }), el('b', { text: v }));
   const f = khCfg(state.sheets[state.sheetIdx]).formula;
   Sheet.show(el('div', { class: 'kd' }, el('h3', { text: '📒 ' + (p ? p.name : it.label) }),
@@ -1118,6 +1153,7 @@ function khLineSheet(i) {
     kv('Reason', it.reasonName || ''), kv('Tareekh', khLongDate(it.date)), p && can('khataBalance') ? kv('Abhi ka baaki', `${khMoney(khBalance(p.id))} ${khWord(khBalance(p.id))}`) : null,
     el('button', { class: 'kp-link', text: '⚙ Is tab ki khata setting (reason / formula)', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khTabSettings(state.sheetIdx), 260); } }),
     el('div', { class: 'sheet-actions' },
+      it.status === 'deleted' && can('khataEdit') ? el('button', { class: 'btn cancel', id: 'khRestoreLine', text: 'Wapas jodein', onclick: async () => { Sheet.close(); const e = it.entry; delete e.deleted; e.src = Object.assign({}, e.src); delete e.src.lock; await khSave(); toast('✓ Entry khate mein wapas aa gayi'); } }) : null,
       p ? el('button', { class: 'btn cancel', text: '📒 Khata', onclick: () => { Sheet.close(); setTimeout(async () => { await openKhata(); khOpenParty(p.id); }, 260); } }) : null,
       el('button', { class: 'btn ok', text: '📤 Publish', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(khPublishFlow, 260); } }))));
 }
@@ -1304,10 +1340,16 @@ async function khAutoBackup(force) {
 function khHelp() {
   docSheet('📒 Khata book – kaise use karein', [
     '1. Note mein naam ke saath likhein:  gopi 12+7',
-    '2. Answer ke aage nishan:  ⚠ naya naam · ↑ publish baaki · ✎ badla · ✓ khate mein',
+    '2. Answer ke aage nishan:  ⚠ naya naam · ↑ publish baaki · ✎ badla · ✓ khate mein · ⊘ khate se hataya',
     '3. ⚠ pe tap → khata banayein (ya "Sab naam ke khate" ek saath)',
     '4. 📤 Publish → sab khate ek saath + SMS / WhatsApp',
     '5. Galti ho gayi? Khata book → ⋮ → "Pichhla publish wapas lein"',
+    '',
+    'Entry badalna / hatana:  khate mein entry pe tap → Badlein / Delete',
+    '   (note se aayi entry bhi – wo note line phir dobara publish nahi hogi, nishan ⊘)',
+    'Kai entry ek saath:  entry ko der tak dabayein → chunein → Delete',
+    'Galti se hati entry:  khate ki ⚙ Settings → "Delete ki gayi entries"',
+    'Sab naye sire se (sirf owner):  Khata book → ⋮ → "Naye sire se shuru"',
     '',
     'Har tab ka alag reason aur formula:  tab pe tap → Khata setting',
     '   x*120 = rate se,  x/2,  x+10,  x-5 …',
@@ -1325,33 +1367,105 @@ function khMoreMenu() {
     { key: 'undo', icon: '↶', label: 'Pichhla publish wapas lein', sub: u ? `"${u.title}" · ${khAgo(u.at)} · ${u.ops.length} badlav` : 'Abhi kuch nahi' },
     { key: 'pdf', icon: '📄', label: 'Sabka baaki – PDF', sub: 'Saare khate ek list mein' },
     { key: 'reasons', icon: '🏷', label: 'Reasons (Udhaar, Jama…)' },
+    KH.resetSnap || KH.data.resetAt ? { key: 'unreset', icon: '↶', label: 'Reset wapas lein', sub: KH.data.resetAt ? `Pichhla reset: ${khAgo(KH.data.resetAt)}` : '' } : null,
+    { key: 'reset', icon: '🧹', label: 'Naye sire se shuru (sab entry saaf)', sub: 'Sirf owner · pehle backup banta hai', danger: true },
     { key: 'settings', icon: '⚙️', label: 'Khata settings' },
     { key: 'help', icon: '❓', label: 'Kaise use karein' }
   ]).then(k => {
     if (k === 'remind') khBulkRemind(); else if (k === 'pdf') khBalancesPdf(); else if (k === 'undo') khUndoPublish(); else if (k === 'reasons') openPage('kreasons');
     else if (k === 'settings') openPage('khataset'); else if (k === 'help') khHelp();
+    else if (k === 'reset') khResetAll(); else if (k === 'unreset') khUndoReset();
   });
+}
+/* owner only: wipe the whole khata in one go and start fresh.  A full copy is kept (Reset wapas lein) and every
+   note line that was published before stays "done", so old notes don't flood the khata again. */
+async function khResetAll() {
+  await khLoad();
+  if (settings.workerOn && !W.owner) { toast('🔒 Ye sirf owner kar sakta hai'); if (!(await ownerUnlock())) return; }
+  const D = KH.data; const live = D.entries.filter(e => !e.deleted);
+  let mode = 'carry', keepNotes = true;
+  const modes = [['carry', 'Naya hisaab – abhi ka baaki "purana baaki" ban jaaye', 'Entries saaf, har khate ka baaki aage chalta rahega (jaise naya saal)'],
+    ['zero', 'Sab entry saaf – sabka baaki 0', 'Khate, number, reasons bane rahenge'],
+    ['all', 'Sab kuch mita dein – khate bhi', 'Poori khata book khaali ho jaayegi']];
+  const box = el('div', { class: 'kr-modes' }); const draw = () => box.replaceChildren(...modes.map(([k, t, sub]) => el('button', { class: 'kr-mode' + (mode === k ? ' on' : ''), 'data-mode': k, onclick: () => { mode = k; draw(); } }, el('span', { class: 'kk-ck' + (mode === k ? ' on' : '') }), el('span', {}, el('b', { text: t }), el('small', { text: sub })))));
+  draw();
+  const keep = el('input', { type: 'checkbox', id: 'khResetKeep' }); keep.checked = true; keep.addEventListener('change', () => { keepNotes = keep.checked; });
+  const word = el('input', { type: 'text', autocomplete: 'off', placeholder: 'DELETE', id: 'khResetWord', autocapitalize: 'characters' });
+  const err = el('p', { class: 'kf-err' });
+  const go = async () => {
+    if (word.value.trim().toUpperCase() !== 'DELETE') { err.textContent = 'Pakka karne ke liye DELETE likhein'; word.focus(); return; }
+    Sheet.onClose = null; Sheet.close();
+    const now = new Date().toISOString(); const M = khMaps();
+    KH.resetSnap = JSON.parse(JSON.stringify(D));
+    try { await Store.set('khata_prereset', KH.resetSnap); } catch (e) { console.error(e); }
+    if (mode === 'carry') for (const p of D.parties) { p.opening = khRound(M.bal.get(p.id) || 0); p.updatedAt = now; }
+    if (mode === 'zero') for (const p of D.parties) { p.opening = 0; p.updatedAt = now; }
+    const tombs = [];
+    if (keepNotes) for (const e of D.entries) if (e.src && e.src.fileId && !e.src.detached && (!e.deleted || e.src.lock === 'del'))
+      tombs.push({ id: e.id, partyId: e.partyId, date: e.date, amount: e.amount, effect: e.effect, reason: e.reason, reasonName: e.reasonName, src: Object.assign({}, e.src, { lock: 'del', date: e.src.date || e.date }), createdAt: e.createdAt, deleted: e.deleted || now, reset: now });
+    D.entries = tombs;
+    if (mode === 'all') D.parties = [];
+    D.lastPub = null; D.pub = {}; D.resetAt = now;
+    WLog.add('khata', 'Khata reset: ' + mode);
+    await khSave(); KHU.sel = null;
+    Cloud.auto(0.1);
+    toast(`✓ Khata saaf – ${live.length} entry hati`, 8000, { label: 'Undo', run: () => khUndoReset(true) });
+  };
+  Sheet.show(el('div', { class: 'kf kr' }, el('h3', { text: '🧹 Naye sire se shuru' }),
+    el('p', { class: 'msg', text: `${live.length} entry, ${D.parties.length} khate. Reset se pehle poori copy rakhi jaayegi – "Reset wapas lein" se sab wapas aa sakta hai.` }),
+    box,
+    el('label', { class: 'kr-keep' }, keep, el('span', {}, el('b', { text: 'Purane notes ki entries dobara publish na hon' }), el('small', { text: 'Band karne par purane notes ki lines phir se "publish baaki" dikhengi' }))),
+    el('label', { class: 'lbl', text: 'Pakka karne ke liye DELETE likhein' }), word, err,
+    el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Cancel', onclick: () => Sheet.close() }), el('button', { class: 'btn danger', id: 'khResetGo', text: 'Sab saaf karein', onclick: go }))));
+}
+async function khUndoReset(direct) {
+  if (settings.workerOn && !W.owner) { toast('🔒 Ye sirf owner kar sakta hai'); if (!(await ownerUnlock())) return; }
+  let snap = KH.resetSnap; if (!snap) { try { snap = await Store.get('khata_prereset'); } catch (e) {} }
+  if (!snap) { toast('Reset ki copy nahi mili'); return; }
+  if (!direct && !(await dialogConfirm({ title: 'Reset wapas lein?', message: 'Reset se pehle ki poori khata book wapas aa jaayegi. Reset ke baad ki entries hat jaayengi.', okText: 'Wapas lein' }))) return;
+  KH.data = khNormalize(JSON.parse(JSON.stringify(snap))); KH.resetSnap = null;
+  try { await Store.set('khata_prereset', null); } catch (e) {}
+  await khSave(); toast('✓ Khata wapas aa gayi');
 }
 
 /* ---------------- khata PDF ---------------- */
-function khReportPdfPages(p, D) {
-  const cols = p ? [{ label: 'TAREEKH', w: 170 }, { label: 'DETAIL', w: 430 }, { label: 'DIYE', w: 170, align: 'right' }, { label: 'MILE', w: 170, align: 'right' }, { label: 'BAAKI', w: 172, align: 'right' }]
-    : [{ label: 'TAREEKH', w: 170 }, { label: 'NAAM · DETAIL', w: 600 }, { label: 'DIYE', w: 171, align: 'right' }, { label: 'MILE', w: 171, align: 'right' }];
-  const rows = D.rows.map(r => {
-    const det = (p ? '' : ((khParty(r.e.partyId) || {}).name || '') + ' · ') + [khReasonOf(r.e).name, r.e.note].filter(Boolean).join(' · ');
-    const cells = [{ t: khShortDate(r.e.date) + ' ' + String(r.e.date).slice(2, 4), color: '#444' }, { t: det },
-      { t: r.e.effect === 'gave' ? khMoney(r.e.amount) : r.e.effect === 'none' ? '(' + khMoney(r.e.amount) + ')' : '', color: r.e.effect === 'none' ? '#777' : '#C62828', bold: true },
-      { t: r.e.effect === 'got' ? khMoney(r.e.amount) : '', color: '#1B7F4B', bold: true }];
-    if (p) cells.push({ t: r.run != null ? khMoney(r.run) : '', color: r.run > 0.5 ? '#C62828' : r.run < -0.5 ? '#1B7F4B' : '#555' });
-    return { kind: 'row', cells };
+/* statement in the bank / Khatabook layout:  Debit (−) = aapne diye (baaki badha), Credit (+) = aapko mile.
+   Balance "Dr" = customer ko dena hai (aapko lena hai), "Cr" = aapko dena hai. */
+const khAmt = v => fmtNum(khRound(Math.abs(v)));
+const khDrCr = v => Math.abs(v) < 0.005 ? '0' : khAmt(v) + (v > 0 ? ' Dr' : ' Cr');
+const khDrCol = v => v > 0.5 ? '#C62828' : v < -0.5 ? '#0F7B4F' : '#111';
+function khStatementSpec(p, D) {
+  const rows = D.rows.slice().reverse();                         // newest first, like a bank statement
+  const first = D.rows.length ? D.rows[0].e.date : khToday();
+  const a = D.a > '0000-00-00' ? D.a : first, b = D.b < '9999' ? (D.b > khToday() ? khToday() : D.b) : khToday();
+  const period = `(${khLongDate(a)} - ${khLongDate(b)})`;
+  const det = (e, withName) => { const parts = [withName ? (khParty(e.partyId) || {}).name || e.delParty || '' : '', khReasonOf(e).name, e.mode === 'upi' ? 'UPI/Bank' : e.mode === 'cash' ? 'Cash' : '', e.note].filter(Boolean); if (e.effect === 'none') parts.push(`(record ${khAmt(e.amount)})`); return parts.join(' · ') || '-'; };
+  const cell = (t, extra) => Object.assign({ t }, extra || {});
+  const base = { band: { left: settings.khataShop || APP.name, right: APP.name }, generated: docGenerated() };
+  if (p) {
+    const close = D.opening + D.gave - D.got; const od = new Date(khDate(a)); od.setDate(od.getDate() - 1);
+    const qr = !D.filtered && close > 0.5 && settings.khataUpi ? { canvas: qrCanvas(upiLink(close, p.name), 300), label: `Scan karke ${khMoney(close)} pay karein`, lines: ['PhonePe · Google Pay · Paytm · koi bhi UPI', 'UPI ID: ' + settings.khataUpi] } : null;
+    return Object.assign(base, {
+      head: [`${p.name} Statement`, khHasPhone(p.phone) ? `Phone Number : ${p.phone}` : (p.type === 'supplier' ? 'Supplier' : 'Customer'), period + (D.filtered ? `  ·  khoj: "${KHU.rep.q.trim()}"` : '')],
+      summary: [{ label: 'Opening Balance', value: khDrCr(D.opening), bold: true, sub: `( On ${khLongDate(khISODay(od))} )` }, { label: 'Total Debit (-)', value: khAmt(D.gave) }, { label: 'Total Credit (+)', value: khAmt(D.got) }, { label: 'Net Balance', value: D.filtered ? '-' : khDrCr(close), color: khDrCol(close), bold: true }],
+      meta: `No. of Entries: ${rows.length}`,
+      cols: [{ label: 'Date', w: 1.35, align: 'center' }, { label: 'Details', w: 3.1 }, { label: 'Debit(-)', w: 1.9, align: 'right', bg: DOC.debitBg }, { label: 'Credit(+)', w: 1.9, align: 'right', bg: DOC.creditBg }, { label: 'Balance', w: 1.9, align: 'right' }],
+      rows: rows.map(r => ({ cells: [cell(khLongDate(r.e.date)), cell(det(r.e)), cell(r.e.effect === 'gave' ? khAmt(r.e.amount) : ''), cell(r.e.effect === 'got' ? khAmt(r.e.amount) : ''), cell(r.run != null ? khDrCr(r.run) : '', { color: '#3F4651' })] })),
+      total: { label: 'Grand Total', span: 2, cells: [{ t: khAmt(D.gave), bg: DOC.debitBg }, { t: khAmt(D.got), bg: DOC.creditBg }, { t: D.filtered ? '' : khDrCr(close), bold: true, color: khDrCol(close) }] },
+      qr
+    });
+  }
+  const net = D.gave - D.got;
+  return Object.assign(base, {
+    head: ['Khata Report – All Parties', `${KH.data.parties.length} khate`, period + (D.filtered ? `  ·  khoj: "${KHU.rep.q.trim()}"` : '')],
+    summary: [{ label: 'No. of Entries', value: String(rows.length), bold: true }, { label: 'Total Debit (-)', value: khAmt(D.gave) }, { label: 'Total Credit (+)', value: khAmt(D.got) }, { label: 'Difference', value: khDrCr(net), color: khDrCol(net), bold: true }],
+    meta: D.rec ? `Sirf record (nagad / cash sale…): ${khAmt(D.rec)}` : '',
+    cols: [{ label: 'Date', w: 1.35, align: 'center' }, { label: 'Name', w: 2.2 }, { label: 'Details', w: 2.5 }, { label: 'Debit(-)', w: 1.9, align: 'right', bg: DOC.debitBg }, { label: 'Credit(+)', w: 1.9, align: 'right', bg: DOC.creditBg }],
+    rows: rows.map(r => ({ cells: [cell(khLongDate(r.e.date)), cell((khParty(r.e.partyId) || {}).name || '-', { color: '#111' }), cell(det(r.e).replace(/^-$/, '')), cell(r.e.effect === 'gave' ? khAmt(r.e.amount) : ''), cell(r.e.effect === 'got' ? khAmt(r.e.amount) : '')] })),
+    total: { label: 'Grand Total', span: 3, cells: [{ t: khAmt(D.gave), bg: DOC.debitBg }, { t: khAmt(D.got), bg: DOC.creditBg }] }
   });
-  const bal = p ? D.opening + D.gave - D.got : D.gave - D.got;
-  const footer = [{ t: 'Aapne diye: ' + khMoney(D.gave), color: '#C62828', r: 'Aapko mile: ' + khMoney(D.got) }];
-  if (!D.filtered) footer.push(p ? { t: khBalanceLine(bal), big: true, color: bal > 0.5 ? '#B71C1C' : '#1B5E20', bg: bal > 0.5 ? '#FDEEEE' : '#E8F5EE' } : { t: 'Fark (diye − mile)', r: khMoney(bal), big: true });
-  const qr = p && !D.filtered && bal > 0.5 && settings.khataUpi ? { canvas: qrCanvas(upiLink(bal, p.name), 300), label: `Scan karke ${khMoney(bal)} pay karein`, lines: ['PhonePe · Google Pay · Paytm · koi bhi UPI', 'UPI: ' + settings.khataUpi] } : null;
-  const sub = [p ? (p.phone ? '📞 ' + p.phone : '') : 'Sab khate', D.label, p && !D.filtered ? `Shuru ka baaki: ${khMoney(D.opening)} ${khWord(D.opening)}` : ''].filter(Boolean).join('   ·   ');
-  return pdfPages({ title: (settings.khataShop || APP.name) + ' — ' + (p ? p.name : 'Khata report'), right: khLongDate(khToday()), sub, cols, rows, footer, qr });
 }
+function khReportPdfPages(p, D) { return docPages(khStatementSpec(p, D)); }
 async function khReportPdf(p, D) {
   toast('PDF ban rahi hai…', 1200); await new Promise(r => setTimeout(r, 30));
   try { const blob = pdfFromCanvases(khReportPdfPages(p, D)); await shareBlobFile(blob, safeName('Khata ' + (p ? p.name : 'report') + ' ' + khToday()) + '.pdf', p ? p.name : 'Khata'); }
@@ -1363,7 +1477,11 @@ async function khBalancesPdf() {
   let get = 0, give = 0; for (const x of list) { if (x.b > 0.5) get += x.b; else if (x.b < -0.5) give -= x.b; }
   const rows = list.map((x, i) => ({ kind: 'row', cells: [{ t: String(i + 1), color: '#777' }, { t: x.p.name }, { t: x.p.phone || '', color: '#555' }, { t: x.b > 0.5 ? khMoney(x.b) : '', color: '#C62828', bold: true }, { t: x.b < -0.5 ? khMoney(x.b) : '', color: '#1B7F4B', bold: true }] }));
   try {
-    const pages = pdfPages({ title: (settings.khataShop || APP.name) + ' — Sabka baaki', right: khLongDate(khToday()), sub: `${list.length} khate`, cols: [{ label: 'S.NO', w: 80 }, { label: 'NAAM', w: 440 }, { label: 'MOBILE', w: 230 }, { label: 'LENA HAI', w: 181, align: 'right' }, { label: 'DENA HAI', w: 181, align: 'right' }], rows, footer: [{ t: 'Aapko milenge', r: khMoney(get), color: '#C62828', big: true, bg: '#FDEEEE' }, { t: 'Aapko dene hain', r: khMoney(give), color: '#1B7F4B', big: true, bg: '#E8F5EE' }] });
+    const pages = docPages({ band: { left: settings.khataShop || APP.name, right: APP.name }, head: ['Balance List – All Parties', `As on ${khLongDate(khToday())}`],
+      summary: [{ label: 'Parties', value: String(list.length), bold: true }, { label: 'To Receive (Dr)', value: khAmt(get), color: '#C62828', bold: true }, { label: 'To Pay (Cr)', value: khAmt(give), color: '#0F7B4F', bold: true }, { label: 'Net', value: khDrCr(get - give), color: khDrCol(get - give), bold: true }],
+      meta: '', cols: [{ label: 'S.No', w: 0.8, align: 'center' }, { label: 'Name', w: 3.2 }, { label: 'Mobile', w: 2 }, { label: 'To Receive (Dr)', w: 2, align: 'right', bg: DOC.debitBg }, { label: 'To Pay (Cr)', w: 2, align: 'right', bg: DOC.creditBg }],
+      rows: list.map((x, i) => ({ cells: [{ t: String(i + 1) }, { t: x.p.name, color: '#111' }, { t: x.p.phone || '-' }, { t: x.b > 0.5 ? khAmt(x.b) : '' }, { t: x.b < -0.5 ? khAmt(x.b) : '' }] })),
+      total: { label: 'Grand Total', span: 3, cells: [{ t: khAmt(get), bg: DOC.debitBg, bold: true }, { t: khAmt(give), bg: DOC.creditBg, bold: true }] }, generated: docGenerated() });
     await shareBlobFile(pdfFromCanvases(pages), safeName('Sabka baaki ' + khToday()) + '.pdf', 'Sabka baaki');
   } catch (e) { console.error(e); toast('PDF nahi bani'); }
 }

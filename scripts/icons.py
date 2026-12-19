@@ -52,6 +52,7 @@ for f in sorted(os.listdir(res)):
 A = os.path.join(R, 'assets')
 r512 = rounded(art(1024), 0.22).resize((512, 512), Image.LANCZOS); r512.save(f'{A}/icon-512.png')
 r512.resize((192, 192), Image.LANCZOS).save(f'{A}/icon-192.png')
+r512.resize((96, 96), Image.LANCZOS).save(f'{A}/icon-96.png')
 art(1024, 0.82).resize((512, 512), Image.LANCZOS).convert('RGB').save(f'{A}/icon-maskable-512.png')
 buf = io.BytesIO(); r512.resize((256, 256), Image.LANCZOS).save(buf, 'PNG')
 open(f'{A}/icon.svg', 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 256 256"><image width="256" height="256" href="data:image/png;base64,{base64.b64encode(buf.getvalue()).decode()}"/></svg>\n')

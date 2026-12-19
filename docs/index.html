@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
-<meta name="theme-color" content="#66BB6A">
+<meta name="theme-color" content="#2F5BEA">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="CalcNote Freedom">
@@ -14,20 +14,20 @@
 <link rel="manifest" href="manifest.webmanifest">
 <style>
 :root{
-  --primary:#66BB6A; --strong:#2E7D32; --on-primary:#fff;
-  --bg:#F3F9F3; --surface:#FFFFFF; --surface-2:#EDF3ED; --sidebar:#F7FAF4;
-  --text:#1B1F1C; --text-2:#5F6A62; --text-3:#98A29A;
-  --res:var(--text); --res-muted:#7E8A80; --res-agg:#1565C0; --neg:#D32F2F;
-  --op:#E69100; --fn:#1976D2; --com:#9AA39C;
-  --row-border:rgba(0,0,0,.07); --divider:#C9DEC9;
-  --row-active:color-mix(in srgb,var(--primary) 14%,var(--bg));
-  --total-bg:color-mix(in srgb,var(--primary) 30%,#fff); --total-text:color-mix(in srgb,var(--strong) 85%,#000);
-  --keypad-bg:#E7ECE8; --key-bg:#FFFFFF; --key-text:#263238;
-  --key-op-bg:color-mix(in srgb,var(--primary) 20%,#fff); --key-op-text:var(--strong);
-  --key-fn-bg:#E3EEFB; --key-fn-text:#1565C0; --key-cu-bg:#FFF3E0; --key-cu-text:#E65100;
-  --key-nav-bg:#F1F3F2; --key-danger-bg:#FFE5E5; --key-danger-text:#C62828;
-  --border:#D5DDD6; --overlay:rgba(0,0,0,.45); --danger:#D32F2F;
-  --shadow:0 10px 30px rgba(0,0,0,.18);
+  --primary:#2F5BEA; --strong:#1D3FB0; --on-primary:#fff;
+  --bg:#F4F6FA; --surface:#FFFFFF; --surface-2:#EEF1F6; --sidebar:#FFFFFF;
+  --text:#0F172A; --text-2:#475569; --text-3:#94A3B8;
+  --res:var(--text); --res-muted:#64748B; --res-agg:var(--strong); --neg:#DC2626;
+  --op:#E69100; --fn:#2563EB; --com:#94A3B8;
+  --row-border:rgba(15,23,42,.06); --divider:#E2E8F0;
+  --row-active:color-mix(in srgb,var(--primary) 8%,var(--bg));
+  --total-bg:var(--surface); --total-text:var(--text);
+  --keypad-bg:#E8ECF2; --key-bg:#FFFFFF; --key-text:#0F172A;
+  --key-op-bg:color-mix(in srgb,var(--primary) 11%,#fff); --key-op-text:var(--strong);
+  --key-fn-bg:#EEF2F7; --key-fn-text:#334155; --key-cu-bg:#FFF4E5; --key-cu-text:#B45309;
+  --key-nav-bg:#F1F4F8; --key-danger-bg:#FDECEC; --key-danger-text:#B91C1C;
+  --border:#E2E8F0; --overlay:rgba(15,23,42,.45); --danger:#DC2626;
+  --shadow:0 12px 32px rgba(15,23,42,.16); --radius:14px;
   --font-size-editor:20px; --lh:1.6; --editor-font:system-ui,'Segoe UI',Roboto,sans-serif; --editor-style:normal;
   --row-h:calc(var(--font-size-editor) * var(--lh));
   --result-width:36%; --num-w:34px; --key-h:50px; --ed-top:4px;
@@ -39,20 +39,20 @@
   color-scheme:light;
 }
 html[data-theme="dark"],html[data-theme="black"]{
-  --bg:#171A18; --surface:#20241F; --surface-2:#2A2F2B; --sidebar:#1B1E1C;
-  --text:#E6EAE7; --text-2:#A3ADA5; --text-3:#6E7870;
-  --res-muted:#8E998F; --res-agg:#64B5F6; --fn:#64B5F6; --com:#6E7870; --neg:#EF7A77;
-  --row-border:rgba(255,255,255,.07); --divider:#343B35;
-  --row-active:color-mix(in srgb,var(--primary) 16%,var(--bg));
-  --total-bg:color-mix(in srgb,var(--primary) 26%,#111); --total-text:#E8F5E9;
-  --keypad-bg:#1C1F1D; --key-bg:#2D322E; --key-text:#F1F4F2;
-  --key-op-bg:color-mix(in srgb,var(--primary) 30%,#222); --key-op-text:#fff;
-  --key-fn-bg:#1D3550; --key-fn-text:#90CAF9; --key-cu-bg:#4A3218; --key-cu-text:#FFCC80;
-  --key-nav-bg:#262A27; --key-danger-bg:#4A2426; --key-danger-text:#FFCDD2;
-  --border:#3A403C; --overlay:rgba(0,0,0,.6); --danger:#EF5350; --shadow:0 10px 30px rgba(0,0,0,.5);
+  --bg:#000000; --surface:#000000; --surface-2:#141414; --sidebar:#000000;
+  --text:#E6EAF0; --text-2:#A2ADBF; --text-3:#6A7689;
+  --res-muted:#8A96A8; --res-agg:#8FB0FF; --fn:#7AA2FF; --com:#6A7689; --neg:#F87171;
+  --row-border:rgba(255,255,255,.07); --divider:#1F1F1F;
+  --row-active:color-mix(in srgb,var(--primary) 14%,var(--bg));
+  --total-bg:var(--surface); --total-text:var(--text);
+  --keypad-bg:#000000; --key-bg:#161616; --key-text:#EEF2F7;
+  --key-op-bg:color-mix(in srgb,var(--primary) 26%,#111); --key-op-text:#fff;
+  --key-fn-bg:#121212; --key-fn-text:#B8C4D6; --key-cu-bg:#2A1E0E; --key-cu-text:#FCD38D;
+  --key-nav-bg:#101010; --key-danger-bg:#2E1416; --key-danger-text:#FECACA;
+  --border:#2A2A2A; --overlay:rgba(0,0,0,.6); --danger:#F87171; --shadow:0 12px 32px rgba(0,0,0,.55);
   color-scheme:dark;
 }
-html[data-theme="black"]{ --bg:#000; --surface:#0E0F0E; --surface-2:#1A1C1A; --sidebar:#0A0B0A; --keypad-bg:#0A0B0A; --key-bg:#1C1F1D; --divider:#262A27 }
+html[data-theme="black"]{ --bg:#000; --surface:#000; --surface-2:#141414; --sidebar:#000; --keypad-bg:#000; --key-bg:#161616; --divider:#1F1F1F }
 
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
 html,body{overscroll-behavior:none}
@@ -599,6 +599,266 @@ body.w-nototal .tab-list .vl{display:none}
 .r.has-kb.long{font-size:.9em}
 .r.has-kb.xlong{font-size:.78em}
 .r.has-kb.long .kb-b,.r.has-kb.xlong .kb-b{font-size:.7em}
+
+/* =====================================================================
+   DESIGN 4.0 – one calm, professional look for the whole app.
+   Neutral surfaces, one brand blue (from the app icon), line icons instead
+   of emoji, 12–16 px radii, quiet borders instead of heavy shadows.
+   Loaded last, so it refines the older component rules above.
+   ===================================================================== */
+body{font-family:Roboto,system-ui,'Segoe UI',-apple-system,BlinkMacSystemFont,'Helvetica Neue',Arial,'Noto Sans Devanagari',sans-serif;letter-spacing:.005em}
+svg.ii{width:20px;height:20px;fill:currentColor;display:inline-block;vertical-align:-4px;flex-shrink:0}
+.ico{display:inline-flex;align-items:center;justify-content:center;flex-shrink:0;vertical-align:-4px;margin-right:6px}
+button .ico,h3 .ico,.chip .ico{margin-right:0}
+.chip,.kk-fbtn,.kp-link,.kf-pick{display:inline-flex;align-items:center;gap:5px}
+.chip .ico svg{width:17px;height:17px}
+.kk-pend>span:first-child svg{width:22px;height:22px;fill:#D97706}
+.kk-cloud>span:first-child svg{fill:var(--primary)}
+.g.dl{font-size:0!important;background:var(--strong);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10z'/%3E%3C/svg%3E") right 7px center/15px no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M19 4h-1V2h-2v2H8V2H6v2H5c-1.11 0-1.99.9-1.99 2L3 20a2 2 0 0 0 2 2h14c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm0 16H5V10h14v10z'/%3E%3C/svg%3E") right 7px center/15px no-repeat;opacity:.75}
+.ico+.lbl-t{margin-left:6px}
+
+/* header */
+.header{box-shadow:none;background:var(--primary)}
+html[data-theme="dark"] .header,html[data-theme="black"] .header{background:var(--surface);border-bottom:1px solid var(--divider)}
+.ht-main{font-weight:600;font-size:19px;letter-spacing:.01em}
+.ht-sub{opacity:.82;font-weight:500}
+.icon-btn{width:44px;height:44px}
+.icon-btn svg{width:24px;height:24px}
+.tb-count{box-shadow:0 0 0 2px var(--primary);background:#F59E0B;color:#1F2937}
+html[data-theme="dark"] .tb-count{box-shadow:0 0 0 2px var(--surface)}
+
+/* editor */
+.workspace{background:var(--surface)}
+.gutter{color:var(--text-3)}
+html[data-theme="dark"] .gutter,html[data-theme="black"] .gutter{color:var(--text-3)}
+.g.dl{color:var(--strong)}
+body.divider .gutter{border-right:1px solid var(--divider)}
+body.divider .rescol{border-left:1px solid var(--divider)}
+.dmark{border-radius:6px;box-shadow:.35em 0 0 var(--date-hl,#E4EBFF),-.35em 0 0 var(--date-hl,#E4EBFF)}
+html[data-theme="dark"] .dmark:not(.none),html[data-theme="black"] .dmark:not(.none){background:color-mix(in srgb,var(--date-hl) 22%,var(--surface));color:color-mix(in srgb,var(--date-col) 30%,#fff);box-shadow:.35em 0 0 color-mix(in srgb,var(--date-hl) 22%,var(--surface)),-.35em 0 0 color-mix(in srgb,var(--date-hl) 22%,var(--surface))}
+
+/* tabs */
+.tabbar{background:var(--surface);border-top:1px solid var(--divider);height:46px}
+.tab{border-radius:10px;margin:5px 0;color:var(--text-2)}
+.tab .tn{font-weight:600;font-size:13.5px}
+.tab.active{background:color-mix(in srgb,var(--primary) 10%,var(--surface));color:var(--strong);box-shadow:none}
+.tab.active::after{left:14px;right:14px;bottom:3px;height:2.5px;border-radius:3px}
+.tabbar .tbb{color:var(--text-2)}
+.tab-count{background:var(--strong)}
+
+/* total bar */
+.total-bar{background:var(--surface);color:var(--text);border-top:1px solid var(--divider)}
+.total-label{font-size:16px;color:var(--text-2);font-weight:500}
+.total-value{font-size:23px;color:var(--strong);font-weight:700}
+html[data-theme="dark"] .total-value{color:#9DB8FF}
+.kb-switch button{font-size:17px;font-weight:600;color:var(--text-2);opacity:1;padding:7px 10px;border-radius:10px}
+.kb-switch button.active{background:var(--surface-2);color:var(--strong);font-weight:700}
+html[data-theme="dark"] .kb-switch button,html[data-theme="black"] .kb-switch button{color:var(--text-2)}
+.kb-switch button svg{width:26px;height:26px}
+.total-bar.sel{background:color-mix(in srgb,var(--primary) 10%,var(--surface));color:var(--strong)}
+
+/* keypad */
+.keypad{border-top:1px solid var(--divider)}
+.key{border-radius:12px;box-shadow:0 1px 0 rgba(15,23,42,.08);font-size:21px}
+.key.eq{background:var(--primary)}
+.keypad-tab{border-radius:10px;font-weight:600}
+.keypad-tab.active{box-shadow:0 1px 2px rgba(15,23,42,.1)}
+
+/* name suggestions */
+.suggest{background:var(--surface);border-top:1px solid var(--divider)}
+.sg{border:1px solid var(--border);background:var(--surface-2);font-weight:600;font-size:14.5px}
+
+/* overlays, sheet, dialogs */
+.sheet{border-radius:22px 22px 0 0;box-shadow:0 -8px 30px rgba(15,23,42,.12);padding:6px 18px calc(18px + var(--safe-bottom))}
+.sheet-handle{width:36px;background:var(--border);margin:4px auto 14px}
+.sheet h3{font-size:18px;font-weight:650;display:flex;align-items:center;gap:8px;letter-spacing:.005em}
+.sheet h3 .ico svg{width:22px;height:22px;fill:var(--strong)}
+.sheet input[type=text],.sheet input[type=date],.sheet input[type=tel],.sheet input[type=search],.sheet input[type=password],.sheet input[type=number],.sheet textarea{
+  border:1.5px solid var(--border);border-radius:12px;padding:12px 14px;font-size:16.5px;background:var(--surface)}
+.sheet input:focus,.sheet textarea:focus{border-color:var(--primary);box-shadow:0 0 0 3px color-mix(in srgb,var(--primary) 16%,transparent)}
+.sheet label.lbl{font-size:12.5px;font-weight:600;color:var(--text-2);margin:14px 2px 6px;letter-spacing:.01em}
+.w-pin{border:1.5px solid var(--border);border-radius:12px}
+.kf input[type=tel],.kf input[type=search]{border:1.5px solid var(--border);border-radius:12px;padding:12px 14px}
+.btn{border-radius:12px;font-weight:650;font-size:15px;min-height:48px;display:inline-flex;align-items:center;justify-content:center;gap:8px;letter-spacing:.01em}
+.btn.ok{background:var(--primary)}
+.btn.cancel{background:var(--surface-2);color:var(--text)}
+.btn .ico svg{width:20px;height:20px}
+.sheet-actions.text .btn{text-transform:none;letter-spacing:.01em;font-weight:650}
+.chip{border:1px solid var(--border);border-radius:999px;padding:8px 14px;font-weight:600;background:var(--surface)}
+.chip.active{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 10%,var(--surface));color:var(--strong)}
+.menu-item{border-radius:12px;padding:11px 8px;gap:14px;font-weight:500}
+.menu-item .ic{width:38px;height:38px;border-radius:11px;background:color-mix(in srgb,var(--primary) 9%,var(--surface));color:var(--strong);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:17px}
+.menu-item .ic svg{width:21px;height:21px;fill:currentColor}
+.menu-item .ic:empty{background:none}
+.menu-item.danger .ic{background:color-mix(in srgb,var(--danger) 10%,var(--surface));color:var(--danger)}
+.menu-item .sub{margin-top:1px}
+.toast{background:#1E293B;border-radius:12px;font-weight:500;box-shadow:0 10px 30px rgba(15,23,42,.25)}
+.toast .tact{color:#93B4FF}
+
+/* sidebar */
+.sidebar{background:var(--sidebar);box-shadow:4px 0 24px rgba(15,23,42,.18)}
+.sidebar-header{background:var(--surface);color:var(--text);border-bottom:1px solid var(--divider);padding:calc(16px + var(--safe-top)) 16px 14px}
+html[data-theme="dark"] .sidebar-header,html[data-theme="black"] .sidebar-header{background:var(--surface)}
+.sidebar-header .logo{width:44px;height:44px;border-radius:12px;background:var(--primary) center/cover no-repeat;color:transparent;font-size:0}
+.sidebar-header-title{font-size:18px;font-weight:700;color:var(--text)}
+.sidebar-header-sub{font-size:12.5px;color:var(--text-2);opacity:1}
+.side-row{padding:10px 12px 4px;gap:8px}
+.side-btn{border:1px solid var(--border);border-radius:12px;font-weight:600;font-size:14px;background:var(--surface)}
+.side-btn:first-child{background:var(--primary);border-color:var(--primary);color:#fff}
+.side-btn svg{width:19px;height:19px;fill:currentColor}
+.side-section{font-size:11.5px;font-weight:700;color:var(--text-3);letter-spacing:.08em}
+.search{border:1px solid var(--border);border-radius:12px;background:var(--surface-2)}
+.search:focus{background:var(--surface)}
+.file{border-right:none;border-left:3px solid transparent;margin:0 8px;border-radius:12px;padding-left:12px;min-height:56px}
+.file.in{padding-left:36px}
+.file.active{background:color-mix(in srgb,var(--primary) 9%,transparent);border-left-color:var(--primary)}
+.file-title{font-weight:600;font-size:14.5px}
+.folder{margin:0 8px;border-radius:12px}
+.side-item{padding:10px 18px;gap:16px;font-size:14.5px;font-weight:500;min-height:46px}
+.side-item .ic{width:22px;height:22px;color:var(--text-2);display:flex;align-items:center;justify-content:center;font-size:17px}
+.side-item .ic svg{width:21px;height:21px;fill:currentColor}
+
+/* settings & other full pages: light (dark with the theme) like the rest of the app */
+.page{background:var(--bg);color:var(--text)}
+html[data-theme="black"] .page{background:var(--bg)}
+.page-header{background:var(--surface);color:var(--text);border-bottom:1px solid var(--divider)}
+.page-header .icon-btn svg{fill:var(--text)}
+.page-title{font-weight:650;font-size:18.5px}
+.page-body{padding-top:8px}
+.p-section{padding:20px 20px 8px;font-size:12px;font-weight:700;letter-spacing:.08em;text-transform:uppercase;color:var(--text-3)}
+.p-sep{background:var(--divider);margin:8px 16px 0}
+.p-item{gap:16px;padding:12px 16px;min-height:60px;font-size:15.5px;font-weight:500}
+button.p-item:active,label.p-item:active{background:color-mix(in srgb,var(--primary) 6%,transparent)}
+.p-item .p-ic{width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--primary) 9%,var(--surface));color:var(--strong);align-items:center;font-size:19px}
+.p-item .p-ic svg{width:22px;height:22px;fill:var(--strong)}
+.p-item .p-sub{color:var(--text-2);font-weight:400;font-size:13px}
+.p-ctrl{padding-left:56px}
+.p-chip{border:1px solid var(--border);background:var(--surface);color:var(--text);font-weight:600}
+.p-chip.active{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 10%,var(--surface));color:var(--strong)}
+.swatch{box-shadow:0 0 0 1px rgba(15,23,42,.12) inset}
+.swatch.active{border-color:var(--surface);box-shadow:0 0 0 2px var(--primary)}
+.p-range input{accent-color:var(--primary)}
+.p-range b{color:var(--strong)}
+.slider{background:#CBD5E1}
+html[data-theme="dark"] .slider,html[data-theme="black"] .slider{background:#3A4558}
+.switch input:checked + .slider{background:var(--primary)}
+.p-text{background:var(--surface);color:var(--text);border:1px solid var(--border)}
+.p-text:focus{border-color:var(--primary)}
+.p-btn{background:var(--primary);border-radius:12px;font-weight:650}
+.p-btn.ghost{background:var(--surface-2);color:var(--text)}
+.p-note{color:var(--text-2);padding-left:72px}
+.p-note.err{color:var(--danger)}.p-note.ok{color:#059669}
+.list-row{background:var(--surface);border:1px solid var(--border)}
+.list-row .lr-sub{color:var(--text-2)}
+.mini{background:var(--surface-2);color:var(--text)}
+.p-input{border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.p-input:focus{border-color:var(--primary)}
+.w-btn{border:1px solid var(--border);background:var(--surface);color:var(--text)}
+.w-btn.on{border-color:#059669;color:#059669}.w-btn.off{border-color:var(--danger);color:var(--danger)}
+.w-log{border:1px solid var(--border)}
+.w-li{border-bottom:1px solid var(--divider);color:var(--text)}
+.w-t{color:var(--text-3)}
+
+/* lock screen, share preview */
+.lock{background:linear-gradient(160deg,var(--primary),var(--strong))}
+.share-btn{border-radius:12px}
+
+/* ===== khata book ===== */
+:root{--kk-get:#D92D20;--kk-get-soft:#FEF0EF;--kk-give:#06855A;--kk-give-soft:#E8F7F0}
+html[data-theme="dark"],html[data-theme="black"]{--kk-get:#FF8A80;--kk-get-soft:#3A1D1C;--kk-give:#5FD3A0;--kk-give-soft:#12302A}
+.page.kpage .page-header{background:var(--primary);color:#fff;border-bottom:none}
+.page.kpage .page-header .icon-btn svg,.page.kpage .page-header .page-act svg{fill:#fff}
+html[data-theme="dark"] .page.kpage .page-header,html[data-theme="black"] .page.kpage .page-header{background:var(--surface);color:var(--text);border-bottom:1px solid var(--divider)}
+html[data-theme="dark"] .page.kpage .page-header .icon-btn svg,html[data-theme="dark"] .page.kpage .page-header .page-act svg{fill:var(--text)}
+.kk{padding:12px 12px 96px}
+.kk-sum{border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
+.kk-sum-top{padding:14px 6px 12px}
+.kk-sum-top .half{font-weight:600;font-size:13px}
+.kk-sum-top .v{font-size:24px;font-weight:750;letter-spacing:-.01em}
+.kk-sum-rep{background:var(--surface);color:var(--strong);font-weight:650;display:flex;align-items:center;justify-content:center;gap:6px}
+.kk-pend{border:1px solid color-mix(in srgb,#D97706 35%,var(--border));border-left:4px solid #D97706;background:color-mix(in srgb,#D97706 6%,var(--surface));border-radius:12px}
+.kk-pend small{color:#B45309;font-weight:600}
+.kk-pend-h{color:#B45309}
+.kk-cloud{border-color:color-mix(in srgb,var(--primary) 35%,var(--border));border-left-color:var(--primary);background:color-mix(in srgb,var(--primary) 6%,var(--surface))}
+.kk-cloud small{color:var(--strong)}
+.kk-q{border:1px solid var(--border);border-radius:12px;background:var(--surface)}
+.kk-fbtn{border:1px solid var(--border);border-radius:12px;font-weight:650;display:flex;align-items:center;gap:6px}
+.kk-list{border-radius:16px}
+.kk-row{padding:12px 14px}
+.kk-row .mid b{font-weight:600;font-size:15.5px}
+.kk-av{background:color-mix(in srgb,var(--primary) 12%,var(--surface));color:var(--strong);font-weight:700}
+.kk-av.sup{background:#F3E8FF;color:#7E22CE}
+html[data-theme="dark"] .kk-av.sup{background:#2E1F45;color:#D8B4FE}
+.kk-amt b{font-weight:700}
+.kk-amt .kk-rem{color:var(--strong);font-weight:700;letter-spacing:.02em}
+.kk-fab{background:var(--primary);border-radius:16px;font-weight:650;box-shadow:0 8px 20px color-mix(in srgb,var(--primary) 35%,transparent);display:flex;align-items:center;gap:8px;padding:14px 20px}
+.kk-tabs button{font-weight:650}
+.kk-phead{border-radius:16px;box-shadow:none}
+.kk-pid .nm b{font-weight:700}
+.kk-type{font-weight:700;background:color-mix(in srgb,var(--primary) 10%,var(--surface))}
+.kk-set{display:inline-flex;align-items:center;gap:4px;font-weight:600}
+.kk-call{background:var(--kk-give-soft);color:var(--kk-give);display:flex;align-items:center;justify-content:center}
+.kk-call svg{width:22px;height:22px;fill:currentColor}
+.kk-acts{border-radius:16px}
+.kk-acts button{font-weight:600;color:var(--text);gap:6px;padding:12px 2px}
+.kk-acts button span{width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--primary) 9%,var(--surface));color:var(--strong);display:flex;align-items:center;justify-content:center;font-size:19px}
+.kk-acts button span svg{width:21px;height:21px;fill:currentColor}
+.kk-e{border-radius:14px;min-height:66px}
+.kk-e .c{font-weight:700}
+.kk-e .what{font-weight:500}
+.kk-day{font-weight:600;color:var(--text-3);letter-spacing:.02em}
+.kk-cols{font-weight:700;letter-spacing:.06em;color:var(--text-3)}
+.kk-btns .btn{font-weight:700;border-radius:14px}
+.btn.kk-gave{background:var(--kk-get)}.btn.kk-got{background:var(--kk-give)}
+.kk-more{display:block;width:100%;border:1px dashed var(--border);background:var(--surface);color:var(--strong);font-weight:650;border-radius:12px;padding:12px;margin:6px 0 12px;cursor:pointer;font-size:14px}
+/* selection mode */
+.kk-selbar{position:sticky;top:0;z-index:4;display:flex;align-items:center;gap:8px;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:6px 6px 6px 8px;margin-bottom:10px;box-shadow:0 6px 16px rgba(15,23,42,.08)}
+.kk-selbar b{flex:1;font-size:15px}
+.kk-selbar button{border:none;border-radius:10px;padding:9px 12px;font-weight:650;cursor:pointer;font-size:14px}
+.kk-selx{background:none;color:var(--text-2);font-size:18px!important;padding:6px 10px!important}
+.kk-selall{background:var(--surface-2);color:var(--text)}
+.kk-seldel{background:var(--danger);color:#fff}
+.kk-seldel:disabled{opacity:.45}
+.kk-e.selm{grid-template-columns:34px minmax(0,1fr) 88px 88px}
+.kk-e.sel{border-color:var(--primary);box-shadow:0 0 0 1.5px var(--primary) inset;background:color-mix(in srgb,var(--primary) 5%,var(--surface))}
+.kk-ck{width:20px;height:20px;border-radius:6px;border:2px solid var(--text-3);align-self:center;justify-self:center;display:inline-block;flex-shrink:0;position:relative}
+.kk-ck.on{background:var(--primary);border-color:var(--primary)}
+.kk-ck.on::after{content:'';position:absolute;left:5px;top:1px;width:5px;height:10px;border:solid #fff;border-width:0 2.5px 2.5px 0;transform:rotate(45deg)}
+/* reset sheet */
+.kr-modes{display:flex;flex-direction:column;gap:8px;margin:6px 0 10px}
+.kr-mode{display:flex;gap:12px;align-items:flex-start;text-align:left;border:1px solid var(--border);border-radius:14px;padding:12px;background:var(--surface);color:var(--text);cursor:pointer}
+.kr-mode.on{border-color:var(--primary);background:color-mix(in srgb,var(--primary) 6%,var(--surface))}
+.kr-mode .kk-ck{border-radius:50%;margin-top:2px}
+.kr-mode .kk-ck.on::after{left:4px;top:4px;width:8px;height:8px;border:none;border-radius:50%;background:#fff;transform:none}
+.kr-mode b,.kr-keep b{display:block;font-size:14.5px;font-weight:650}
+.kr-mode small,.kr-keep small{display:block;color:var(--text-2);font-size:12.5px;margin-top:2px}
+.kr-keep{display:flex;gap:12px;align-items:flex-start;padding:10px 2px;cursor:pointer}
+.kr-keep input{width:20px;height:20px;accent-color:var(--primary);margin-top:2px;flex-shrink:0}
+/* note line marks */
+.kb-b.new,.kb-b.chg{background:#F59E0B;color:#fff}
+.kb-b.del{color:var(--text-3);background:var(--surface-2)}
+.kd-st.del{background:var(--surface-2);color:var(--text-2)}
+.kp-link{color:var(--strong)}
+.kp-card{border-radius:16px}
+.kp-warn{background:#FFF7E6;color:#7C4A03}
+html[data-theme="dark"] .kp-warn{background:#3A2A14;color:#FCD38D}
+.kp-line.add .ic{color:#D97706}.kp-line.change .ic{color:var(--strong)}
+.kq-btn{border-radius:10px}
+.kk-off{background:#FFF7E6;color:#7C4A03;border-radius:14px}
+
+.toast{width:max-content;max-width:calc(100vw - 32px);text-align:left;line-height:1.35}
+.toast.act{gap:16px}
+.toast .tact{white-space:nowrap;letter-spacing:.03em}
+.sg .sgi{width:16px;height:16px;fill:var(--strong);margin-right:4px;vertical-align:-3px}
+html[data-theme="dark"] .btn.kk-gave,html[data-theme="black"] .btn.kk-gave{background:#C0392B}
+html[data-theme="dark"] .btn.kk-got,html[data-theme="black"] .btn.kk-got{background:#0E7A50}
+html[data-theme="dark"] .kk-e .c.gave{background:color-mix(in srgb,#F87171 14%,var(--surface))}
+html[data-theme="dark"] .kk-e .c.got{background:color-mix(in srgb,#34D399 12%,var(--surface))}
+/* dark = pitch black (AMOLED: black pixels are off → less battery); cards are told apart by thin borders */
+html[data-theme="dark"] .sheet,html[data-theme="black"] .sheet{background:#0B0B0B;border-top:1px solid #262626}
+html[data-theme="dark"] .kk-e,html[data-theme="dark"] .kk-list,html[data-theme="dark"] .kk-sum,html[data-theme="dark"] .kk-phead,html[data-theme="dark"] .kk-acts,html[data-theme="dark"] .kp-card{border-color:#262626}
+html[data-theme="dark"] .toast,html[data-theme="black"] .toast{background:#1A1A1A;border:1px solid #2A2A2A}
+html[data-theme="dark"] .lock,html[data-theme="black"] .lock{background:#000}
 
 </style>
 <style id="userCss"></style>
@@ -3015,7 +3275,8 @@ var qrcode = function() {
 /* =====================================================================
    CalcNote Freedom – notepad calculator
    ===================================================================== */
-const APP = { name: 'CalcNote Freedom', version: '3.9.1', build: 0, repo: 'https://github.com/mahi85180/calcnote-freedom', api: 'https://api.github.com/repos/mahi85180/calcnote-freedom/releases/latest' };
+const APP = { name: 'CalcNote Freedom', version: '4.0.0', build: 0, repo: 'https://github.com/mahi85180/calcnote-freedom', api: 'https://api.github.com/repos/mahi85180/calcnote-freedom/releases/latest' };
+const APP_ICON = 'data:image/png;base64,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';
 const $ = (s, r = document) => r.querySelector(s);
 const $$ = (s, r = document) => Array.from(r.querySelectorAll(s));
 const el = (tag, props = {}, ...kids) => {
@@ -3151,7 +3412,7 @@ const DEFAULT_KEYS = [
   { l: 'GST 18%', i: ' + 18%' }, { l: '½', i: ' / 2' }, { l: 'round', i: 'round({c}, 2)' }, { l: 'x', i: ' x ' }
 ];
 const DEFAULTS = {
-  theme: 'light', accent: 'green', opColor: 'orange', font: 'system', italic: false, fontSize: 20, resultBold: false, resultColor: 'text', amountColor: 'blue', itemColor: 'accent', dateHl: 'yellow', dateColor: 'purple', rowSpacing: 'normal',
+  theme: 'light', accent: 'brand', opColor: 'orange', font: 'system', italic: false, fontSize: 20, resultBold: false, resultColor: 'text', amountColor: 'blue', itemColor: 'accent', dateHl: 'soft', dateColor: 'navy', rowSpacing: 'normal',
   lineNumbers: true, divider: true, separators: false, resultAlign: 'right', resultWidth: 36, highlightLine: true,
   showTotalBar: true, totalModeHint: true, toolbar: ['undo', 'publish', 'khata', 'settings'], keepAwake: false,
   syntax: true, autoBrackets: false, tapCopy: true, lineMenu: true, swipe: true, undoEnabled: true, copyFormat: 'lines',
@@ -3161,7 +3422,7 @@ const DEFAULTS = {
   xMultiply: true, currency: true, defaultTotal: 'sum',
   keypadEnabled: true, kpStart: false, vibrate: true, keySound: false, kpHeight: 'normal', kpOrder: '789',
   sciTab: true, customTab: true, customKeys: DEFAULT_KEYS,
-  sideActions: ['khata', 'publish', 'save', 'serial', 'date', 'image', 'pdf', 'sharetext', 'copy', 'csv', 'redo', 'clear', 'update', 'settings', 'help'],
+  sideActions: ['khata', 'publish', 'date', 'image', 'pdf', 'sharetext', 'copy', 'csv', 'settings', 'help'],
   sortBy: 'updated', tabsEnabled: true, tabTotals: true, swipeTabs: true, hideTabsTyping: true, newTabName: 'date',
   imgCols: 'auto', imgSize: 'L', imgSno: true, imgSkipBlank: true, imgDate: true, textStyle: 'table',
   autoUpdate: true,
@@ -3196,7 +3457,12 @@ const settings = (() => {
     for (const a of ['save', 'publish', 'khata']) if (!out.sideActions.includes(a)) out.sideActions.unshift(a);
   }
   if ((s._v || 0) < 35) { if (!out.sideActions.includes('pdf')) { const i = out.sideActions.indexOf('image'); out.sideActions.splice(i >= 0 ? i + 1 : 0, 0, 'pdf'); } }
-  out._v = 35;
+  if ((s._v || 0) < 36) {                                   // v4.0: new professional look (only when the old defaults were in use)
+    if (!s.accent || s.accent === 'green') out.accent = 'brand';
+    if ((!s.dateHl || s.dateHl === 'yellow') && (!s.dateColor || s.dateColor === 'purple')) { out.dateHl = 'soft'; out.dateColor = 'navy'; }
+    out.sideActions = out.sideActions.filter(a => !['save', 'serial', 'update', 'redo', 'clear'].includes(a));
+  }
+  out._v = 36;
   return out;
 })();
 function persistSettings() { LS.set(SKEY, JSON.stringify(settings)); }
@@ -3316,12 +3582,30 @@ const Engine = (() => {
     });
     return status;
   }
+  /* typing in a long note: the lines above the edit give the same answers as before, so the run restarts from a
+     saved state (every 100 lines) just above the first changed line instead of from line 1 */
+  const STEP = 100; let memo = null;
   function run(texts, o = {}) {
-    const scope = o.angle === 'deg' ? degScope() : {};
-    const userVars = new Set(), labelVarSet = new Set();
-    const extStatus = loadExtensions(o.extensions, scope, userVars, o);
-    const lines = []; let block = []; let last; let running = 0;
-    texts.forEach((raw, idx) => {
+    const memoId = o.memo; const okey = memoId ? JSON.stringify([o.angle, o.labelVars, o.excludeAssign, o.units, o.sumKeyword, o.xMultiply, o.currency, o.extensions]) : '';
+    let scope, userVars, labelVarSet, extStatus, lines, block, last, running = 0, start = 0;
+    if (memoId && memo && memo.id === memoId && memo.key === okey) {
+      const pt = memo.texts; const n = Math.min(pt.length, texts.length); let d = 0; while (d < n && pt[d] === texts[d]) d++;
+      let c = Math.floor(d / STEP) * STEP; while (c > 0 && !memo.cps.has(c)) c -= STEP;
+      if (c > 0) {
+        const cp = memo.cps.get(c); start = c;
+        scope = Object.assign({}, cp.scope); userVars = new Set(cp.userVars); labelVarSet = new Set(cp.labelVarSet); block = cp.block.slice(); last = cp.last; running = cp.running;
+        lines = memo.lines.slice(0, c); extStatus = memo.extStatus;
+        for (const k of [...memo.cps.keys()]) if (k > c) memo.cps.delete(k);
+      }
+    }
+    if (!start) {
+      scope = o.angle === 'deg' ? degScope() : {};
+      userVars = new Set(); labelVarSet = new Set();
+      extStatus = loadExtensions(o.extensions, scope, userVars, o);
+      lines = []; block = []; last = undefined;
+      if (memoId) memo = { id: memoId, key: okey, cps: new Map(), texts: null, lines: null, extStatus };
+    }
+    const step = (raw, idx) => {
       const lineNo = idx + 1;
       let text = String(raw || '').replace(/[\r\n]+/g, ' ').trim();
       const out = { kind: 'empty', value: null, display: '', countable: false, label: '' };
@@ -3363,7 +3647,12 @@ const Engine = (() => {
         if (o.labelVars !== false && label && IDENT.test(label) && !RESERVED.has(label) && !(label in math) && !/^(line|row)\d+$/.test(label)) { scope[label] = res.r.value; userVars.add(label); labelVarSet.add(label); out.labelVar = true; }
         finish(out, lineNo);
       } else Object.assign(out, { kind: 'other', display: res.r.display, label });
-    });
+    };
+    for (let idx = start; idx < texts.length; idx++) {
+      if (memoId && idx && idx % STEP === 0) memo.cps.set(idx, { scope: Object.assign({}, scope), userVars: new Set(userVars), labelVarSet: new Set(labelVarSet), block: block.slice(), last, running });
+      step(texts[idx], idx);
+    }
+    if (memoId) { memo.texts = texts.slice(); memo.lines = lines; }
     function finish(out, lineNo) {
       scope['line' + lineNo] = out.value; scope['row' + lineNo] = out.value;
       last = out.value; if (!out.agg) block.push(out.value);
@@ -3556,6 +3845,7 @@ function replaceRange(str, s, e, caret) { ED.setRangeText(str, s, e, 'end'); if 
 
 let renderQueued = false, lastVarsKey = '';
 const cells = { m: [], g: [], r: [] }; const htmlCache = [];
+let measureKey = '';
 function syncCount(n) {
   while (cells.m.length < n) {
     const i = cells.m.length;
@@ -3567,7 +3857,7 @@ function syncCount(n) {
 function render(forcePaint) {
   renderQueued = false;
   const texts = getTexts();
-  const res = Engine.run(texts, engineOpts({ total: state.total }));
+  const res = Engine.run(texts, engineOpts({ total: state.total, memo: (state.fileId || '') + '|' + ((state.sheets[state.sheetIdx] || {}).id || '') }));
   state.calc = res;
   const labelVars = new Set(res.lines.filter(l => l.labelVar).map(l => l.label));
   const varsKey = [...res.vars].sort().join(',') + '|' + [...labelVars].join(',') + '|' + settings.syntax;
@@ -3599,10 +3889,14 @@ function render(forcePaint) {
     if (r.className !== cls) r.className = cls;
   });
   // line heights: measure the mirror once, copy to the number & result columns
+  // only rows whose text changed are measured again (a 5000-line note stays smooth); everything when the width / font changes
   if (cells.m.length) {
-    const tops = cells.m.map(m => m.getBoundingClientRect().top);
-    const lastH = cells.m[cells.m.length - 1].getBoundingClientRect().height;
-    cells.m.forEach((m, i) => { const h = (i < cells.m.length - 1 ? tops[i + 1] - tops[i] : lastH) + 'px'; if (cells.g[i].style.height !== h) { cells.g[i].style.height = h; cells.r[i].style.height = h; } });
+    const mk = MIR.clientWidth + '|' + settings.fontSize + '|' + settings.font + '|' + settings.rowSpacing + '|' + settings.italic + '|' + (repaint ? Math.random() : '');
+    const all = mk !== measureKey; measureKey = mk;
+    const todo = [];
+    cells.m.forEach((m, i) => { if (all || m._hk !== htmlCache[i] || m._hc !== m.className) todo.push(i); });
+    const hs = todo.map(i => cells.m[i].getBoundingClientRect().height);
+    todo.forEach((i, j) => { const m = cells.m[i]; m._hk = htmlCache[i]; m._hc = m.className; const h = hs[j] + 'px'; if (cells.g[i].style.height !== h) { cells.g[i].style.height = h; cells.r[i].style.height = h; } });
   }
   const digits = String(texts.length).length;
   document.documentElement.style.setProperty('--num-w', `calc(${Math.max(2, digits)} * 0.56em + ${settings.lineNumbers ? 14 : 0}px)`);
@@ -3802,7 +4096,7 @@ function updateSuggest() {
   const prefix = before.toLowerCase(); const all = labelFreq();
   const list = (prefix ? all.filter(x => x.w.toLowerCase().startsWith(prefix) && x.w.toLowerCase() !== prefix) : all).slice(0, 12);
   if (!list.length) return hideSuggest();
-  sgBar.replaceChildren(...list.map(x => el('button', { class: 'sg' + (x.kh ? ' kh' : ''), 'data-w': x.w, tabindex: '-1', html: (x.kh ? '📒 ' : '') + (prefix ? `<b>${escHtml(x.w.slice(0, prefix.length))}</b>${escHtml(x.w.slice(prefix.length))}` : escHtml(x.w)) })));
+  sgBar.replaceChildren(...list.map(x => el('button', { class: 'sg' + (x.kh ? ' kh' : ''), 'data-w': x.w, tabindex: '-1', html: (x.kh ? `<svg class="ii sgi" viewBox="0 0 24 24"><path d="${ICON.book}"/></svg>` : '') + (prefix ? `<b>${escHtml(x.w.slice(0, prefix.length))}</b>${escHtml(x.w.slice(prefix.length))}` : escHtml(x.w)) })));
   sgBar.classList.add('show');
 }
 sgBar.addEventListener('mousedown', e => e.preventDefault());
@@ -4347,15 +4641,15 @@ const ACTIONS = {
   image: { label: 'Share as image', icon: 'image', emoji: '🖼️', run: () => shareImage() },
   pdf: { label: 'Share as PDF', icon: 'file', emoji: '📄', run: () => { closeSidebar(); pdfMenu(); } },
   sharetext: { label: 'Share as text', icon: 'share', emoji: '📝', run: () => shareText() },
-  csv: { label: 'Export CSV', icon: 'file', emoji: '📊', run: () => exportCsv() },
+  csv: { label: 'Export CSV', icon: 'table', emoji: '📊', run: () => exportCsv() },
   newline: { label: 'Insert new line', icon: 'newline', emoji: '↵', run: () => { closeSidebar(); newLineAfterCaretLine(); } },
   keypad: { label: 'Keypad', icon: 'keyboard', emoji: '⌨️', run: () => toggleKeypad() },
   theme: { label: 'Light / dark', icon: 'theme', emoji: '🌓', run: () => setSetting('theme', document.documentElement.dataset.theme === 'light' ? 'dark' : 'light') },
-  rename: { label: 'Rename file', icon: 'edit', emoji: '🏷️', run: () => { closeSidebar(); renameFlow(); } },
+  rename: { label: 'Rename file', icon: 'label', emoji: '🏷️', run: () => { closeSidebar(); renameFlow(); } },
   move: { label: 'Move to folder', icon: 'folder', emoji: '📁', run: () => { closeSidebar(); moveFlow(state.fileId); } },
-  clear: { label: 'Clear all lines', icon: 'file', emoji: '🧹', run: () => { closeSidebar(); clearAll(); }, danger: true },
-  newtab: { label: 'New tab', icon: 'add', emoji: '📑', run: () => { closeSidebar(); addSheet(); } },
-  tabs: { label: 'All tabs', icon: 'toggles', emoji: '▦', run: () => { closeSidebar(); openTabPicker(); } },
+  clear: { label: 'Clear all lines', icon: 'sweep', emoji: '🧹', run: () => { closeSidebar(); clearAll(); }, danger: true },
+  newtab: { label: 'New tab', icon: 'tabs', emoji: '📑', run: () => { closeSidebar(); addSheet(); } },
+  tabs: { label: 'All tabs', icon: 'tabs', emoji: '▦', run: () => { closeSidebar(); openTabPicker(); } },
   khata: { label: 'Khata book', icon: 'book', emoji: '📒', run: () => openKhata() },
   publish: { label: 'Publish to khata', icon: 'publish', emoji: '📤', run: () => { closeSidebar(); khPublishFlow(); } },
   update: { label: 'Check for update', icon: 'update', emoji: '⬆️', run: () => { closeSidebar(); Updater.check(false); } },
@@ -4369,23 +4663,23 @@ function renderToolbar() {
   }));
   History.ui();
 }
-function renderSideActions() { $('#sideActions').replaceChildren(...settings.sideActions.filter(k => ACTIONS[k] && actionAllowed(k)).map(k => el('button', { class: 'side-item', 'data-action': k, onclick: () => { if (!['copy', 'serial'].includes(k)) closeSidebar(); ACTIONS[k].run(); } }, el('span', { class: 'ic', text: ACTIONS[k].emoji }), ACTIONS[k].label))); }
+function renderSideActions() { $('#sideActions').replaceChildren(...settings.sideActions.filter(k => ACTIONS[k] && actionAllowed(k)).map(k => el('button', { class: 'side-item', 'data-action': k, onclick: () => { if (!['copy', 'serial'].includes(k)) closeSidebar(); ACTIONS[k].run(); } }, el('span', { class: 'ic', html: svg(ACTIONS[k].icon) }), ACTIONS[k].label))); }
 async function moreMenu() { const keys = Object.keys(ACTIONS).filter(k => !settings.toolbar.includes(k) && k !== 'more' && actionAllowed(k)); const k = await dialogMenu('', keys.map(key => ({ key, icon: ACTIONS[key].emoji, label: ACTIONS[key].label, danger: ACTIONS[key].danger }))); if (k) ACTIONS[k].run(); }
 
 /* ---------------- Apply settings ---------------- */
-const ACCENTS = { green: ['#66BB6A', '#2E7D32'], teal: ['#26A69A', '#00695C'], blue: ['#42A5F5', '#1565C0'], indigo: ['#5C6BC0', '#283593'], purple: ['#AB47BC', '#6A1B9A'], pink: ['#EC407A', '#AD1457'], red: ['#EF5350', '#C62828'], orange: ['#FFA726', '#E65100'], brown: ['#8D6E63', '#4E342E'], grey: ['#78909C', '#37474F'], black: ['#424242', '#212121'] };
+const ACCENTS = { brand: ['#2F5BEA', '#1D3FB0'], green: ['#43A047', '#1B5E20'], teal: ['#26A69A', '#00695C'], blue: ['#42A5F5', '#1565C0'], indigo: ['#5C6BC0', '#283593'], purple: ['#AB47BC', '#6A1B9A'], pink: ['#EC407A', '#AD1457'], red: ['#EF5350', '#C62828'], orange: ['#FFA726', '#E65100'], brown: ['#8D6E63', '#4E342E'], grey: ['#78909C', '#37474F'], black: ['#424242', '#212121'] };
 const AMOUNTS = { blue: ['#1565C0', '#64B5F6'], green: ['#2E7D32', '#81C784'], purple: ['#6A1B9A', '#CE93D8'], orange: ['#E65100', '#FFB74D'], red: ['#C62828', '#EF9A9A'], teal: ['#00695C', '#4DB6AC'], brown: ['#5D4037', '#BCAAA4'], text: ['#1B1F1C', '#E6EAE7'] };
-const HILITES = { yellow: '#FFF176', green: '#C5E1A5', pink: '#F8BBD0', orange: '#FFCC80', blue: '#B3E5FC', purple: '#E1BEE7', none: 'transparent' };
-const DATECOLS = { purple: '#4A148C', red: '#B71C1C', blue: '#0D47A1', green: '#1B5E20', brown: '#4E342E', black: '#111111' };
+const HILITES = { soft: '#E4EBFF', yellow: '#FFF176', green: '#C5E1A5', pink: '#F8BBD0', orange: '#FFCC80', blue: '#B3E5FC', purple: '#E1BEE7', none: 'transparent' };
+const DATECOLS = { navy: '#1D3FB0', purple: '#4A148C', red: '#B71C1C', blue: '#0D47A1', green: '#1B5E20', brown: '#4E342E', black: '#111111' };
 const OPCOLORS = { orange: '#E69100', red: '#E53935', blue: '#1E88E5', purple: '#8E24AA', pink: '#D81B60', accent: 'var(--strong)', text: 'var(--text)' };
 const FONTS = { system: "system-ui,'Segoe UI',Roboto,sans-serif", condensed: "'Roboto Condensed','Arial Narrow',sans-serif-condensed,sans-serif", serif: "Georgia,'Noto Serif',serif", mono: "ui-monospace,'Roboto Mono',Menlo,Consolas,monospace", rounded: "'Nunito','Varela Round','Comic Sans MS',system-ui,sans-serif" };
 const darkMQ = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
 const resolvedTheme = () => settings.theme === 'system' ? (darkMQ && darkMQ.matches ? 'dark' : 'light') : settings.theme;
 function applySettings() {
   const root = document.documentElement, b = document.body; const theme = resolvedTheme(); root.dataset.theme = theme;
-  const [pri, strong] = ACCENTS[settings.accent] || ACCENTS.green;
+  const [pri, strong] = ACCENTS[settings.accent] || ACCENTS.brand;
   const set = (k, v) => root.style.setProperty(k, v);
-  set('--primary', pri); set('--strong', strong); set('--op', OPCOLORS[settings.opColor] || OPCOLORS.orange);
+  set('--primary', pri); set('--strong', theme === 'light' ? strong : `color-mix(in srgb, ${pri} 52%, #fff)`); set('--op', OPCOLORS[settings.opColor] || OPCOLORS.orange);
   const amt = AMOUNTS[settings.amountColor] || AMOUNTS.blue; set('--res', amt[theme === 'light' ? 0 : 1]);
   const itm = settings.itemColor === 'accent' ? [strong, null] : (AMOUNTS[settings.itemColor] || [strong, null]);
   set('--date-hl', HILITES[settings.dateHl] || HILITES.yellow); set('--date-col', DATECOLS[settings.dateColor] || DATECOLS.purple);
@@ -4395,7 +4689,7 @@ function applySettings() {
   set('--editor-style', settings.italic ? 'italic' : 'normal'); set('--result-width', settings.resultWidth + '%');
   set('--lh', { compact: '1.35', normal: '1.6', relaxed: '1.9' }[settings.rowSpacing] || '1.6');
   set('--key-h', { compact: '42px', normal: '50px', large: '60px' }[settings.kpHeight] || '50px');
-  const meta = $('meta[name="theme-color"]'); if (meta) meta.content = theme === 'light' ? pri : '#141614';
+  const meta = $('meta[name="theme-color"]'); if (meta) meta.content = theme === 'light' ? pri : '#000000';
   Native.bars();
   b.classList.toggle('no-linenums', !settings.lineNumbers); b.classList.toggle('divider', settings.divider); b.classList.toggle('separators', settings.separators);
   b.classList.toggle('align-left', settings.resultAlign === 'left'); b.classList.toggle('fixed-col', settings.divider || settings.resultAlign === 'left');
@@ -4612,7 +4906,7 @@ function drawNoteImage(opt = {}) {
   const sno = opt.sno !== undefined ? opt.sno : settings.imgSno;
   const showDate = opt.date !== undefined ? opt.date : settings.imgDate;
   const FONT = '"Roboto","Segoe UI",system-ui,"Noto Sans","Noto Sans Devanagari",Arial,sans-serif';
-  const [pri, strong] = ACCENTS[settings.accent] || ACCENTS.green;
+  const [pri, strong] = ACCENTS[settings.accent] || ACCENTS.brand;
   const amtCol = (AMOUNTS[settings.amountColor] || AMOUNTS.blue)[0];
   const itemCol = settings.itemColor === 'accent' ? strong : (AMOUNTS[settings.itemColor] || [strong])[0];
   const rows = imageRows();
@@ -5012,7 +5306,7 @@ const SETTINGS_PAGES = {
     { t: 'switch', key: 'syntax', icon: '🎨', label: 'Syntax colours', sub: 'Labels, numbers and operators in different colours' },
     { t: 'swatch', key: 'opColor', icon: '±', label: 'Operator colour', options: Object.entries(OPCOLORS) },
     { t: 'swatch', key: 'amountColor', icon: '=', label: 'Amount (result) colour', options: () => Object.entries(AMOUNTS).map(([k, v]) => [k, v[0]]) },
-    { t: 'swatch', key: 'itemColor', icon: 'Aa', label: 'Item / name colour', sub: 'Numbers you type after the name stay black', options: () => [['accent', (ACCENTS[settings.accent] || ACCENTS.green)[1]], ...Object.entries(AMOUNTS).filter(([k]) => k !== 'text').map(([k, v]) => [k, v[0]])] },
+    { t: 'swatch', key: 'itemColor', icon: 'Aa', label: 'Item / name colour', sub: 'Numbers you type after the name stay black', options: () => [['accent', (ACCENTS[settings.accent] || ACCENTS.brand)[1]], ...Object.entries(AMOUNTS).filter(([k]) => k !== 'text').map(([k, v]) => [k, v[0]])] },
     { t: 'section', label: 'Typing' },
     { t: 'switch', key: 'autoBrackets', icon: '()', label: 'Auto-close brackets' },
     { t: 'chips', key: 'copyFormat', icon: '⧉', label: 'Copy all format', options: [opt('lines', 'Lines'), opt('both', 'Lines = results'), opt('results', 'Results'), opt('table', 'Table'), opt('report', 'Report')] }
@@ -5157,7 +5451,7 @@ function renderItem(it) {
     case 'chips': { const options = typeof it.options === 'function' ? it.options() : it.options; return el('div', { class: 'p-item col' }, el('div', { class: 'p-row' }, pIcon(it.icon), txt()),
       el('div', { class: 'p-chips p-ctrl' }, ...options.map(([v, l]) => el('button', { class: 'p-chip' + (String(settings[it.key]) === String(v) ? ' active' : ''), 'data-key': it.key, 'data-v': v, text: l, onclick: e => { setSetting(it.key, v); e.currentTarget.parentNode.querySelectorAll('.p-chip').forEach(c => c.classList.toggle('active', c === e.currentTarget)); if (it.key === 'theme') refreshOpenPage(); } })))); }
     case 'swatch': return el('div', { class: 'p-item col' }, el('div', { class: 'p-row' }, pIcon(it.icon), txt()),
-      el('div', { class: 'p-sw p-ctrl' }, ...(typeof it.options === 'function' ? it.options() : it.options).map(([v, c]) => el('button', { class: 'swatch' + (settings[it.key] === v ? ' active' : ''), title: v, 'aria-label': v, 'data-v': v, style: `background:${c.startsWith('var') ? (v === 'accent' ? (ACCENTS[settings.accent] || ACCENTS.green)[1] : '#ECECEC') : c}`, onclick: e => { setSetting(it.key, v); e.currentTarget.parentNode.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', s === e.currentTarget)); } }))));
+      el('div', { class: 'p-sw p-ctrl' }, ...(typeof it.options === 'function' ? it.options() : it.options).map(([v, c]) => el('button', { class: 'swatch' + (settings[it.key] === v ? ' active' : ''), title: v, 'aria-label': v, 'data-v': v, style: `background:${c.startsWith('var') ? (v === 'accent' ? (ACCENTS[settings.accent] || ACCENTS.brand)[1] : '#ECECEC') : c}`, onclick: e => { setSetting(it.key, v); e.currentTarget.parentNode.querySelectorAll('.swatch').forEach(s => s.classList.toggle('active', s === e.currentTarget)); } }))));
     case 'range': {
       const val = el('b', { text: settings[it.key] + (it.unit || '') }); const input = el('input', { type: 'range', min: it.min, max: it.max, step: 1, 'data-key': it.key }); input.value = settings[it.key];
       input.addEventListener('input', () => { val.textContent = input.value + (it.unit || ''); setSetting(it.key, parseInt(input.value, 10)); });
@@ -5266,7 +5560,8 @@ function khNormalize(d) {
     reasons: reasons.length ? reasons : JSON.parse(JSON.stringify(KH_DEFAULT_REASONS)),
     ignore: Array.isArray(d.ignore) ? d.ignore.filter(Boolean) : [],
     pub: d.pub && typeof d.pub === 'object' ? d.pub : {},
-    lastPub: d.lastPub && Array.isArray(d.lastPub.ops) ? d.lastPub : null
+    lastPub: d.lastPub && Array.isArray(d.lastPub.ops) ? d.lastPub : null,
+    resetAt: typeof d.resetAt === 'string' ? d.resetAt : ''
   };
 }
 function khLoad() {
@@ -5336,14 +5631,15 @@ function khMaps() {
     byId.set(p.id, p); bal.set(p.id, khRound(+p.opening || 0)); last.set(p.id, p.updatedAt || p.createdAt || '');
     for (const n of [p.name, ...(p.aliases || [])]) { const k = khNorm(n); if (k && !names.has(k)) names.set(k, p); }
   }
+  const tomb = new Map();                                           // note entries deleted in the khata: their note line must not come back as new
   for (const e of D.entries) {
-    if (e.deleted) continue;
+    if (e.deleted) { if (e.src && e.src.lock === 'del' && e.src.fileId && !e.src.detached) { let a = tomb.get(e.src.fileId); if (!a) tomb.set(e.src.fileId, a = []); a.push(e); } continue; }
     if (e.effect === 'gave') bal.set(e.partyId, khRound((bal.get(e.partyId) || 0) + e.amount));
     else if (e.effect === 'got') bal.set(e.partyId, khRound((bal.get(e.partyId) || 0) - e.amount));
     const t = e.updatedAt || e.createdAt || ''; if (t > (last.get(e.partyId) || '')) last.set(e.partyId, t);
     if (e.src && e.src.fileId && !e.src.detached) { let a = byFile.get(e.src.fileId); if (!a) byFile.set(e.src.fileId, a = []); a.push(e); }
   }
-  KH.maps = { names, byId, bal, byFile, last, reasons }; KH.mapsVer = KH.ver;
+  KH.maps = { names, byId, bal, byFile, tomb, last, reasons }; KH.mapsVer = KH.ver;
   return KH.maps;
 }
 const khParty = id => khMaps().byId.get(id) || null;
@@ -5471,8 +5767,21 @@ function khSheetItems(sh, texts, calc, fallbackDate) {
 }
 /* compare the tab's lines with what was published from it before */
 function khDiffSheet(fileId, sheetId, items) {
-  const published = (khMaps().byFile.get(fileId) || []).filter(e => e.src.sheetId === sheetId).sort((a, b) => (a.src.pos || 0) - (b.src.pos || 0) || (a.createdAt || '').localeCompare(b.createdAt || ''));
-  const live = items.filter(it => it.party && !it.err && !it.zero && !it.ignored);
+  let published = (khMaps().byFile.get(fileId) || []).filter(e => e.src.sheetId === sheetId).sort((a, b) => (a.src.pos || 0) - (b.src.pos || 0) || (a.createdAt || '').localeCompare(b.createdAt || ''));
+  let live = items.filter(it => it.party && !it.err && !it.zero && !it.ignored);
+  // entries changed or deleted by hand in the khata are "locked": the khata wins.  They stay tied to their note line
+  // (same text) – that line shows ✓ / ⊘ and is never published again.  Once the line itself is edited, it counts as normal.
+  const locked = [...published.filter(e => e.src.lock), ...(khMaps().tomb.get(fileId) || []).filter(e => e.src.sheetId === sheetId)];
+  if (locked.length) {
+    const used = new Set();
+    for (const e of locked) {
+      const k = khNorm(e.src.line);
+      const it = items.find(x => !used.has(x) && !x.ignored && x.raw && khNorm(x.raw) === k && x.date === (e.src.date || e.date));
+      if (!it) continue;
+      used.add(it); it.entry = e; it.status = e.deleted ? 'deleted' : 'ok'; it.locked = true;
+    }
+    live = live.filter(it => !used.has(it)); published = published.filter(e => !(e.src.lock && items.some(it => it.entry === e && it.locked)));
+  }
   const same = (it, e) => Math.abs(it.amount - e.amount) < 0.005 && it.reason === e.reason && !!it.flip === !!e.flip;
   const group = (arr, keyFn) => { const m = new Map(); for (const x of arr) { const k = keyFn(x); let a = m.get(k); if (!a) m.set(k, a = []); a.push(x); } return m; };
   const pairs = [], adds = [], removes = [], gone = new Set();
@@ -5493,7 +5802,7 @@ function khDiffSheet(fileId, sheetId, items) {
   const goneDates = [...new Set(leftPub.filter(e => !dates.has(e.date)).map(e => e.date))];
   const newDates = [...new Set(leftLive.map(it => it.date))];
   for (const g of goneDates) for (const nd of newDates) {
-    const olds = leftPub.filter(e => e.date === g), news = leftLive.filter(it => it.date === nd && !it._paired);
+    const olds = leftPub.filter(e => e.date === g && !e.src.lock), news = leftLive.filter(it => it.date === nd && !it._paired);
     if (!olds.length || !news.length) continue;
     const m = []; const used = new Set();
     for (const it of news) { const e = olds.find(x => !used.has(x) && x.partyId === it.party.id && same(it, x)); if (e) { used.add(e); m.push([it, e]); } }
@@ -5505,6 +5814,7 @@ function khDiffSheet(fileId, sheetId, items) {
   // a line that still exists but has a typo (#tag, formula) or a name that no longer matches keeps its entry as it is
   const held = items.filter(it => !it.zero && !it.ignored && (it.err || it.unknown) && it.raw);
   for (const e of leftPub) {
+    if (e.src.lock) continue;                                      // changed by hand in the khata → stays even if the line is gone
     const j = held.findIndex(h => (h.party && h.party.id === e.partyId) || (e.src && (khNorm(h.raw) === khNorm(e.src.line) || (h.i === e.src.pos && Math.abs((h.amount || 0) - e.amount) < 0.005))));
     if (j >= 0) { held[j].held = e; held.splice(j, 1); }
     else { removes.push(e); if (!dates.has(e.date)) gone.add(e.id); }    // gone: its whole date block was cleared from the note
@@ -5532,8 +5842,9 @@ function khLineMarks(calc, texts) {
     let c, t;
     if (it.ignored) continue;
     if (it.err) { c = 'err'; t = '!'; }
-    else if (it.unknown) { c = 'unk'; t = '⚠'; }
+    else if (it.unknown) { c = 'unk'; t = '⚠\uFE0E'; }
     else if (it.zero) { c = 'zero'; t = '·'; }
+    else if (it.status === 'deleted') { c = 'del'; t = '⊘'; }
     else if (it.status === 'ok') { c = 'ok'; t = '✓'; }
     else if (it.status === 'changed') { c = 'chg'; t = '✎'; }
     else { c = 'new'; t = '↑'; }
@@ -5552,14 +5863,14 @@ function khPlan() {
     if (!calc) return;
     const items = khSheetItems(sh, texts, calc);
     const cfg = khCfg(sh);
-    if (!cfg.on) { (khMaps().byFile.get(fileId) || []).filter(e => e.src.sheetId === sh.id).forEach(e => { plan.removes.push(e); plan.gone.add(e.id); }); return; }
+    if (!cfg.on) { (khMaps().byFile.get(fileId) || []).filter(e => e.src.sheetId === sh.id && !e.src.lock).forEach(e => { plan.removes.push(e); plan.gone.add(e.id); }); return; }
     plan.sheets++;
     const d = khDiffSheet(fileId, sh.id, items);
     plan.adds.push(...d.adds); plan.changes.push(...d.changes); plan.removes.push(...d.removes); d.gone.forEach(id => plan.gone.add(id));
     for (const it of items) { if (it.err && !it.ignored) plan.errors.push(it); else if (it.unknown && !it.zero) plan.unknown.push(it); }
   });
   // tabs that were deleted: their published entries are cancelled too
-  (khMaps().byFile.get(fileId) || []).forEach(e => { if (!liveSheetIds.has(e.src.sheetId)) { plan.removes.push(e); plan.gone.add(e.id); } });
+  (khMaps().byFile.get(fileId) || []).forEach(e => { if (!liveSheetIds.has(e.src.sheetId) && !e.src.lock) { plan.removes.push(e); plan.gone.add(e.id); } });
   plan.count = plan.adds.length + plan.changes.length + plan.removes.length;
   return plan;
 }
@@ -5728,14 +6039,16 @@ async function khPublishFlow() {
   const eff = (effect, amt) => effect === 'gave' ? amt : effect === 'got' ? -amt : 0;
   // possible double posting: same person + date + amount already in the khata.  From another note / by hand / kept from this
   // note → not ticked;  from another tab of this note (a moved line) → ticked with a warning.  Lines being removed now don't count.
-  const removing = new Set(plan.removes.map(e => e.id)); const strong = new Set(), weak = new Set();
+  const removing = new Set(plan.removes.map(e => e.id)); const strong = new Set(), weak = new Set(), old = new Set();
   for (const e of KH.data.entries) {
     if (removing.has(e.id) || (e.deleted && !e.delParty)) continue;
     const key = khDupKey(e.delParty || (khParty(e.partyId) || {}).name, e.date, e.amount);
     const sameNote = e.src && !e.src.detached && e.src.fileId === plan.fileId && !e.deleted;
-    if (sameNote) { if (plan.adds.some(it => it.sheetId !== e.src.sheetId)) weak.add(key); } else strong.add(key);
+    if (sameNote) { if (plan.adds.some(it => it.sheetId !== e.src.sheetId)) weak.add(key); } else if (e.delParty) old.add(key); else strong.add(key);
   }
-  for (const it of plan.adds) { const k = khDupKey(it.party.name, it.date, it.amount); const dup = strong.has(k) ? 'strong' : weak.has(k) ? 'weak' : ''; add(it.party, { kind: 'add', ref: it, on: dup !== 'strong', dup, date: it.date, reasonName: it.reasonName, amount: it.amount, flip: it.flip, delta: eff(it.effect, it.amount) }); }
+  // a khata that was deleted and made again: its old lines are NOT ticked (they were already counted once);
+  // the same amount elsewhere (another note / by hand) is ticked – every line goes in – but shown with a warning
+  for (const it of plan.adds) { const k = khDupKey(it.party.name, it.date, it.amount); const dup = old.has(k) ? 'old' : strong.has(k) ? 'strong' : weak.has(k) ? 'weak' : ''; add(it.party, { kind: 'add', ref: it, on: dup !== 'old', dup, date: it.date, reasonName: it.reasonName, amount: it.amount, flip: it.flip, delta: eff(it.effect, it.amount) }); }
   for (const [it, e] of plan.changes) add(it.party, { kind: 'change', ref: [it, e], on: !it.dateEdit, dateEdit: !!it.dateEdit, newDelta: eff(it.effect, it.amount), date: it.date, reasonName: it.reasonName, amount: it.amount, flip: it.flip, old: e.amount, oldDate: e.date, oldReason: khReasonOf(e).name, delta: eff(it.effect, it.amount) - eff(e.effect, e.amount) });
   for (const e of plan.removes) { const p = khParty(e.partyId); if (!p) continue; const gn = plan.gone.has(e.id); add(p, { kind: 'remove', ref: e, on: !gn, gone: gn, date: e.date, reasonName: khReasonOf(e).name, amount: e.amount, delta: -eff(e.effect, e.amount) }); }
   const G = [...groups.values()].sort((a, b) => a.party.name.localeCompare(b.party.name));
@@ -5775,7 +6088,7 @@ async function khPublishFlow() {
       const row = el('label', { class: 'kp-line ' + x.kind + (x.on ? '' : ' off') });
       const cb = el('input', { type: 'checkbox', class: 'kp-cb' }); cb.checked = x.on; if (x.kind === 'change' && !x.dateEdit) cb.disabled = true;
       cb.addEventListener('change', () => { x.on = cb.checked; row.classList.toggle('off', !x.on); drawBal(); updBtn(); });
-      const note = x.dup ? el('small', { class: 'kp-dup', text: x.dup === 'strong' ? '⚠ shayad pehle se hai – isliye tick nahi' : '⚠ doosre tab mein bhi thi – line hili hai?' }) : x.dateEdit ? el('small', { class: 'kp-dup', text: 'tick sirf tab karein jab date likhne mein galti thi – warna ye nayi entry banegi' }) : x.kind === 'remove' ? el('small', { class: 'kp-dup', text: x.gone ? 'note se saaf – tick karein to khate se hategi' : 'note se hataayi gayi' }) : null;
+      const note = x.dup ? el('small', { class: 'kp-dup', text: x.dup === 'old' ? '⚠ shayad pehle se hai – purane (delete kiye) khate mein thi, isliye tick nahi' : x.dup === 'strong' ? '⚠ aisi hi entry pehle se khate mein hai – double ho to tick hata dein' : '⚠ doosre tab mein bhi thi – line hili hai?' }) : x.dateEdit ? el('small', { class: 'kp-dup', text: 'tick sirf tab karein jab date likhne mein galti thi – warna ye nayi entry banegi' }) : x.kind === 'remove' ? el('small', { class: 'kp-dup', text: x.gone ? 'note se saaf – tick karein to khate se hategi' : 'note se hataayi gayi' }) : null;
       row.append(cb, el('span', { class: 'ic', text: x.kind === 'add' ? '＋' : x.kind === 'change' ? '✎' : '✕' }), el('span', { class: 'tx', text: khEntryLine(x) }), note || '');
       return row;
     };
@@ -5833,7 +6146,7 @@ async function khApplyPlan(plan) {
   const now = new Date().toISOString(); const touched = new Map();
   const mark = (pid, id) => { let a = touched.get(pid); if (!a) touched.set(pid, a = []); a.push(id); };
   const title = displayTitle();
-  const src = it => ({ fileId: plan.fileId, fileTitle: title, sheetId: it.sheetId, sheetName: it.sheetName, line: it.raw, pos: it.i, x: it.x, formula: it.formula });
+  const src = it => ({ fileId: plan.fileId, fileTitle: title, sheetId: it.sheetId, sheetName: it.sheetName, line: it.raw, pos: it.i, x: it.x, formula: it.formula, date: it.date });
   const undo = { at: now, fileId: plan.fileId, title, prevPub: KH.data.pub[plan.fileId] || null, ops: [] };
   const snap = e => ({ partyId: e.partyId, date: e.date, amount: e.amount, effect: e.effect, flip: e.flip, reason: e.reason, reasonName: e.reasonName, src: e.src ? Object.assign({}, e.src) : null, updatedAt: e.updatedAt, histLen: (e.hist || []).length });
   for (const it of plan.adds) {
@@ -5861,7 +6174,7 @@ const khWord = b => b > 0.5 ? 'lena hai' : b < -0.5 ? 'dena hai' : 'barabar';
 function khAvatar(p, big) { return el('span', { class: 'kk-av ' + (p.type === 'supplier' ? 'sup' : 'cus') + (big ? ' big' : ''), text: khInitials(p.name) }); }
 const KHU = (() => { let u = {}; try { u = JSON.parse(LS.get('cnf_khata_ui', '{}')) || {}; } catch (e) {} return Object.assign({ type: 'all', sort: 'recent', filter: 'all', q: '', pid: null, rep: { pid: null, period: 'month', from: '', to: '', q: '' } }, u, { q: '', pid: null }); })();
 const khSaveUi = () => LS.set('cnf_khata_ui', JSON.stringify({ type: KHU.type, sort: KHU.sort }));
-function khOpenParty(pid) { KHU.pid = pid; if (pageStack.includes('kparty')) { const pg = $('#pages .page[data-page="kparty"]'); if (pg) renderPage(pg, 'kparty'); } else openPage('kparty'); }
+function khOpenParty(pid) { KHU.pid = pid; KHU.sel = null; KHU.more = 0; if (pageStack.includes('kparty')) { const pg = $('#pages .page[data-page="kparty"]'); if (pg) renderPage(pg, 'kparty'); } else openPage('kparty'); }
 async function openKhata() { closeSidebar(); if (document.activeElement === ED) ED.blur(); await khLoad(); if (pageStack.includes('khata')) return; openPage('khata'); }
 
 /* ---- list of all khata ---- */
@@ -5948,43 +6261,70 @@ function khRenderParty(body, pg) {
     el('button', { onclick: () => khRemind(p, 'sms') }, el('span', { text: '✉️' }), 'SMS'),
     el('button', { id: 'khLinkBtn', onclick: () => khLinkMenu(p) }, el('span', { text: '🔗' }), 'Link')));
   const rows = khWithRunning(khPartyEntries(p.id), p.id);
+  const sel = KHU.sel && KHU.sel.pid === p.id ? KHU.sel : null;
+  if (sel) {
+    const ids = sel.ids; const n = ids.size;
+    wrap.append(el('div', { class: 'kk-selbar' },
+      el('button', { class: 'kk-selx', 'aria-label': 'Cancel', text: '✕', onclick: () => { KHU.sel = null; refreshKhataPages(); } }),
+      el('b', { text: n ? `${n} chuni` : 'Entry chunein' }),
+      el('button', { class: 'kk-selall', text: n === rows.length ? 'Koi nahi' : 'Sab chunein', onclick: () => { if (n === rows.length) ids.clear(); else rows.forEach(r => ids.add(r.e.id)); refreshKhataPages(); } }),
+      el('button', { class: 'kk-seldel', id: 'khSelDel', disabled: !n, text: 'Delete', onclick: async () => { const list = rows.filter(r => ids.has(r.e.id)).map(r => r.e); if (await khDeleteEntries(list)) { KHU.sel = null; refreshKhataPages(); } } })));
+  }
   if (Math.abs(+p.opening || 0) >= 0.5) wrap.append(el('div', { class: 'kk-open' }, `Shuru ka baaki: `, el('b', { class: 'kk-' + khCls(+p.opening), text: khMoney(+p.opening) + ' ' + khWord(+p.opening) })));
   if (rows.length) {
     wrap.append(el('div', { class: 'kk-cols' }, el('span', { text: 'ENTRY' }), el('span', { class: 'gave', text: 'AAPNE DIYE' }), el('span', { class: 'got', text: 'AAPKO MILE' })));
-    let day = '';
-    for (const r of rows.slice().reverse()) {
-      if (r.e.date !== day) { day = r.e.date; wrap.append(el('div', { class: 'kk-day', text: khDayHead(day) })); }
-      wrap.append(khEntryRow(r.e, r.run));
+    let day = ''; const lim = KHU.more || 300; const list = rows.slice(-lim).reverse();
+    const frag = document.createDocumentFragment();
+    for (const r of list) {
+      if (r.e.date !== day) { day = r.e.date; frag.append(el('div', { class: 'kk-day', text: khDayHead(day) })); }
+      frag.append(khEntryRow(r.e, r.run, false, sel));
     }
+    wrap.append(frag);
+    if (rows.length > lim) wrap.append(el('button', { class: 'kk-more', id: 'khMore', text: `Purani ${Math.min(500, rows.length - lim)} entry aur dikhayein (${rows.length - lim} baaki)`, onclick: () => { KHU.more = lim + 500; refreshKhataPages(); } }));
   } else wrap.append(el('div', { class: 'kk-empty', text: 'Abhi koi entry nahi. Neeche button se entry daalein, ya note mein naam likh kar Publish karein.' }));
   if (can('khataAdd')) wrap.append(el('div', { class: 'kk-btns' },
     el('button', { class: 'btn kk-gave', id: 'khGave', text: 'AAPNE DIYE ₹', onclick: () => khEntryForm({ pid: p.id, effect: 'gave' }) }),
     el('button', { class: 'btn kk-got', id: 'khGot', text: 'AAPKO MILE ₹', onclick: () => khEntryForm({ pid: p.id, effect: 'got' }) })));
   body.replaceChildren(wrap);
 }
-function khEntryRow(e, run, withName) {
+function khEntryRow(e, run, withName, sel) {
   const r = khReasonOf(e); const p = withName ? khParty(e.partyId) : null;
   const desc = [r.name, e.mode === 'upi' ? 'UPI/Bank' : e.mode === 'cash' ? 'Cash' : '', e.note].filter(Boolean).join(' · ');
-  return el('button', { class: 'kk-e' + (e.effect === 'none' ? ' rec' : ''), 'data-eid': e.id, onclick: () => khEntryDetail(e) },
+  const on = sel && sel.ids.has(e.id);
+  const row = el('button', { class: 'kk-e' + (e.effect === 'none' ? ' rec' : '') + (sel ? ' selm' : '') + (on ? ' sel' : ''), 'data-eid': e.id, onclick: () => {
+      if (sel) { if (sel.ids.has(e.id)) sel.ids.delete(e.id); else sel.ids.add(e.id); refreshKhataPages(); return; }
+      khEntryDetail(e);
+    }, oncontextmenu: ev => {                                       // long-press → select many
+      ev.preventDefault(); if (withName || sel || !can('khataEdit')) return;
+      KHU.sel = { pid: e.partyId, ids: new Set([e.id]) }; if (navigator.vibrate) try { navigator.vibrate(18); } catch (x) {} refreshKhataPages();
+    } },
+    sel ? el('span', { class: 'kk-ck' + (on ? ' on' : '') }) : null,
     el('span', { class: 'l' },
-      el('span', { class: 'when', text: (withName ? khShortDate(e.date) + ' · ' : '') + khTime(e.createdAt) + (e.src ? ' · 📝' : '') + (e.msgs && e.msgs.some(m => m.ok) ? ' · ✓ msg' : '') }),
+      el('span', { class: 'when', text: (withName ? khShortDate(e.date) + ' · ' : '') + khTime(e.createdAt) + (e.src ? ' · note' : '') + (e.src && e.src.lock === 'edit' ? ' (badli)' : '') + (e.by ? ' · ' + e.by : '') + (e.msgs && e.msgs.some(m => m.ok) ? ' · msg ✓' : '') }),
       p ? el('b', { class: 'who', text: p.name }) : null,
       el('span', { class: 'what' }, el('i', { class: 'dot', style: `background:${r.color}` }), desc),
       e.effect === 'none' ? el('span', { class: 'kk-bal rec', text: 'Record: ' + khMoney(e.amount) }) : run != null ? el('span', { class: 'kk-bal ' + khCls(run), text: 'Baaki ' + khMoney(run) }) : null),
     el('span', { class: 'c gave', text: e.effect === 'gave' ? khMoney(e.amount) : '' }),
     el('span', { class: 'c got', text: e.effect === 'got' ? khMoney(e.amount) : '' }));
+  return row;
 }
 function khPartyMenu(p) {
   dialogMenu('⚙ ' + p.name, [
     can('partyEdit') ? { key: 'edit', icon: '✏️', label: 'Naam, number, purana baaki badlein' } : null,
     can('messages') ? { key: 'remind', icon: '💬', label: 'Baaki ki yaad dilayein', sub: can('khataBalance') ? khBalanceLine(khBalance(p.id)) : '' } : null,
     can('reports') ? { key: 'report', icon: '📄', label: 'Report / statement' } : null,
+    can('khataEdit') && khPartyEntries(p.id).length ? { key: 'select', icon: '☑', label: 'Entry chun kar delete karein', sub: 'Ya kisi entry ko der tak dabayein' } : null,
+    can('khataEdit') && khPartyEntries(p.id).length ? { key: 'clear', icon: '🧹', label: 'Is khate ki sab entry hatayein', sub: 'Khata (naam, number) bana rahega', danger: true } : null,
+    can('khataEdit') && KH.data.entries.some(e => e.partyId === p.id && e.deleted && !e.reset) ? { key: 'trash', icon: '♻', label: 'Delete ki gayi entries', sub: 'Galti se hati entry wapas laayein' } : null,
     can('partyDelete') ? { key: 'del', icon: '🗑', label: 'Khata delete karein', danger: true } : null
   ]).then(k => {
     if (k === 'edit') khPartyForm(p);
     else if (k === 'remind') khRemind(p);
     else if (k === 'report') { KHU.rep.pid = p.id; openPage('kreport'); }
     else if (k === 'del') khDeleteParty(p);
+    else if (k === 'select') { KHU.sel = { pid: p.id, ids: new Set() }; refreshKhataPages(); }
+    else if (k === 'clear') khDeleteEntries(khPartyEntries(p.id), { ask: true });
+    else if (k === 'trash') khTrashSheet(p);
   });
 }
 async function khDeleteParty(p) {
@@ -5998,6 +6338,35 @@ async function khDeleteParty(p) {
   await khSave();
   if (pageStack.includes('kparty')) Overlays.remove('page:kparty');
   toast(`"${p.name}" ka khata delete hua`, 5000, { label: 'Undo', run: async () => { KH.data.parties.push(p); for (const e of removed) { delete e.deleted; delete e.delParty; } await khSave(); toast('Wapas aa gaya ✓'); } });
+}
+/* delete one or many entries (also ones that came from a note – that note line is then never published again) */
+async function khDeleteEntries(list, opts = {}) {
+  list = list.filter(e => e && !e.deleted); if (!list.length) return false;
+  if (!need('khataEdit')) return false;
+  const sum = list.reduce((a, e) => a + (e.effect === 'gave' ? e.amount : e.effect === 'got' ? -e.amount : 0), 0);
+  if (!opts.noAsk && (list.length > 1 || opts.ask)) {
+    const ok = await dialogConfirm({ title: `${list.length} entry delete karein?`, message: (can('khataBalance') && Math.abs(sum) >= 0.5 ? `Baaki ${khMoney(sum)} ${sum > 0 ? 'kam' : 'zyada'} ho jaayega.\n` : '') + 'Note se aayi entries dobara publish nahi hongi. Turant "Undo" se wapas la sakte hain.', okText: 'Delete', danger: true });
+    if (!ok) return false;
+  }
+  const now = new Date().toISOString(); const before = list.map(e => [e, e.src, e.updatedAt]);
+  for (const e of list) {
+    e.deleted = now; e.updatedAt = now; (e.hist = e.hist || []).push({ at: now, kind: 'removed', amount: e.amount, by: workerName() || undefined });
+    if (e.src && !e.src.detached) e.src = Object.assign({}, e.src, { lock: 'del', date: e.src.date || e.date });
+  }
+  WLog.add('khata', `${list.length} entry delete`);
+  await khSave();
+  toast(list.length > 1 ? `${list.length} entry delete hui` : 'Entry delete hui', 6000, { label: 'Undo', run: async () => { for (const [e, src, up] of before) { delete e.deleted; e.src = src; e.updatedAt = up; if (e.hist && e.hist.length && e.hist[e.hist.length - 1].kind === 'removed') e.hist.pop(); } await khSave(); toast('Wapas aa gayi ✓'); } });
+  return true;
+}
+function khTrashSheet(p) {
+  const list = KH.data.entries.filter(e => e.partyId === p.id && e.deleted && !e.reset).sort((a, b) => String(b.deleted).localeCompare(String(a.deleted))).slice(0, 200);
+  const box = el('div', { class: 'kb-rlist' });
+  const draw = () => box.replaceChildren(...list.filter(e => e.deleted).map(e => el('div', { class: 'kb-rrow' },
+    el('span', { class: 'nm' }, `${khShortDate(e.date)} · ${khReasonOf(e).name} · ${khMoney(e.amount)}`, el('small', { style: 'display:block;font-weight:400;color:var(--text-2)', text: `hataya: ${khAgo(e.deleted)}` })),
+    el('button', { class: 'chip', text: 'Wapas', onclick: async () => { delete e.deleted; if (e.src && e.src.lock === 'del') { e.src = Object.assign({}, e.src); delete e.src.lock; } if (e.hist && e.hist.length && e.hist[e.hist.length - 1].kind === 'removed') e.hist.pop(); await khSave(); toast('✓ Entry wapas aa gayi'); draw(); } }))));
+  draw();
+  Sheet.show(el('div', {}, el('h3', { text: '♻ Delete ki gayi entries · ' + p.name }), el('p', { class: 'msg', text: 'Note se aayi entry wapas laane par note ki line phir se khate se jud jaati hai.' }), box,
+    el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Band', onclick: () => Sheet.close() }))));
 }
 function khRemind(p, ch) {
   if (!khHasPhone(p.phone)) { toast('Pehle mobile number jodein'); khPartyForm(p); return; }
@@ -6080,7 +6449,8 @@ function khEntryForm({ pid, effect = 'gave', entry = null }) {
     const r = cur(); const now = new Date().toISOString();
     let eff = r.effect, a = khRound(v); if (a < 0) { a = -a; eff = eff === 'gave' ? 'got' : eff === 'got' ? 'gave' : 'none'; }
     let e = entry;
-    if (e) { (e.hist = e.hist || []).push({ at: now, amount: e.amount, effect: e.effect, reasonName: e.reasonName, date: e.date, by: workerName() || undefined }); Object.assign(e, { amount: a, effect: eff, flip: false, reason: r.id, reasonName: r.name, date: date.value, mode, note: note.value.trim(), updatedAt: now, src: null }); }
+    if (e) { (e.hist = e.hist || []).push({ at: now, amount: e.amount, effect: e.effect, reasonName: e.reasonName, date: e.date, by: workerName() || undefined }); const src = e.src && !e.src.detached && state.files.some(f => f.id === e.src.fileId) ? Object.assign({}, e.src, { lock: 'edit', date: e.src.date || e.date }) : e.src ? Object.assign({}, e.src, { detached: e.src.detached || now }) : null;
+      Object.assign(e, { amount: a, effect: eff, flip: false, reason: r.id, reasonName: r.name, date: date.value, mode, note: note.value.trim(), updatedAt: now, src }); }
     else { e = { id: newId('ke_'), partyId: p.id, date: date.value, amount: a, effect: eff, reason: r.id, reasonName: r.name, mode, note: note.value.trim(), src: null, createdAt: now, updatedAt: now, hist: [], msgs: [], by: workerName() || undefined }; KH.data.entries.push(e); }
     WLog.add('khata', `${p.name}: ${entry ? 'entry badli' : r.name} ${khMoney(a)}`);
     await khSave();
@@ -6112,19 +6482,16 @@ function khEntryDetail(e) {
   const msgs = (can('history') ? (e.msgs || []) : []).slice(-6).reverse().map(m => el('div', { class: 'kd-h', text: `${m.ch === 'sms' ? '✉️ SMS' : '💬 WhatsApp'} · ${khLongDate(String(m.at).slice(0, 10))} ${khTime(m.at)} ${m.ok ? '✓' : '✗'}` }));
   const btns = [];
   const orphan = e.src && (e.src.detached || !state.files.some(f => f.id === e.src.fileId));
-  if (e.src && !orphan) btns.push(el('button', { class: 'btn ok', text: '📝 Note kholein', onclick: () => { Sheet.close(); khOpenNote(e); } }));
-  else if (can('khataEdit')) {
-    btns.push(el('button', { class: 'btn cancel', text: '✏️ Badlein', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khEntryForm({ entry: e }), 250); } }));
-    btns.push(el('button', { class: 'btn danger', text: '🗑 Delete', onclick: async () => {
-      Sheet.onClose = null; Sheet.close(); const src = e.src; e.deleted = new Date().toISOString(); e.src = null; await khSave();
-      toast('Entry delete hui', 5000, { label: 'Undo', run: async () => { delete e.deleted; e.src = src; await khSave(); } });
-    } }));
+  if (e.src && !orphan) btns.push(el('button', { class: 'btn cancel', id: 'khOpenNoteBtn', text: 'Note', onclick: () => { Sheet.close(); khOpenNote(e); } }));
+  if (can('khataEdit')) {
+    btns.push(el('button', { class: 'btn danger', id: 'khDelEntry', text: 'Delete', onclick: () => { Sheet.onClose = null; Sheet.close(); khDeleteEntries([e]); } }));
+    btns.push(el('button', { class: 'btn ok', id: 'khEditEntry', text: 'Badlein', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khEntryForm({ entry: e }), 250); } }));
   }
   Sheet.show(el('div', { class: 'kd' }, el('h3', { text: p ? p.name : 'Entry' }),
     el('div', { class: 'kd-big ' + e.effect }, el('span', { text: e.effect === 'gave' ? 'Aapne diye' : e.effect === 'got' ? 'Aapko mile' : 'Record' }), el('b', { text: khMoney(e.amount) })),
     kv('Tareekh', khLongDate(e.date)), kv('Reason', r.name), kv('Kisne', e.by || ''), kv('Kaise', e.mode === 'upi' ? 'UPI / Bank' : e.mode === 'cash' ? 'Cash' : ''), kv('Note', e.note),
     e.src ? kv('Note se', `${e.src.fileTitle || 'Note'} · ${e.src.sheetName || ''}`) : null, e.src ? kv('Line', e.src.line) : null,
-    e.src ? el('p', { class: 'msg', text: orphan ? 'Ye entry ab note se judi nahi hai – yahin se badal ya hata sakte hain.' : 'Ye entry note se aayi hai. Badalne ke liye note ki line badlein aur phir Publish dabayein.' }) : null,
+    e.src ? el('p', { class: 'msg', text: orphan ? 'Ye entry ab note se judi nahi hai – yahin se badal ya hata sakte hain.' : e.src.lock ? 'Ye entry note se aayi thi aur khate mein haath se badli gayi – ab khate wali rakam final hai.' : 'Ye entry note se aayi hai. Yahin badal / delete kar sakte hain – note ki line phir dobara publish nahi hogi.' }) : null,
     hist.length ? el('label', { class: 'lbl', text: 'Badlav' }) : null, ...hist, msgs.length ? el('label', { class: 'lbl', text: 'Messages' }) : null, ...msgs,
     p && khHasPhone(p.phone) ? el('button', { class: 'kp-link', text: '📨 Is entry ka message bhejein', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khOfferSend(p, [e], 'add'), 260); } }) : null,
     el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Band', onclick: () => Sheet.close() }), ...btns)));
@@ -6184,7 +6551,9 @@ function khRenderReport(body, pg) {
     D.rec ? el('div', { class: 'r1' }, el('span', { text: 'Sirf record (nagad / cash sale…)' }), el('b', { text: khMoney(D.rec) })) : null));
   if (D.rows.length) {
     wrap.append(el('div', { class: 'kk-cols' }, el('span', { text: 'ENTRY' }), el('span', { class: 'gave', text: 'AAPNE DIYE' }), el('span', { class: 'got', text: 'AAPKO MILE' })));
-    D.rows.slice().reverse().slice(0, 800).forEach(r => wrap.append(khEntryRow(r.e, r.run, !p)));
+    const lim = KHU.repMore || 300; const frag = document.createDocumentFragment();
+    D.rows.slice(-lim).reverse().forEach(r => frag.append(khEntryRow(r.e, r.run, !p))); wrap.append(frag);
+    if (D.rows.length > lim) wrap.append(el('button', { class: 'kk-more', text: `${D.rows.length - lim} purani entry aur – dikhayein`, onclick: () => { KHU.repMore = lim + 500; refreshKhataPages(); } }));
   } else wrap.append(el('div', { class: 'kk-empty', text: 'Is samay mein koi entry nahi.' }));
   if (!p || can('khataBalance')) wrap.append(el('div', { class: 'kk-btns three' }, el('button', { class: 'btn cancel', text: '📝 Text', onclick: () => khShareReportText(p, D) }), el('button', { class: 'btn cancel', id: 'khRepPdf', text: '📄 PDF', onclick: () => khReportPdf(p, D) }), el('button', { class: 'btn ok', id: 'khRepImg', text: '🖼️ Image', onclick: () => khShareReportImage(p, D) })));
   if (D.rows.length) setTimeout(() => { if (pageStack.includes('kreport')) khPrepareImage(p, D).catch(() => {}); }, 250);
@@ -6205,49 +6574,9 @@ async function khShareReportText(p, D) {
   if (navigator.share) { try { await navigator.share({ title: 'Khata report', text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   toast((await copyText(text)) ? 'Report copy hui ✓' : 'Copy nahi hua');
 }
-function khDrawStatement(p, D) {
-  const W = 1080, PAD = 40, ROW = 66, HEAD = p ? 250 : 210, rows = D.rows.slice(-300);
-  const balAll = p ? D.opening + D.gave - D.got : 0;
-  const qr = p && !D.filtered && balAll > 0.5 && settings.khataUpi ? qrCanvas(upiLink(balAll, p.name), 300) : null;
-  const H = HEAD + 70 + rows.length * ROW + 250 + (qr ? 330 : 0);
-  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  const FONT = 'system-ui, "Segoe UI", Roboto, sans-serif';
-  x.fillStyle = '#FFFFFF'; x.fillRect(0, 0, W, H);
-  x.fillStyle = '#2E7D32'; x.fillRect(0, 0, W, 120);
-  x.fillStyle = '#fff'; x.font = `800 44px ${FONT}`; x.textAlign = 'left'; x.fillText(settings.khataShop || APP.name, PAD, 72);
-  x.font = `600 26px ${FONT}`; x.textAlign = 'right'; x.fillText(D.label, W - PAD, 72);
-  x.fillStyle = '#111'; x.textAlign = 'left'; x.font = `800 40px ${FONT}`; x.fillText(p ? p.name : 'Sab khate – report', PAD, 178);
-  if (p && !D.filtered) { x.font = `600 28px ${FONT}`; x.fillStyle = '#555'; x.fillText(`Shuru ka baaki: ${khMoney(D.opening)} ${khWord(D.opening)}`, PAD, 225); }
-  let y = HEAD; const cD = PAD, cX = 210, cG = W - PAD - 420, cR = W - PAD - 220, cB = W - PAD;
-  x.fillStyle = '#ECEFF1'; x.fillRect(PAD - 10, y, W - PAD * 2 + 20, 56);
-  x.fillStyle = '#37474F'; x.font = `800 24px ${FONT}`; x.textAlign = 'left'; x.fillText('TAREEKH', cD, y + 37); x.fillText(p ? 'DETAIL' : 'NAAM · DETAIL', cX, y + 37);
-  x.textAlign = 'right'; x.fillText('DIYE', cG + 180, y + 37); x.fillText('MILE', cR + 180, y + 37); if (p) x.fillText('BAAKI', cB, y + 37);
-  y += 70;
-  const fit = (s, w) => { if (x.measureText(s).width <= w) return s; while (s.length > 1 && x.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; };
-  rows.forEach((r, i) => {
-    if (i % 2) { x.fillStyle = '#F7F9F7'; x.fillRect(PAD - 10, y - 8, W - PAD * 2 + 20, ROW); }
-    x.font = `700 28px ${FONT}`; x.fillStyle = '#333'; x.textAlign = 'left'; x.fillText(khShortDate(r.e.date), cD, y + 36);
-    const nm = p ? '' : ((khParty(r.e.partyId) || {}).name || '') + ' · ';
-    x.font = `600 27px ${FONT}`; x.fillText(fit(nm + [khReasonOf(r.e).name, r.e.note].filter(Boolean).join(' · '), (p ? cG : cG + 40) - cX - 20), cX, y + 36);
-    x.textAlign = 'right'; x.font = `800 30px ${FONT}`;
-    if (r.e.effect === 'gave') { x.fillStyle = '#C62828'; x.fillText(khMoney(r.e.amount), cG + 180, y + 36); }
-    else if (r.e.effect === 'got') { x.fillStyle = '#1B7F4B'; x.fillText(khMoney(r.e.amount), cR + 180, y + 36); }
-    else { x.fillStyle = '#757575'; x.font = `700 24px ${FONT}`; x.fillText('(' + khMoney(r.e.amount) + ')', cG + 180, y + 36); }
-    if (p && r.run != null) { x.fillStyle = r.run > 0.5 ? '#C62828' : r.run < -0.5 ? '#1B7F4B' : '#555'; x.font = `700 26px ${FONT}`; x.fillText(khMoney(r.run), cB, y + 36); }
-    y += ROW;
-  });
-  y += 20; x.fillStyle = '#2E7D32'; x.fillRect(PAD - 10, y, W - PAD * 2 + 20, 4); y += 60;
-  x.textAlign = 'left'; x.fillStyle = '#C62828'; x.font = `800 32px ${FONT}`; x.fillText(`Aapne diye: ${khMoney(D.gave)}`, PAD, y);
-  x.fillStyle = '#1B7F4B'; x.textAlign = 'right'; x.fillText(`Aapko mile: ${khMoney(D.got)}`, W - PAD, y);
-  y += 70; const bal = p ? D.opening + D.gave - D.got : D.gave - D.got;
-  x.textAlign = 'center'; x.fillStyle = '#111'; x.font = `900 40px ${FONT}`; if (!D.filtered) x.fillText(p ? khBalanceLine(bal) : `Fark: ${khMoney(bal)}`, W / 2, y);
-  if (qr) {
-    y += 40; x.drawImage(qr, PAD, y, 270, 270);
-    x.textAlign = 'left'; x.fillStyle = '#111'; x.font = `800 34px ${FONT}`; x.fillText(`Scan karke ${khMoney(balAll)} pay karein`, PAD + 300, y + 90);
-    x.font = `600 26px ${FONT}`; x.fillStyle = '#555'; x.fillText('PhonePe · Google Pay · Paytm · koi bhi UPI', PAD + 300, y + 140); x.fillText('UPI: ' + settings.khataUpi, PAD + 300, y + 184);
-  }
-  x.textAlign = 'center'; x.fillStyle = '#9A9A9A'; x.font = `600 22px ${FONT}`; x.fillText('Made with ' + APP.name, W / 2, H - 30);
-  return c;
+function khDrawStatement(p, D) {                                      // the same statement as the PDF, as one long picture
+  const spec = khStatementSpec(p, D); if (spec.rows.length > 400) { spec.rows = spec.rows.slice(0, 400); spec.meta += ` (naye 400 dikhaye – poora PDF mein)`; }
+  return docPages(spec, { single: true });
 }
 const khImgCache = { sig: '', job: null };
 const khRepSig = (p, D) => [p ? p.id : '', KH.ver, D.rows.length, D.gave, D.got, D.label, settings.khataUpi, settings.khataShop].join('|');
@@ -6328,7 +6657,7 @@ function khLineSheet(i) {
   const it = KH.last && KH.last.items.find(x => x.i === i); if (!it) return;
   if (it.unknown && !it.err) { khUnknownSheet(it); return; }
   const p = it.party;
-  const status = it.err ? ['err', '✗ ' + it.err] : it.zero ? ['zero', 'Rakam 0 hai – khate mein nahi jaayegi'] : it.status === 'ok' ? ['ok', '✓ Khate mein publish ho chuki hai'] : it.status === 'changed' ? ['chg', `✎ Badli hai: ${khMoney(it.entry.amount)} ➜ ${khMoney(it.amount)} – Publish baaki`] : ['new', '↑ Nayi entry – Publish baaki'];
+  const status = it.err ? ['err', '✗ ' + it.err] : it.zero ? ['zero', 'Rakam 0 hai – khate mein nahi jaayegi'] : it.status === 'deleted' ? ['del', '⊘ Ye entry khate se delete ki gayi thi – dobara publish nahi hogi'] : it.status === 'ok' && it.locked ? ['ok', `✓ Khate mein hai – wahan haath se badli gayi (${khMoney(it.entry.amount)}), wahi final hai`] : it.status === 'ok' ? ['ok', '✓ Khate mein publish ho chuki hai'] : it.status === 'changed' ? ['chg', `✎ Badli hai: ${khMoney(it.entry.amount)} ➜ ${khMoney(it.amount)} – Publish baaki`] : ['new', '↑ Nayi entry – Publish baaki'];
   const kv = (k, v) => el('div', { class: 'kd-kv' }, el('span', { text: k }), el('b', { text: v }));
   const f = khCfg(state.sheets[state.sheetIdx]).formula;
   Sheet.show(el('div', { class: 'kd' }, el('h3', { text: '📒 ' + (p ? p.name : it.label) }),
@@ -6337,6 +6666,7 @@ function khLineSheet(i) {
     kv('Reason', it.reasonName || ''), kv('Tareekh', khLongDate(it.date)), p && can('khataBalance') ? kv('Abhi ka baaki', `${khMoney(khBalance(p.id))} ${khWord(khBalance(p.id))}`) : null,
     el('button', { class: 'kp-link', text: '⚙ Is tab ki khata setting (reason / formula)', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khTabSettings(state.sheetIdx), 260); } }),
     el('div', { class: 'sheet-actions' },
+      it.status === 'deleted' && can('khataEdit') ? el('button', { class: 'btn cancel', id: 'khRestoreLine', text: 'Wapas jodein', onclick: async () => { Sheet.close(); const e = it.entry; delete e.deleted; e.src = Object.assign({}, e.src); delete e.src.lock; await khSave(); toast('✓ Entry khate mein wapas aa gayi'); } }) : null,
       p ? el('button', { class: 'btn cancel', text: '📒 Khata', onclick: () => { Sheet.close(); setTimeout(async () => { await openKhata(); khOpenParty(p.id); }, 260); } }) : null,
       el('button', { class: 'btn ok', text: '📤 Publish', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(khPublishFlow, 260); } }))));
 }
@@ -6523,10 +6853,16 @@ async function khAutoBackup(force) {
 function khHelp() {
   docSheet('📒 Khata book – kaise use karein', [
     '1. Note mein naam ke saath likhein:  gopi 12+7',
-    '2. Answer ke aage nishan:  ⚠ naya naam · ↑ publish baaki · ✎ badla · ✓ khate mein',
+    '2. Answer ke aage nishan:  ⚠ naya naam · ↑ publish baaki · ✎ badla · ✓ khate mein · ⊘ khate se hataya',
     '3. ⚠ pe tap → khata banayein (ya "Sab naam ke khate" ek saath)',
     '4. 📤 Publish → sab khate ek saath + SMS / WhatsApp',
     '5. Galti ho gayi? Khata book → ⋮ → "Pichhla publish wapas lein"',
+    '',
+    'Entry badalna / hatana:  khate mein entry pe tap → Badlein / Delete',
+    '   (note se aayi entry bhi – wo note line phir dobara publish nahi hogi, nishan ⊘)',
+    'Kai entry ek saath:  entry ko der tak dabayein → chunein → Delete',
+    'Galti se hati entry:  khate ki ⚙ Settings → "Delete ki gayi entries"',
+    'Sab naye sire se (sirf owner):  Khata book → ⋮ → "Naye sire se shuru"',
     '',
     'Har tab ka alag reason aur formula:  tab pe tap → Khata setting',
     '   x*120 = rate se,  x/2,  x+10,  x-5 …',
@@ -6544,33 +6880,105 @@ function khMoreMenu() {
     { key: 'undo', icon: '↶', label: 'Pichhla publish wapas lein', sub: u ? `"${u.title}" · ${khAgo(u.at)} · ${u.ops.length} badlav` : 'Abhi kuch nahi' },
     { key: 'pdf', icon: '📄', label: 'Sabka baaki – PDF', sub: 'Saare khate ek list mein' },
     { key: 'reasons', icon: '🏷', label: 'Reasons (Udhaar, Jama…)' },
+    KH.resetSnap || KH.data.resetAt ? { key: 'unreset', icon: '↶', label: 'Reset wapas lein', sub: KH.data.resetAt ? `Pichhla reset: ${khAgo(KH.data.resetAt)}` : '' } : null,
+    { key: 'reset', icon: '🧹', label: 'Naye sire se shuru (sab entry saaf)', sub: 'Sirf owner · pehle backup banta hai', danger: true },
     { key: 'settings', icon: '⚙️', label: 'Khata settings' },
     { key: 'help', icon: '❓', label: 'Kaise use karein' }
   ]).then(k => {
     if (k === 'remind') khBulkRemind(); else if (k === 'pdf') khBalancesPdf(); else if (k === 'undo') khUndoPublish(); else if (k === 'reasons') openPage('kreasons');
     else if (k === 'settings') openPage('khataset'); else if (k === 'help') khHelp();
+    else if (k === 'reset') khResetAll(); else if (k === 'unreset') khUndoReset();
   });
+}
+/* owner only: wipe the whole khata in one go and start fresh.  A full copy is kept (Reset wapas lein) and every
+   note line that was published before stays "done", so old notes don't flood the khata again. */
+async function khResetAll() {
+  await khLoad();
+  if (settings.workerOn && !W.owner) { toast('🔒 Ye sirf owner kar sakta hai'); if (!(await ownerUnlock())) return; }
+  const D = KH.data; const live = D.entries.filter(e => !e.deleted);
+  let mode = 'carry', keepNotes = true;
+  const modes = [['carry', 'Naya hisaab – abhi ka baaki "purana baaki" ban jaaye', 'Entries saaf, har khate ka baaki aage chalta rahega (jaise naya saal)'],
+    ['zero', 'Sab entry saaf – sabka baaki 0', 'Khate, number, reasons bane rahenge'],
+    ['all', 'Sab kuch mita dein – khate bhi', 'Poori khata book khaali ho jaayegi']];
+  const box = el('div', { class: 'kr-modes' }); const draw = () => box.replaceChildren(...modes.map(([k, t, sub]) => el('button', { class: 'kr-mode' + (mode === k ? ' on' : ''), 'data-mode': k, onclick: () => { mode = k; draw(); } }, el('span', { class: 'kk-ck' + (mode === k ? ' on' : '') }), el('span', {}, el('b', { text: t }), el('small', { text: sub })))));
+  draw();
+  const keep = el('input', { type: 'checkbox', id: 'khResetKeep' }); keep.checked = true; keep.addEventListener('change', () => { keepNotes = keep.checked; });
+  const word = el('input', { type: 'text', autocomplete: 'off', placeholder: 'DELETE', id: 'khResetWord', autocapitalize: 'characters' });
+  const err = el('p', { class: 'kf-err' });
+  const go = async () => {
+    if (word.value.trim().toUpperCase() !== 'DELETE') { err.textContent = 'Pakka karne ke liye DELETE likhein'; word.focus(); return; }
+    Sheet.onClose = null; Sheet.close();
+    const now = new Date().toISOString(); const M = khMaps();
+    KH.resetSnap = JSON.parse(JSON.stringify(D));
+    try { await Store.set('khata_prereset', KH.resetSnap); } catch (e) { console.error(e); }
+    if (mode === 'carry') for (const p of D.parties) { p.opening = khRound(M.bal.get(p.id) || 0); p.updatedAt = now; }
+    if (mode === 'zero') for (const p of D.parties) { p.opening = 0; p.updatedAt = now; }
+    const tombs = [];
+    if (keepNotes) for (const e of D.entries) if (e.src && e.src.fileId && !e.src.detached && (!e.deleted || e.src.lock === 'del'))
+      tombs.push({ id: e.id, partyId: e.partyId, date: e.date, amount: e.amount, effect: e.effect, reason: e.reason, reasonName: e.reasonName, src: Object.assign({}, e.src, { lock: 'del', date: e.src.date || e.date }), createdAt: e.createdAt, deleted: e.deleted || now, reset: now });
+    D.entries = tombs;
+    if (mode === 'all') D.parties = [];
+    D.lastPub = null; D.pub = {}; D.resetAt = now;
+    WLog.add('khata', 'Khata reset: ' + mode);
+    await khSave(); KHU.sel = null;
+    Cloud.auto(0.1);
+    toast(`✓ Khata saaf – ${live.length} entry hati`, 8000, { label: 'Undo', run: () => khUndoReset(true) });
+  };
+  Sheet.show(el('div', { class: 'kf kr' }, el('h3', { text: '🧹 Naye sire se shuru' }),
+    el('p', { class: 'msg', text: `${live.length} entry, ${D.parties.length} khate. Reset se pehle poori copy rakhi jaayegi – "Reset wapas lein" se sab wapas aa sakta hai.` }),
+    box,
+    el('label', { class: 'kr-keep' }, keep, el('span', {}, el('b', { text: 'Purane notes ki entries dobara publish na hon' }), el('small', { text: 'Band karne par purane notes ki lines phir se "publish baaki" dikhengi' }))),
+    el('label', { class: 'lbl', text: 'Pakka karne ke liye DELETE likhein' }), word, err,
+    el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Cancel', onclick: () => Sheet.close() }), el('button', { class: 'btn danger', id: 'khResetGo', text: 'Sab saaf karein', onclick: go }))));
+}
+async function khUndoReset(direct) {
+  if (settings.workerOn && !W.owner) { toast('🔒 Ye sirf owner kar sakta hai'); if (!(await ownerUnlock())) return; }
+  let snap = KH.resetSnap; if (!snap) { try { snap = await Store.get('khata_prereset'); } catch (e) {} }
+  if (!snap) { toast('Reset ki copy nahi mili'); return; }
+  if (!direct && !(await dialogConfirm({ title: 'Reset wapas lein?', message: 'Reset se pehle ki poori khata book wapas aa jaayegi. Reset ke baad ki entries hat jaayengi.', okText: 'Wapas lein' }))) return;
+  KH.data = khNormalize(JSON.parse(JSON.stringify(snap))); KH.resetSnap = null;
+  try { await Store.set('khata_prereset', null); } catch (e) {}
+  await khSave(); toast('✓ Khata wapas aa gayi');
 }
 
 /* ---------------- khata PDF ---------------- */
-function khReportPdfPages(p, D) {
-  const cols = p ? [{ label: 'TAREEKH', w: 170 }, { label: 'DETAIL', w: 430 }, { label: 'DIYE', w: 170, align: 'right' }, { label: 'MILE', w: 170, align: 'right' }, { label: 'BAAKI', w: 172, align: 'right' }]
-    : [{ label: 'TAREEKH', w: 170 }, { label: 'NAAM · DETAIL', w: 600 }, { label: 'DIYE', w: 171, align: 'right' }, { label: 'MILE', w: 171, align: 'right' }];
-  const rows = D.rows.map(r => {
-    const det = (p ? '' : ((khParty(r.e.partyId) || {}).name || '') + ' · ') + [khReasonOf(r.e).name, r.e.note].filter(Boolean).join(' · ');
-    const cells = [{ t: khShortDate(r.e.date) + ' ' + String(r.e.date).slice(2, 4), color: '#444' }, { t: det },
-      { t: r.e.effect === 'gave' ? khMoney(r.e.amount) : r.e.effect === 'none' ? '(' + khMoney(r.e.amount) + ')' : '', color: r.e.effect === 'none' ? '#777' : '#C62828', bold: true },
-      { t: r.e.effect === 'got' ? khMoney(r.e.amount) : '', color: '#1B7F4B', bold: true }];
-    if (p) cells.push({ t: r.run != null ? khMoney(r.run) : '', color: r.run > 0.5 ? '#C62828' : r.run < -0.5 ? '#1B7F4B' : '#555' });
-    return { kind: 'row', cells };
+/* statement in the bank / Khatabook layout:  Debit (−) = aapne diye (baaki badha), Credit (+) = aapko mile.
+   Balance "Dr" = customer ko dena hai (aapko lena hai), "Cr" = aapko dena hai. */
+const khAmt = v => fmtNum(khRound(Math.abs(v)));
+const khDrCr = v => Math.abs(v) < 0.005 ? '0' : khAmt(v) + (v > 0 ? ' Dr' : ' Cr');
+const khDrCol = v => v > 0.5 ? '#C62828' : v < -0.5 ? '#0F7B4F' : '#111';
+function khStatementSpec(p, D) {
+  const rows = D.rows.slice().reverse();                         // newest first, like a bank statement
+  const first = D.rows.length ? D.rows[0].e.date : khToday();
+  const a = D.a > '0000-00-00' ? D.a : first, b = D.b < '9999' ? (D.b > khToday() ? khToday() : D.b) : khToday();
+  const period = `(${khLongDate(a)} - ${khLongDate(b)})`;
+  const det = (e, withName) => { const parts = [withName ? (khParty(e.partyId) || {}).name || e.delParty || '' : '', khReasonOf(e).name, e.mode === 'upi' ? 'UPI/Bank' : e.mode === 'cash' ? 'Cash' : '', e.note].filter(Boolean); if (e.effect === 'none') parts.push(`(record ${khAmt(e.amount)})`); return parts.join(' · ') || '-'; };
+  const cell = (t, extra) => Object.assign({ t }, extra || {});
+  const base = { band: { left: settings.khataShop || APP.name, right: APP.name }, generated: docGenerated() };
+  if (p) {
+    const close = D.opening + D.gave - D.got; const od = new Date(khDate(a)); od.setDate(od.getDate() - 1);
+    const qr = !D.filtered && close > 0.5 && settings.khataUpi ? { canvas: qrCanvas(upiLink(close, p.name), 300), label: `Scan karke ${khMoney(close)} pay karein`, lines: ['PhonePe · Google Pay · Paytm · koi bhi UPI', 'UPI ID: ' + settings.khataUpi] } : null;
+    return Object.assign(base, {
+      head: [`${p.name} Statement`, khHasPhone(p.phone) ? `Phone Number : ${p.phone}` : (p.type === 'supplier' ? 'Supplier' : 'Customer'), period + (D.filtered ? `  ·  khoj: "${KHU.rep.q.trim()}"` : '')],
+      summary: [{ label: 'Opening Balance', value: khDrCr(D.opening), bold: true, sub: `( On ${khLongDate(khISODay(od))} )` }, { label: 'Total Debit (-)', value: khAmt(D.gave) }, { label: 'Total Credit (+)', value: khAmt(D.got) }, { label: 'Net Balance', value: D.filtered ? '-' : khDrCr(close), color: khDrCol(close), bold: true }],
+      meta: `No. of Entries: ${rows.length}`,
+      cols: [{ label: 'Date', w: 1.35, align: 'center' }, { label: 'Details', w: 3.1 }, { label: 'Debit(-)', w: 1.9, align: 'right', bg: DOC.debitBg }, { label: 'Credit(+)', w: 1.9, align: 'right', bg: DOC.creditBg }, { label: 'Balance', w: 1.9, align: 'right' }],
+      rows: rows.map(r => ({ cells: [cell(khLongDate(r.e.date)), cell(det(r.e)), cell(r.e.effect === 'gave' ? khAmt(r.e.amount) : ''), cell(r.e.effect === 'got' ? khAmt(r.e.amount) : ''), cell(r.run != null ? khDrCr(r.run) : '', { color: '#3F4651' })] })),
+      total: { label: 'Grand Total', span: 2, cells: [{ t: khAmt(D.gave), bg: DOC.debitBg }, { t: khAmt(D.got), bg: DOC.creditBg }, { t: D.filtered ? '' : khDrCr(close), bold: true, color: khDrCol(close) }] },
+      qr
+    });
+  }
+  const net = D.gave - D.got;
+  return Object.assign(base, {
+    head: ['Khata Report – All Parties', `${KH.data.parties.length} khate`, period + (D.filtered ? `  ·  khoj: "${KHU.rep.q.trim()}"` : '')],
+    summary: [{ label: 'No. of Entries', value: String(rows.length), bold: true }, { label: 'Total Debit (-)', value: khAmt(D.gave) }, { label: 'Total Credit (+)', value: khAmt(D.got) }, { label: 'Difference', value: khDrCr(net), color: khDrCol(net), bold: true }],
+    meta: D.rec ? `Sirf record (nagad / cash sale…): ${khAmt(D.rec)}` : '',
+    cols: [{ label: 'Date', w: 1.35, align: 'center' }, { label: 'Name', w: 2.2 }, { label: 'Details', w: 2.5 }, { label: 'Debit(-)', w: 1.9, align: 'right', bg: DOC.debitBg }, { label: 'Credit(+)', w: 1.9, align: 'right', bg: DOC.creditBg }],
+    rows: rows.map(r => ({ cells: [cell(khLongDate(r.e.date)), cell((khParty(r.e.partyId) || {}).name || '-', { color: '#111' }), cell(det(r.e).replace(/^-$/, '')), cell(r.e.effect === 'gave' ? khAmt(r.e.amount) : ''), cell(r.e.effect === 'got' ? khAmt(r.e.amount) : '')] })),
+    total: { label: 'Grand Total', span: 3, cells: [{ t: khAmt(D.gave), bg: DOC.debitBg }, { t: khAmt(D.got), bg: DOC.creditBg }] }
   });
-  const bal = p ? D.opening + D.gave - D.got : D.gave - D.got;
-  const footer = [{ t: 'Aapne diye: ' + khMoney(D.gave), color: '#C62828', r: 'Aapko mile: ' + khMoney(D.got) }];
-  if (!D.filtered) footer.push(p ? { t: khBalanceLine(bal), big: true, color: bal > 0.5 ? '#B71C1C' : '#1B5E20', bg: bal > 0.5 ? '#FDEEEE' : '#E8F5EE' } : { t: 'Fark (diye − mile)', r: khMoney(bal), big: true });
-  const qr = p && !D.filtered && bal > 0.5 && settings.khataUpi ? { canvas: qrCanvas(upiLink(bal, p.name), 300), label: `Scan karke ${khMoney(bal)} pay karein`, lines: ['PhonePe · Google Pay · Paytm · koi bhi UPI', 'UPI: ' + settings.khataUpi] } : null;
-  const sub = [p ? (p.phone ? '📞 ' + p.phone : '') : 'Sab khate', D.label, p && !D.filtered ? `Shuru ka baaki: ${khMoney(D.opening)} ${khWord(D.opening)}` : ''].filter(Boolean).join('   ·   ');
-  return pdfPages({ title: (settings.khataShop || APP.name) + ' — ' + (p ? p.name : 'Khata report'), right: khLongDate(khToday()), sub, cols, rows, footer, qr });
 }
+function khReportPdfPages(p, D) { return docPages(khStatementSpec(p, D)); }
 async function khReportPdf(p, D) {
   toast('PDF ban rahi hai…', 1200); await new Promise(r => setTimeout(r, 30));
   try { const blob = pdfFromCanvases(khReportPdfPages(p, D)); await shareBlobFile(blob, safeName('Khata ' + (p ? p.name : 'report') + ' ' + khToday()) + '.pdf', p ? p.name : 'Khata'); }
@@ -6582,7 +6990,11 @@ async function khBalancesPdf() {
   let get = 0, give = 0; for (const x of list) { if (x.b > 0.5) get += x.b; else if (x.b < -0.5) give -= x.b; }
   const rows = list.map((x, i) => ({ kind: 'row', cells: [{ t: String(i + 1), color: '#777' }, { t: x.p.name }, { t: x.p.phone || '', color: '#555' }, { t: x.b > 0.5 ? khMoney(x.b) : '', color: '#C62828', bold: true }, { t: x.b < -0.5 ? khMoney(x.b) : '', color: '#1B7F4B', bold: true }] }));
   try {
-    const pages = pdfPages({ title: (settings.khataShop || APP.name) + ' — Sabka baaki', right: khLongDate(khToday()), sub: `${list.length} khate`, cols: [{ label: 'S.NO', w: 80 }, { label: 'NAAM', w: 440 }, { label: 'MOBILE', w: 230 }, { label: 'LENA HAI', w: 181, align: 'right' }, { label: 'DENA HAI', w: 181, align: 'right' }], rows, footer: [{ t: 'Aapko milenge', r: khMoney(get), color: '#C62828', big: true, bg: '#FDEEEE' }, { t: 'Aapko dene hain', r: khMoney(give), color: '#1B7F4B', big: true, bg: '#E8F5EE' }] });
+    const pages = docPages({ band: { left: settings.khataShop || APP.name, right: APP.name }, head: ['Balance List – All Parties', `As on ${khLongDate(khToday())}`],
+      summary: [{ label: 'Parties', value: String(list.length), bold: true }, { label: 'To Receive (Dr)', value: khAmt(get), color: '#C62828', bold: true }, { label: 'To Pay (Cr)', value: khAmt(give), color: '#0F7B4F', bold: true }, { label: 'Net', value: khDrCr(get - give), color: khDrCol(get - give), bold: true }],
+      meta: '', cols: [{ label: 'S.No', w: 0.8, align: 'center' }, { label: 'Name', w: 3.2 }, { label: 'Mobile', w: 2 }, { label: 'To Receive (Dr)', w: 2, align: 'right', bg: DOC.debitBg }, { label: 'To Pay (Cr)', w: 2, align: 'right', bg: DOC.creditBg }],
+      rows: list.map((x, i) => ({ cells: [{ t: String(i + 1) }, { t: x.p.name, color: '#111' }, { t: x.p.phone || '-' }, { t: x.b > 0.5 ? khAmt(x.b) : '' }, { t: x.b < -0.5 ? khAmt(x.b) : '' }] })),
+      total: { label: 'Grand Total', span: 3, cells: [{ t: khAmt(get), bg: DOC.debitBg, bold: true }, { t: khAmt(give), bg: DOC.creditBg, bold: true }] }, generated: docGenerated() });
     await shareBlobFile(pdfFromCanvases(pages), safeName('Sabka baaki ' + khToday()) + '.pdf', 'Sabka baaki');
   } catch (e) { console.error(e); toast('PDF nahi bani'); }
 }
@@ -6800,72 +7212,149 @@ function qrCanvas(text, px = 360) {
 }
 const upiLink = (amount, note) => settings.khataUpi ? `upi://pay?pa=${encodeURIComponent(settings.khataUpi.trim())}&pn=${encodeURIComponent(settings.khataShop || APP.name)}${amount > 0 ? `&am=${(Math.round(amount * 100) / 100).toFixed(2)}` : ''}&cu=INR${note ? `&tn=${encodeURIComponent(note.slice(0, 40))}` : ''}` : '';
 
-/* generic paginated table:  spec = { title, sub, cols:[{label,w,align}], rows:[{kind,cells:[{t,color,bold}]}], footer:[{t,color,big}], qr:{canvas,label} } */
-function pdfPages(spec) {
-  const M = 64, ROW = 50, HEAD = 190, COLH = 52, FOOT = 70;
-  const pages = []; let c, x, y, pageNo = 0;
-  const [pri, strong] = ACCENTS[settings.accent] || ACCENTS.green;
-  const colX = []; { let cx = M; for (const col of spec.cols) { colX.push(cx); cx += col.w; } }
-  const fit = (s, w) => { s = String(s); if (x.measureText(s).width <= w) return s; while (s.length > 1 && x.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; };
-  const seal = () => {                                             // page done → page number, JPEG, free the canvas
+/* =====================================================================
+   STATEMENT LAYOUT (bank / Khatabook style) – used by every PDF and report image.
+   spec = {
+     band: { left, right },                      dark header strip (shop name · app name)
+     head: ['Gopi Statement', 'Phone : …', '(01 Jul 2026 - 31 Dec 2026)'],
+     summary: [{ label, value, sub, color, bold }],  boxed figures with dividers
+     meta: 'No. of Entries: 12',
+     cols: [{ label, w (fraction), align, bg }],
+     rows: [{ cells: [{ t, color, bold }] } | { kind: 'band', t, bg, color } | { kind: 'sum', cells }],
+     total: { label, span, cells: [{ t, color }] },   Grand Total line under the table
+     qr: { canvas, label, lines }, generated: 'Report Generated : …'
+   }
+   opts.single → one tall image (share as picture) instead of A4 pages.
+   ===================================================================== */
+const DOC = { ink: '#1F2937', ink2: '#4B5563', ink3: '#6B7280', line: '#D5DAE1', headBg: '#F1F4F7', band: '#0B3A82', red: '#C62828', green: '#0F7B4F', debitBg: '#FFF4F2', creditBg: '#E9F6F1' };
+let docLogo = null;
+setTimeout(() => docLogoImg(), 500);
+function docLogoImg() {
+  if (docLogo) return docLogo;
+  if (typeof APP_ICON !== 'string' || !APP_ICON) return null;
+  const im = new Image(); im.src = APP_ICON; docLogo = im; return im;
+}
+function docPages(spec, opts = {}) {
+  const single = !!opts.single;
+  const W = single ? 1080 : 1550, PH = Math.round(1550 * 297 / 210);       // A4 ≈ 188 dpi
+  const k = W / 1240 * (single ? 1.15 : 1);                             // sizes below are written for a 1240 px page (picture: a bit bigger for phones)
+  const M = Math.round(20 * k), ROW = Math.round(42 * k), COLH = Math.round(44 * k), FS = Math.round(19 * k), BAND = Math.round(78 * k), FOOT = Math.round(70 * k);
+  const TW = W - 2 * M; const cols = spec.cols || []; const fr = cols.reduce((a, c) => a + (c.w || 1), 0);
+  const colW = cols.map(c => Math.round(TW * (c.w || 1) / fr)); const colX = []; { let cx = M; colW.forEach(w => { colX.push(cx); cx += w; }); }
+  const rows = (spec.rows || []).length > 6000 ? spec.rows.slice(0, 6000) : (spec.rows || []);
+  const rowH = r => r.kind === 'band' ? Math.round(ROW * 0.95) : ROW;
+  // height of the parts above / below the table
+  const headH = Math.round(36 * k) + (spec.head || []).length * Math.round(34 * k) + Math.round(8 * k);
+  const sumH = spec.summary && spec.summary.length ? Math.round(124 * k) : 0;
+  const metaH = spec.meta ? Math.round(44 * k) : Math.round(14 * k);
+  const totH = spec.total ? Math.round(ROW + 30 * k) : 0;
+  const qrH = spec.qr && spec.qr.canvas ? Math.round(300 * k) : 0;
+  const genH = Math.round(54 * k) + FOOT;
+  const firstTop = BAND + headH + sumH + metaH;
+  const H = single ? firstTop + COLH + rows.reduce((a, r) => a + rowH(r), 0) + totH + qrH + genH + Math.round(10 * k) : PH;
+  const pages = []; let c, x, y;
+  const font = (w, s) => `${w} ${Math.round(s * k)}px ${PDF_FONT}`;
+  const fit = (s, w) => { s = String(s == null ? '' : s); if (x.measureText(s).width <= w) return s; while (s.length > 1 && x.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; };
+  const hline = (x1, x2, yy) => { x.fillRect(x1, Math.round(yy), x2 - x1, Math.max(1, Math.round(k))); };
+  const vline = (xx, y1, y2) => { x.fillRect(Math.round(xx), y1, Math.max(1, Math.round(k)), y2 - y1); };
+  const drawBand = () => {
+    x.fillStyle = DOC.band; x.fillRect(0, 0, W, BAND);
+    x.textBaseline = 'middle'; x.fillStyle = '#fff'; x.textAlign = 'left'; x.font = font(600, 22); x.fillText(fit((spec.band || {}).left || '', W * 0.55), M + Math.round(28 * k), BAND / 2);
+    const lg = docLogoImg(); const rt = (spec.band || {}).right || APP.name; x.font = font(800, 24); x.textAlign = 'right';
+    const tw = x.measureText(rt).width; x.fillText(rt, W - M - Math.round(10 * k), BAND / 2);
+    if (lg && lg.complete && lg.naturalWidth) { const s = Math.round(40 * k); x.drawImage(lg, W - M - Math.round(10 * k) - tw - s - Math.round(10 * k), BAND / 2 - s / 2, s, s); }
+  };
+  const drawColHead = () => {
+    x.fillStyle = DOC.headBg; x.fillRect(M, y, TW, COLH);
+    x.fillStyle = DOC.ink2; x.font = font(500, 18); x.textBaseline = 'middle';
+    cols.forEach((col, i) => { x.textAlign = 'center'; x.fillText(fit(col.label, colW[i] - 10), colX[i] + colW[i] / 2, y + COLH / 2); });
+    x.fillStyle = DOC.line; hline(M, M + TW, y); hline(M, M + TW, y + COLH); colX.forEach(cx => vline(cx, y, y + COLH)); vline(M + TW, y, y + COLH);
+    y += COLH;
+  };
+  const seal = (last) => {
     if (!c) return; const i = pages.length - 1;
-    x.textBaseline = 'middle'; x.fillStyle = '#9A9A9A'; x.font = `600 20px ${PDF_FONT}`; x.textAlign = 'left'; x.fillText('Made with ' + APP.name, M, PDF_H - 36); x.textAlign = 'right'; x.fillText(`Page ${i + 1}`, PDF_W - M, PDF_H - 36);
-    pages[i] = { width: c.width, height: c.height, jpg: b64ToBytes(c.toDataURL('image/jpeg', 0.86).split(',')[1]) };
+    x.textBaseline = 'middle';
+    if (last) {
+      const gy = H - FOOT - Math.round(30 * k);
+      x.textAlign = 'left'; x.fillStyle = DOC.band; x.font = font(500, 15); x.fillText(spec.generated || '', M, gy);
+      x.fillStyle = DOC.band; x.fillRect(0, H - FOOT, W, FOOT);
+      x.fillStyle = '#fff'; x.font = font(600, 17); x.fillText('Made with ' + APP.name + ' – notes + khata book, offline', M + Math.round(8 * k), H - FOOT / 2);
+      if (!single) { x.textAlign = 'right'; x.fillText(`Page ${i + 1}`, W - M - Math.round(8 * k), H - FOOT / 2); }
+    } else { x.textAlign = 'right'; x.fillStyle = '#9AA1AB'; x.font = font(500, 15); x.fillText(`Page ${i + 1}`, W - M, H - Math.round(28 * k)); x.textAlign = 'left'; x.fillText(fit((spec.band || {}).left || '', W / 2), M, H - Math.round(28 * k)); }
+    if (single) return;
+    pages[i] = { width: c.width, height: c.height, jpg: b64ToBytes(c.toDataURL('image/jpeg', pages.length > 40 ? 0.8 : 0.88).split(',')[1]) };
     c.width = c.height = 1;
   };
-  const newPage = () => {
-    seal();
-    c = document.createElement('canvas'); c.width = PDF_W; c.height = PDF_H; x = c.getContext('2d'); pages.push(c); pageNo++;
-    x.fillStyle = '#fff'; x.fillRect(0, 0, PDF_W, PDF_H);
-    x.fillStyle = strong; x.fillRect(0, 0, PDF_W, 112);
-    x.fillStyle = '#fff'; x.textBaseline = 'middle'; x.textAlign = 'left'; x.font = `800 40px ${PDF_FONT}`; x.fillText(fit(spec.title, PDF_W - 2 * M - 260), M, 58);
-    x.font = `600 24px ${PDF_FONT}`; x.textAlign = 'right'; x.fillText(spec.right || '', PDF_W - M, 58);
-    x.textAlign = 'left'; x.fillStyle = '#333'; x.font = `600 26px ${PDF_FONT}`; if (spec.sub) x.fillText(fit(spec.sub, PDF_W - 2 * M), M, 150);
-    y = HEAD;
-    x.fillStyle = '#ECEFF1'; x.fillRect(M - 12, y, PDF_W - 2 * M + 24, COLH);
-    x.fillStyle = '#37474F'; x.font = `800 22px ${PDF_FONT}`;
-    spec.cols.forEach((col, i) => { x.textAlign = col.align === 'right' ? 'right' : 'left'; x.fillText(col.label, col.align === 'right' ? colX[i] + col.w - 8 : colX[i] + 4, y + COLH / 2); });
-    y += COLH + 6;
+  const newPage = first => {
+    seal(false);
+    c = document.createElement('canvas'); c.width = W; c.height = H; x = c.getContext('2d'); pages.push(c);
+    x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+    if (first) {
+      drawBand(); y = BAND + Math.round(36 * k);
+      x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillStyle = DOC.ink;
+      (spec.head || []).forEach((t, j) => { x.font = j === 0 ? font(500, 28) : font(400, 21); x.fillStyle = j === 0 ? '#111' : DOC.ink; x.fillText(fit(t, TW), W / 2, y + Math.round(10 * k)); y += Math.round(34 * k); });
+      y += Math.round(8 * k);
+      if (sumH) {
+        const bx = M + Math.round(2 * k), bw = TW - Math.round(4 * k), bh = sumH - Math.round(18 * k), n = spec.summary.length, cw = bw / n;
+        x.fillStyle = '#fff'; x.strokeStyle = DOC.line; x.lineWidth = Math.max(1, 1.5 * k); x.beginPath(); x.roundRect ? x.roundRect(bx, y, bw, bh, 8 * k) : x.rect(bx, y, bw, bh); x.stroke();
+        spec.summary.forEach((s, j) => {
+          const cx0 = bx + j * cw; const al = j === 0 ? 'left' : j === n - 1 ? 'right' : 'left'; const tx = j === 0 ? cx0 + 18 * k : j === n - 1 ? cx0 + cw - 26 * k : cx0 + cw * 0.3;
+          if (j) { x.fillStyle = '#C9CED6'; x.fillRect(cx0, y + 16 * k, Math.max(2, 3 * k), bh - 32 * k); }
+          x.textAlign = al; x.textBaseline = 'middle';
+          x.fillStyle = '#111'; x.font = font(400, 20); x.fillText(fit(s.label, cw - 30 * k), tx, y + 32 * k);
+          x.fillStyle = s.color || '#111'; x.font = font(s.bold ? 800 : 500, 21); x.fillText(fit(s.value, cw - 30 * k), tx, y + 63 * k);
+          if (s.sub) { x.fillStyle = '#111'; x.font = font(400, 19); x.fillText(fit(s.sub, cw - 30 * k), tx, y + 93 * k); }
+        });
+        y += sumH;
+      }
+      if (spec.meta) { x.textAlign = 'left'; x.fillStyle = '#111'; x.font = font(400, 15); x.fillText(spec.meta, M, y + Math.round(8 * k)); y += metaH; } else y += metaH;
+    } else y = M + Math.round(10 * k);
+    drawColHead();
   };
-  newPage();
-  if (spec.rows.length > 6000) spec.rows = spec.rows.slice(-6000);    // a few hundred pages at most
-  let zebra = 0;
-  for (const r of spec.rows) {
-    const h = r.kind === 'date' ? ROW + 10 : r.kind === 'gap' ? 16 : ROW;
-    if (y + h > PDF_H - FOOT - 10) newPage();
-    if (r.kind === 'gap') { y += h; continue; }
-    if (r.kind === 'date') {
-      x.fillStyle = r.bg || '#FFF176'; const t = String(r.cells[0].t); x.font = `800 27px ${PDF_FONT}`; const w = x.measureText(t).width + 40;
-      x.fillRect((PDF_W - w) / 2, y + 6, w, h - 12); x.fillStyle = r.color || '#4A148C'; x.textAlign = 'center'; x.fillText(t, PDF_W / 2, y + h / 2); y += h; zebra = 0; continue;
+  newPage(true);
+  const bottom = () => H - (single ? genH : Math.round(70 * k));
+  for (const r of rows) {
+    const h = rowH(r);
+    if (!single && y + h > bottom()) newPage(false);
+    if (r.kind === 'band') {
+      x.fillStyle = r.bg || '#EEF2FF'; x.fillRect(M, y, TW, h);
+      x.fillStyle = r.color || DOC.band; x.font = font(700, 18); x.textAlign = 'left'; x.textBaseline = 'middle'; x.fillText(fit(r.t, TW - 30 * k), M + 14 * k, y + h / 2);
+      x.fillStyle = DOC.line; hline(M, M + TW, y + h); vline(M, y, y + h); vline(M + TW, y, y + h); y += h; continue;
     }
-    if (r.kind === 'sum') { x.fillStyle = color(pri, .18); x.fillRect(M - 12, y, PDF_W - 2 * M + 24, h); }
-    else if (zebra++ % 2) { x.fillStyle = '#F6F8F6'; x.fillRect(M - 12, y, PDF_W - 2 * M + 24, h); }
-    spec.cols.forEach((col, i) => {
+    cols.forEach((col, i) => { const bg = r.kind === 'sum' ? '#EEF2F7' : col.bg; if (bg) { x.fillStyle = bg; x.fillRect(colX[i], y, colW[i], h); } });
+    x.textBaseline = 'middle';
+    cols.forEach((col, i) => {
       const cell = r.cells[i]; if (!cell || cell.t == null || cell.t === '') return;
-      x.fillStyle = cell.color || '#111'; x.font = `${cell.bold || r.kind === 'sum' ? 800 : 600} ${cell.size || 26}px ${PDF_FONT}`;
-      if (col.align === 'right') { x.textAlign = 'right'; x.fillText(fit(cell.t, col.w - 12), colX[i] + col.w - 8, y + h / 2); }
-      else { x.textAlign = 'left'; x.fillText(fit(cell.t, col.w - 12), colX[i] + 4, y + h / 2); }
+      x.fillStyle = cell.color || (r.kind === 'sum' ? '#111' : '#3F4651'); x.font = font(cell.bold || r.kind === 'sum' ? 700 : 400, cell.size || 18);
+      const al = col.align || 'left'; x.textAlign = al;
+      const tx = al === 'right' ? colX[i] + colW[i] - 12 * k : al === 'center' ? colX[i] + colW[i] / 2 : colX[i] + 12 * k;
+      x.fillText(fit(cell.t, colW[i] - 22 * k), tx, y + h / 2);
     });
+    x.fillStyle = DOC.line; hline(M, M + TW, y); hline(M, M + TW, y + h); colX.forEach(cx => vline(cx, y, y + h)); vline(M + TW, y, y + h);
     y += h;
   }
-  // totals + QR at the end
-  const fh = (spec.footer || []).reduce((a, f) => a + (f.big ? 76 : 50), 30) + (spec.qr ? 330 : 0);
-  if (y + fh > PDF_H - FOOT) newPage();
-  y += 14; x.fillStyle = strong; x.fillRect(M - 12, y, PDF_W - 2 * M + 24, 4); y += 20;
-  for (const f of spec.footer || []) {
-    const h = f.big ? 76 : 50;
-    if (f.big) { x.fillStyle = f.bg || color(pri, .22); x.fillRect(M - 12, y, PDF_W - 2 * M + 24, h - 8); }
-    x.fillStyle = f.color || '#111'; x.font = `${f.big ? 900 : 700} ${f.big ? 36 : 27}px ${PDF_FONT}`;
-    x.textAlign = 'left'; x.fillText(f.t, M, y + (h - 8) / 2); if (f.r) { x.textAlign = 'right'; x.fillText(f.r, PDF_W - M, y + (h - 8) / 2); }
-    y += h;
+  if (spec.total) {
+    if (!single && y + totH > bottom()) newPage(false);
+    y += Math.round(26 * k); const span = spec.total.span || 2; const lw = colX[span] - M; const rest = cols.length - span; const vw = (TW - lw) / Math.max(1, spec.total.cells.length);
+    x.fillStyle = DOC.headBg; x.fillRect(M, y, lw, ROW);
+    x.fillStyle = DOC.ink2; x.font = font(500, 18); x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(spec.total.label || 'Grand Total', M + lw / 2, y + ROW / 2);
+    const aligned = spec.total.cells.length === rest; const cx = j => aligned ? colX[span + j] : M + lw + j * vw, cw = j => aligned ? colW[span + j] : vw;
+    spec.total.cells.forEach((cl, j) => { const xx = cx(j); if (cl.bg) { x.fillStyle = cl.bg; x.fillRect(xx, y, cw(j), ROW); } x.fillStyle = cl.color || '#3F4651'; x.font = font(cl.bold ? 700 : 500, 18); x.textAlign = 'right'; x.fillText(fit(cl.t, cw(j) - 20 * k), xx + cw(j) - 12 * k, y + ROW / 2); });
+    x.fillStyle = DOC.line; hline(M, M + TW, y); hline(M, M + TW, y + ROW); vline(M, y, y + ROW); vline(M + lw, y, y + ROW); spec.total.cells.forEach((_, j) => vline(cx(j) + cw(j), y, y + ROW));
+    y += ROW;
   }
-  if (spec.qr && spec.qr.canvas) {
-    y += 16; const s = 270; x.drawImage(spec.qr.canvas, M, y, s, s);
-    x.fillStyle = '#111'; x.textAlign = 'left'; x.font = `800 30px ${PDF_FONT}`; x.fillText(spec.qr.label || 'Scan karke pay karein', M + s + 30, y + 70);
-    x.font = `600 24px ${PDF_FONT}`; x.fillStyle = '#555'; (spec.qr.lines || []).forEach((l, i) => x.fillText(l, M + s + 30, y + 120 + i * 38));
+  if (qrH) {
+    if (!single && y + qrH + 20 > bottom()) newPage(false);
+    y += Math.round(30 * k); const s = Math.round(240 * k);
+    x.strokeStyle = DOC.line; x.lineWidth = Math.max(1, 1.5 * k); x.beginPath(); x.roundRect ? x.roundRect(M, y - 10 * k, TW, s + 20 * k, 8 * k) : x.rect(M, y - 10 * k, TW, s + 20 * k); x.stroke();
+    x.drawImage(spec.qr.canvas, M + 14 * k, y, s, s);
+    x.fillStyle = '#111'; x.textAlign = 'left'; x.textBaseline = 'middle'; x.font = font(700, 26); x.fillText(spec.qr.label || 'Scan to pay', M + s + 44 * k, y + 70 * k);
+    x.font = font(400, 20); x.fillStyle = DOC.ink2; (spec.qr.lines || []).forEach((l, i) => x.fillText(l, M + s + 44 * k, y + 120 * k + i * 36 * k));
+    y += qrH - Math.round(30 * k);
   }
-  seal();
-  return pages;
+  if (!single && y > H - genH) newPage(false);
+  seal(true);
+  return single ? c : pages;
 }
 function color(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
 async function shareBlobFile(blob, name, title) {
@@ -6894,20 +7383,26 @@ function sheetRows(sh, isCur) {
   return { rows, total, label: sh.total.label || 'Total' };
 }
 function notePdfPages(all) {
-  const cols = [{ label: 'S.NO', w: 90 }, { label: 'ITEM', w: 760 }, { label: 'AMOUNT', w: 262, align: 'right' }];
+  const cols = [{ label: 'S.No', w: 1, align: 'center' }, { label: 'Item', w: 6.4 }, { label: 'Amount', w: 2.6, align: 'right', bg: '#F3F6FF' }];
   const sheets = all ? state.sheets.map((sh, i) => [sh, i === state.sheetIdx]) : [[state.sheets[state.sheetIdx], true]];
-  const rows = []; const footer = [];
+  const rows = []; const summary = []; let total = null;
   for (const [sh, cur] of sheets) {
     const r = sheetRows(sh, cur);
-    if (all && state.sheets.length > 1) rows.push({ kind: 'date', cells: [{ t: '📑 ' + sh.name }], bg: '#C8E6C9', color: '#1B5E20' });
-    rows.push(...r.rows);
-    if (all && state.sheets.length > 1) { rows.push({ kind: 'sum', cells: [{ t: '' }, { t: `${r.label} · ${sh.name}` }, { t: r.total }] }); rows.push({ kind: 'gap' }); footer.push({ t: sh.name, r: r.total }); }
-    else footer.push({ t: r.label, r: r.total, big: true, color: '#fff', bg: (ACCENTS[settings.accent] || ACCENTS.green)[1] });
+    if (all && state.sheets.length > 1) rows.push({ kind: 'band', t: sh.name, bg: '#E8EEFF' });
+    for (const x of r.rows) {
+      if (x.kind === 'gap') continue;
+      if (x.kind === 'date') { rows.push({ kind: 'band', t: x.cells[0].t, bg: '#FFF7D6', color: '#5B4300' }); continue; }
+      rows.push(x);
+    }
+    if (all && state.sheets.length > 1) { rows.push({ kind: 'sum', cells: [{ t: '' }, { t: `${r.label} · ${sh.name}` }, { t: r.total }] }); summary.push({ label: sh.name, value: r.total }); }
+    else total = { label: r.label, span: 2, cells: [{ t: r.total, bold: true, color: '#111', bg: '#E8EEFF' }] };
   }
-  if (all && state.sheets.length > 1) footer.push({ t: 'Sab tabs ka total', r: fmtNum(grandTotal()), big: true, color: '#fff', bg: (ACCENTS[settings.accent] || ACCENTS.green)[1] });
-  const sub = [state.folder ? '📁 ' + folderName(state.folder) : '', !all && state.sheets.length > 1 ? '📑 ' + state.sheets[state.sheetIdx].name : '', all && state.sheets.length > 1 ? `${state.sheets.length} tabs` : ''].filter(Boolean).join('  ·  ');
-  return pdfPages({ title: displayTitle(), right: fmtDate(), sub, cols, rows, footer });
+  if (all && state.sheets.length > 1) total = { label: 'Sab tabs ka total', span: 2, cells: [{ t: fmtNum(grandTotal()), bold: true, color: '#111', bg: '#E8EEFF' }] };
+  const sub = [state.folder ? 'Folder: ' + folderName(state.folder) : '', !all && state.sheets.length > 1 ? 'Tab: ' + state.sheets[state.sheetIdx].name : '', all && state.sheets.length > 1 ? `${state.sheets.length} tabs` : ''].filter(Boolean).join('  ·  ');
+  const n = rows.filter(r => !r.kind || r.kind === 'row').length;
+  return docPages({ band: { left: settings.khataShop || APP.name }, head: [displayTitle(), sub, fmtDate()].filter(Boolean), summary: summary.length > 1 && summary.length <= 5 ? summary : null, meta: `No. of lines: ${n}`, cols, rows, total, generated: docGenerated() });
 }
+function docGenerated() { const d = new Date(); let h = d.getHours(); const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12; return `Report Generated : ${String(h).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')} ${ap} | ${String(d.getDate()).padStart(2, '0')} ${MONTHS[d.getMonth()]} ${String(d.getFullYear()).slice(2)}`; }
 async function sharePdf(all) {
   toast('PDF ban rahi hai…', 1200);
   await new Promise(r => setTimeout(r, 30));
@@ -7201,6 +7696,83 @@ SETTINGS_PAGES.worker = { title: '👷 Worker mode', render: body => renderWorke
 SETTINGS_PAGES.root.items.splice(Math.max(0, SETTINGS_PAGES.root.items.findIndex(i => i.page === 'khataset')), 0,
   { t: 'nav', page: 'worker', icon: '👷', label: 'Worker mode', sub: () => settings.workerOn ? `Chalu · ${settings.workerName || 'Worker'}` : 'Worker ko phone dein – har kaam ki permission aapke haath' });
 
+/* =====================================================================
+   ICONS – the screens are written with emoji for speed of reading the
+   code; on screen every known emoji in a title, button, menu or label is
+   drawn as a clean line icon instead (one style across the whole app).
+   ===================================================================== */
+Object.assign(ICON, {
+  delete: 'M6 19c0 1.1.9 2 2 2h8c1.1 0 2-.9 2-2V7H6v12zM19 4h-3.5l-1-1h-5l-1 1H5v2h14V4z',
+  search: 'M15.5 14h-.79l-.28-.27A6.471 6.471 0 0 0 16 9.5 6.5 6.5 0 1 0 9.5 16c1.61 0 3.09-.59 4.23-1.57l.27.28v.79l5 4.99L20.49 19l-4.99-5zm-6 0C7.01 14 5 11.99 5 9.5S7.01 5 9.5 5 14 7.01 14 9.5 11.99 14 9.5 14z',
+  close: 'M19 6.41L17.59 5 12 10.59 6.41 5 5 6.41 10.59 12 5 17.59 6.41 19 12 13.41 17.59 19 19 17.59 13.41 12z',
+  check: 'M9 16.17L4.83 12l-1.42 1.41L9 19 21 7l-1.41-1.41z',
+  call: 'M6.62 10.79c1.44 2.83 3.76 5.14 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1-9.39 0-17-7.61-17-17 0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z',
+  sms: 'M20 2H4c-1.1 0-1.99.9-1.99 2L2 22l4-4h14c1.1 0 2-.9 2-2V4c0-1.1-.9-2-2-2zM9 11H7V9h2v2zm4 0h-2V9h2v2zm4 0h-2V9h2v2z',
+  chat: 'M21.99 4c0-1.1-.89-2-1.99-2H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h14l4 4-.01-18zM18 14H6v-2h12v2zm0-3H6V9h12v2zm0-3H6V6h12v2z',
+  link: 'M3.9 12c0-1.71 1.39-3.1 3.1-3.1h4V7H7c-2.76 0-5 2.24-5 5s2.24 5 5 5h4v-1.9H7c-1.71 0-3.1-1.39-3.1-3.1zM8 13h8v-2H8v2zm9-6h-4v1.9h4c1.71 0 3.1 1.39 3.1 3.1s-1.39 3.1-3.1 3.1h-4V17h4c2.76 0 5-2.24 5-5s-2.24-5-5-5z',
+  personAdd: 'M15 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm-9-2V7H4v3H1v2h3v3h2v-3h3v-2H6zm9 4c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+  person: 'M12 12c2.21 0 4-1.79 4-4s-1.79-4-4-4-4 1.79-4 4 1.79 4 4 4zm0 2c-2.67 0-8 1.34-8 4v2h16v-2c0-2.66-5.33-4-8-4z',
+  people: 'M16 11c1.66 0 2.99-1.34 2.99-3S17.66 5 16 5c-1.66 0-3 1.34-3 3s1.34 3 3 3zm-8 0c1.66 0 2.99-1.34 2.99-3S9.66 5 8 5C6.34 5 5 6.34 5 8s1.34 3 3 3zm0 2c-2.33 0-7 1.17-7 3.5V19h14v-2.5c0-2.33-4.67-3.5-7-3.5zm8 0c-.29 0-.62.02-.97.05 1.16.84 1.97 1.97 1.97 3.45V19h6v-2.5c0-2.33-4.67-3.5-7-3.5z',
+  tune: 'M3 17v2h6v-2H3zM3 5v2h10V5H3zm10 16v-2h8v-2h-8v-2h-2v6h2zM7 9v2H3v2h4v2h2V9H7zm14 4v-2H11v2h10zm-6-4h2V7h4V5h-4V3h-2v6z',
+  cloud: 'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96z',
+  warning: 'M1 21h22L12 2 1 21zm12-3h-2v-2h2v2zm0-4h-2v-4h2v4z',
+  bell: 'M12 22c1.1 0 2-.9 2-2h-4c0 1.1.89 2 2 2zm6-6v-5c0-3.07-1.64-5.64-4.5-6.32V4c0-.83-.67-1.5-1.5-1.5s-1.5.67-1.5 1.5v.68C7.63 5.36 6 7.92 6 11v5l-2 2v1h16v-1l-2-2z',
+  history: 'M13 3a9 9 0 0 0-9 9H1l3.89 3.89.07.14L9 12H6c0-3.87 3.13-7 7-7s7 3.13 7 7-3.13 7-7 7c-1.93 0-3.68-.79-4.94-2.06l-1.42 1.42A8.954 8.954 0 0 0 13 21a9 9 0 0 0 0-18zm-1 5v5l4.28 2.54.72-1.21-3.5-2.08V8H12z',
+  label: 'M17.63 5.84C17.27 5.33 16.67 5 16 5L5 5.01C3.9 5.01 3 5.9 3 7v10c0 1.1.9 1.99 2 1.99L16 19c.67 0 1.27-.33 1.63-.84L22 12l-4.37-6.16z',
+  download: 'M5 20h14v-2H5v2zM19 9h-4V3H9v6H5l7 7 7-7z',
+  sweep: 'M15 16h4v2h-4zm0-8h7v2h-7zm0 4h6v2h-6zM3 18c0 1.1.9 2 2 2h6c1.1 0 2-.9 2-2V8H3v10zM14 5h-3l-1-1H6L5 5H2v2h12z',
+  checkbox: 'M19 3H5c-1.11 0-2 .9-2 2v14c0 1.1.89 2 2 2h14c1.11 0 2-.9 2-2V5c0-1.1-.89-2-2-2zm-9 14l-5-5 1.41-1.41L10 14.17l7.59-7.59L19 8l-9 9z',
+  info: 'M12 2C6.48 2 2 6.48 2 12s4.48 10 10 10 10-4.48 10-10S17.52 2 12 2zm1 15h-2v-6h2v6zm0-8h-2V7h2v2z',
+  chevron: 'M10 6L8.59 7.41 13.17 12l-4.58 4.59L10 18l6-6z',
+  qr: 'M3 11h8V3H3v8zm2-6h4v4H5V5zM3 21h8v-8H3v8zm2-6h4v4H5v-4zM13 3v8h8V3h-8zm6 6h-4V5h4v4zm0 10h2v2h-2zm-6-6h2v2h-2zm2 2h2v2h-2zm-2 2h2v2h-2zm2 2h2v2h-2zm2-2h2v2h-2zm0-4h2v2h-2zm2 2h2v2h-2z',
+  wallet: 'M21 18v1c0 1.1-.9 2-2 2H5c-1.11 0-2-.9-2-2V5c0-1.1.89-2 2-2h14c1.1 0 2 .9 2 2v1h-9c-1.11 0-2 .9-2 2v8c0 1.1.89 2 2 2h9zm-9-2h10V8H12v8zm4-2.5c-.83 0-1.5-.67-1.5-1.5s.67-1.5 1.5-1.5 1.5.67 1.5 1.5-.67 1.5-1.5 1.5z',
+  contacts: 'M20 0H4v2h16V0zM4 24h16v-2H4v2zM20 4H4c-1.1 0-2 .9-2 2v12c0 1.1.9 2 2 2h16c1.1 0 2-.9 2-2V6c0-1.1-.9-2-2-2zm-8 2.75c1.24 0 2.25 1.01 2.25 2.25s-1.01 2.25-2.25 2.25S9.75 10.24 9.75 9 10.76 6.75 12 6.75zM17 17H7v-1.5c0-1.67 3.33-2.5 5-2.5s5 .83 5 2.5V17z',
+  up: 'M4 12l1.41 1.41L11 7.83V20h2V7.83l5.58 5.59L20 12l-8-8-8 8z',
+  down: 'M20 12l-1.41-1.41L13 16.17V4h-2v12.17l-5.58-5.59L4 12l8 8 8-8z',
+  table: 'M10 10.02h5V21h-5zM17 21h3c1.1 0 2-.9 2-2v-9h-5v11zm3-18H5c-1.1 0-2 .9-2 2v3h19V5c0-1.1-.9-2-2-2zM3 19c0 1.1.9 2 2 2h3V10H3v9z',
+  eye: 'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z',
+  tabs: 'M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h10v4h8v10z',
+  backup: 'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z'
+});
+const EMOJI_ICON = {
+  '📒': 'book', '📘': 'book', '📤': 'publish', '💾': 'save', '🔢': 'numbers', '📅': 'calendar', '🗓': 'calendar', '📋': 'copy', '🖼': 'image', '📄': 'file', '📃': 'file',
+  '📝': 'edit', '📊': 'table', '📈': 'table', '⌨': 'keyboard', '🌓': 'theme', '🏷': 'label', '📁': 'folder', '📂': 'folder', '🧹': 'sweep', '📑': 'tabs', '▦': 'tabs',
+  '⬆': 'update', '❓': 'help', '⋮': 'more', '⚙': 'settings', '🗑': 'delete', '♻': 'delete', '✏': 'edit', '✍': 'edit', '💬': 'chat', '✉': 'sms', '📨': 'send', '📞': 'call',
+  '🔗': 'link', '⚠': 'warning', '📵': 'warning', '☁': 'cloud', '🔐': 'lock', '🔒': 'lock', '🔓': 'lock', '📇': 'contacts', '💵': 'wallet', '💰': 'wallet', '📱': 'phone',
+  '↶': 'undo', '↷': 'redo', '☑': 'checkbox', '🕘': 'history', '👷': 'person', '🎨': 'palette', '🧩': 'puzzle', '📢': 'bell', '📥': 'import', '⬇': 'download', '📚': 'file',
+  '🔍': 'search', 'ℹ': 'info', '⭐': 'star', '🖨': 'file', '＋': 'add', '👤': 'person', '👥': 'people', '🧾': 'file', '📲': 'phone', '🛡': 'shield', '🔔': 'bell', '⏳': 'history', '🏪': 'wallet'
+};
+const EMOJI_RE = /^(\s*)(📒|📘|📤|💾|🔢|📅|🗓|📋|🖼|📄|📃|📝|📊|📈|⌨|🌓|🏷|📁|📂|🧹|📑|▦|⬆|❓|⋮|⚙|🗑|♻|✏|✍|💬|✉|📨|📞|🔗|⚠|📵|☁|🔐|🔒|🔓|📇|💵|💰|📱|↶|↷|☑|🕘|👷|🎨|🧩|📢|📥|⬇|📚|🔍|ℹ|⭐|🖨|＋|👤|👥|🧾|📲|🛡|🔔|⏳|🏪)\uFE0F?\s*/u;
+const ICO_SEL = '.p-section,.kk-pend>span,button,h3,.page-title,.lbl,.ic,.p-ic,.kp-warn b,.kp-err b,.kk-pend-h,.kk-acts span,.kp-nophone,.kk-pend b,.kk-off b,.toast,.menu-item>span,.kd-st,.kp-link,.kk-sum-rep,.chip,.sheet p.msg';
+const ICO_SKIP = '.file-title,.kk-row .mid,.kp-nm,.kk-pid .nm,.tab,.p-text,.kq-main,.kb-prev,.w-rec,.sg';
+const icoEl = name => { const s = el('span', { class: 'ico', html: `<svg class="ii" viewBox="0 0 24 24"><path d="${ICON[name]}"/></svg>` }); return s; };
+function iconizeEl(n) {
+  const t = n.firstChild; if (!t || t.nodeType !== 3) return;
+  const m = EMOJI_RE.exec(t.data); if (!m) return;
+  if (n.closest(ICO_SKIP)) return;
+  const name = EMOJI_ICON[m[2]]; if (!name || !ICON[name]) return;
+  const whole = t.data.length === m[0].length && n.childNodes.length === 1;
+  if (whole && (n.matches('.ic,.p-ic,.kk-acts span') || n.tagName === 'SPAN')) { n.innerHTML = `<svg class="ii" viewBox="0 0 24 24"><path d="${ICON[name]}"/></svg>`; return; }
+  if (n.matches('.toast,.sheet p.msg,.kd-st')) { t.data = t.data.slice(m[0].length); return; }
+  t.data = t.data.slice(m[0].length);
+  n.insertBefore(icoEl(name), t);
+}
+function iconize(root) {
+  if (!root || root.nodeType !== 1) return;
+  if (root.matches && root.matches(ICO_SEL)) iconizeEl(root);
+  if (root.firstElementChild) root.querySelectorAll(ICO_SEL).forEach(iconizeEl);
+}
+const IconObserver = new MutationObserver(list => {
+  for (const m of list) {
+    if (m.type === 'characterData') { const p = m.target.parentNode; if (p && p.nodeType === 1 && p.matches(ICO_SEL)) iconizeEl(p); continue; }
+    if (m.target.nodeType === 1 && m.target.matches(ICO_SEL)) iconizeEl(m.target);
+    for (const n of m.addedNodes) if (n.nodeType === 1) iconize(n);
+  }
+});
+function startIcons() {
+  for (const id of ['sheet', 'pages', 'sidebar', 'toast', 'shareModal']) { const r = document.getElementById(id); if (r) { iconize(r); IconObserver.observe(r, { childList: true, subtree: true, characterData: true }); } }
+}
+
 
 /* ---------------- Wire up UI ---------------- */
 $('#btnMenu').addEventListener('click', openSidebar);
@@ -7257,6 +7829,7 @@ async function init() {
   if (settings.lock && settings.pinHash) await Lock.unlock();
   await loadLists(); await khLoad();
   try { applyWorker(); } catch (e) { console.error(e); }
+  try { startIcons(); const lg = $('.sidebar-header .logo'); if (lg && APP_ICON) lg.style.backgroundImage = `url(${APP_ICON})`; } catch (e) { console.error(e); }
   const last = await Store.get('lastFileId'); let opened = false;
   if (last && state.files.some(f => f.id === last)) opened = await openFile(last);
   while (!opened && state.files.length) opened = await openFile(sortedFiles()[0].id);
