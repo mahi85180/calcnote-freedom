@@ -66,7 +66,7 @@ By default the APK is signed with the key in `android/app/calcnote-freedom.keyst
 ```
 src/index.html              the app (HTML + CSS + JS)
 scripts/build.js            builds docs/ (inlines math.js, PWA files)
-scripts/icons.js            regenerates Android icons from assets/*.svg
+scripts/icons.py            regenerates all app icons from assets/icon-*.png
 docs/                       built web app (also used by the Android app)
 android/                    Android (Capacitor) project
 tests/test.js               end-to-end tests
