@@ -75,7 +75,7 @@ public class BackupFilePlugin extends Plugin {
         ContentResolver cr = getContext().getContentResolver();
         byte[] bytes = (data == null ? "" : data).getBytes(StandardCharsets.UTF_8);
         Exception last = null;
-        for (String mode : new String[] { "wt", "rwt", "w" }) {
+        for (String mode : new String[] { "wt", "rwt" }) {
             try (OutputStream os = cr.openOutputStream(uri, mode)) {
                 if (os == null) throw new Exception("no stream");
                 os.write(bytes);
@@ -90,7 +90,6 @@ public class BackupFilePlugin extends Plugin {
                 return;
             } catch (java.io.FileNotFoundException e) {
                 last = e;
-                if (!"wt".equals(mode)) break;
             } catch (Exception e) {
                 last = e;
             }

@@ -140,7 +140,7 @@ html[data-theme="dark"],html[data-theme="black"]{--kk-get:#FF8A80;--kk-get-soft:
 .kp-nm{display:flex;flex-direction:column}.kp-nm span{font-size:13px;font-weight:700}
 .kp-line{display:flex;gap:8px;font-size:14px;padding:3px 0;font-variant-numeric:tabular-nums}
 .kp-line .ic{width:18px;text-align:center;font-weight:900}
-.kp-line.add .ic{color:#EF6C00}.kp-line.change .ic{color:#1565C0}.kp-line.remove{color:var(--text-2);text-decoration:line-through}.kp-line.remove .ic{color:var(--danger)}
+.kp-line.add .ic{color:#EF6C00}.kp-line.change .ic{color:#1565C0}.kp-line.remove{color:var(--text-2)}.kp-line.remove .ic{color:var(--danger)}
 .kp-ch{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px}
 .kp-ch .chip{padding:7px 10px;font-size:13px}
 .kp-link{border:none;background:none;color:#1565C0;font-weight:800;font-size:13.5px;padding:8px 2px;cursor:pointer;text-align:left}
@@ -196,3 +196,32 @@ html[data-theme="dark"],html[data-theme="black"]{--kk-get:#FF8A80;--kk-get-soft:
 .kk-cloud small{color:#1565C0}
 .kk-btns.three{grid-template-columns:1fr 1fr 1.25fr}
 .kk-btns.three .btn{font-size:15px;padding:14px 4px}
+.kp-line{align-items:center;cursor:pointer}
+.kp-line .kp-cb{width:19px;height:19px;flex-shrink:0;accent-color:var(--primary);margin:0}
+.kp-line .tx{flex:1;min-width:0}
+.kp-line.off .tx,.kp-line.off .ic{opacity:.45;text-decoration:line-through}
+.kp-line.remove:not(.off) .tx{text-decoration:line-through}
+.kp-line .kp-dup{font-size:11.5px;text-align:right;max-width:42%;white-space:normal}
+/* ===== WORKER MODE ===== */
+.w-badge{flex-shrink:0;border:none;border-radius:16px;padding:5px 10px;margin:0 4px;background:#FFB300;color:#3E2723;font-weight:800;font-size:13px;cursor:pointer;white-space:nowrap;max-width:34vw;overflow:hidden;text-overflow:ellipsis}
+body.w-owner .w-badge{background:#E8F5E9;color:#1B5E20}
+body.w-nototal #totalBar,body.w-nototal .tab .tt{display:none!important}
+body.w-nobal .kk-sum,body.w-nobal .kk-amt b,body.w-nobal .kk-amt>span:not(.kk-rem),body.w-nobal .kk-pbal b,body.w-nobal .kk-bal,body.w-nobal .kk-today,body.w-nobal .kp-nm span,body.w-nobal .kk-open,body.w-nobal .kk-rsum{display:none!important}
+.w-pin{width:100%;font-size:28px;letter-spacing:10px;text-align:center;padding:12px;border:none;border-bottom:2px solid var(--border);background:transparent;color:var(--text);outline:none;font-family:inherit}
+.w-pin:focus{border-bottom-color:var(--primary)}
+.w-rec{font:800 30px/1.4 ui-monospace,monospace;letter-spacing:4px;text-align:center;background:var(--surface-2);border-radius:12px;padding:16px;margin:8px 0;user-select:all}
+.w-page{padding-bottom:30px}
+.w-acts{display:flex;gap:8px;padding:8px 16px}
+.w-btn{flex:1;border:1.5px solid #555;background:#2A2A2A;color:#eee;border-radius:10px;padding:9px 4px;font-weight:800;font-size:13px;cursor:pointer}
+.w-btn.on{border-color:#66BB6A;color:#A5D6A7}.w-btn.off{border-color:#EF5350;color:#EF9A9A}
+.w-log{margin:0 12px;border:1px solid #3A3A3A;border-radius:12px;overflow:hidden}
+.w-li{display:grid;grid-template-columns:92px 70px 1fr;gap:6px;padding:8px 10px;border-bottom:1px solid #333;font-size:13px;color:#ddd}
+.w-li:last-child{border-bottom:none}
+.w-li.mana{color:#EF9A9A}
+.w-t{color:#999}.w-who{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.kk-acts{grid-template-columns:repeat(4,1fr)}
+.kk-acts button{font-size:12.5px;padding:10px 2px}
+body.w-nototal .tab-list .vl{display:none}
+.r.has-kb.long{font-size:.9em}
+.r.has-kb.xlong{font-size:.78em}
+.r.has-kb.long .kb-b,.r.has-kb.xlong .kb-b{font-size:.7em}

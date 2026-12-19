@@ -17,7 +17,7 @@ html = html.replace('/*CAPACITOR_INLINE*/', () => cap);
 const qrLib = fs.readFileSync(require.resolve('qrcode-generator/qrcode.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
 html = html.replace('/*QR_INLINE*/', () => '/* qrcode-generator 1.4.4 | MIT | Kazuhiko Arase */\n' + qrLib);
 html = html.replace('/*KHATA_CSS*/', () => fs.readFileSync(path.join(root, 'src/khata.css'), 'utf8'));
-html = html.replace('/*KHATA_JS*/', () => (['khata.js', 'backup.js', 'pdf.js'].map(f => fs.readFileSync(path.join(root, 'src', f), 'utf8')).join('\n')).replace(/<\/script/gi, '<\\/script'));
+html = html.replace('/*KHATA_JS*/', () => (['khata.js', 'backup.js', 'pdf.js', 'worker.js'].map(f => fs.readFileSync(path.join(root, 'src', f), 'utf8')).join('\n')).replace(/<\/script/gi, '<\\/script'));
 fs.writeFileSync(path.join(out, 'index.html'), html);
 // the page a customer opens from the khata link (data travels inside the link after #)
 fs.mkdirSync(path.join(out, 'k'), { recursive: true });

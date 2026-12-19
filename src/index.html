@@ -606,6 +606,7 @@ const Store = (() => {
       if (d) { try { await tx(d, 'readwrite', s => { s.put(v, k); }); return; } catch (e) {} }
       try { localStorage.setItem(lk(k), JSON.stringify(v)); return; } catch (e) {}
       mem.set(k, v);
+      if (!Store.warned) { Store.warned = true; setTimeout(() => toast('⚠ Phone mein jagah / storage nahi mil raha – data save nahi ho raha. Backup le lein aur jagah khali karein.', 7000), 0); }
     },
     async remove(k) { const d = await db(); if (d) { try { await tx(d, 'readwrite', s => { s.delete(k); }); } catch (e) {} } try { localStorage.removeItem(lk(k)); } catch (e) {} mem.delete(k); },
     async clear() { const d = await db(); if (d) { try { await tx(d, 'readwrite', s => { s.clear(); }); } catch (e) {} } mem.clear(); }
@@ -633,7 +634,7 @@ const DEFAULTS = {
   sortBy: 'updated', tabsEnabled: true, tabTotals: true, swipeTabs: true, hideTabsTyping: true, newTabName: 'date',
   imgCols: 'auto', imgSize: 'L', imgSno: true, imgSkipBlank: true, imgDate: true, textStyle: 'table',
   autoUpdate: true,
-  khataOn: true, khataMarks: true, khataChannel: 'wa', khataWaApp: 'auto', khataShop: '', khataShopPhone: '', khataLang: 'hinglish', khataMsg: '', khataReason: 'udhaar', khataUpi: '', autoBackup: true, khataLink: true, khataLinkSms: true, khataLinkBase: '', khataLinkOk: '', cloudUri: '', cloudName: '', cloudWhere: '', cloudAt: '', cloudErr: '', cloudCount: 0,
+  khataOn: true, khataMarks: true, khataChannel: 'wa', khataWaApp: 'auto', khataShop: '', khataShopPhone: '', khataLang: 'hinglish', khataMsg: '', khataReason: 'udhaar', khataUpi: '', autoBackup: true, workerOn: false, workerName: '', workerPerms: {}, ownerHash: '', ownerSalt: '', ownerRec: '', khataLink: true, khataLinkSms: true, khataLinkBase: '', khataLinkOk: '', cloudUri: '', cloudName: '', cloudWhere: '', cloudAt: '', cloudErr: '', cloudCount: 0,
   lock: false, lockDelay: 0, pinHash: '', pinSalt: '',
   extensions: '// Your own functions & constants – available in every note\n// gst(x) = x * 1.18\n// usd = 83.5\n',
   customCss: ''
@@ -694,10 +695,14 @@ const DAY_RE = '(?:mon|tue|tues|wed|thu|thur|thurs|fri|sat|sun)(?:day|nesday|sda
 const DATE_RE = new RegExp(`^\\s*(?:📅\\s*)?(?:${DAY_RE},?\\s+)?(?:\\d{1,2}(?:st|nd|rd|th)?[\\s\\-/.]+(?:${MON_RE}|\\d{1,2})[\\s\\-/.,]+\\d{2,4}|\\d{4}-\\d{1,2}-\\d{1,2}|(?:${MON_RE})\\s+\\d{1,2},?\\s+\\d{4})(?:\\s*,?\\s*\\(?${DAY_RE}\\)?)?\\s*:?\\s*$`, 'i');
 const isDateLine = t => DATE_RE.test(t);
 function parseDateLine(t) {
-  t = t.replace(/📅/g, '').trim();
-  let m = t.match(/(\d{1,2})(?:st|nd|rd|th)?[\s\-/.]+([A-Za-z]+|\d{1,2})[\s\-/.,]+(\d{2,4})/);
-  if (m) { const mo = /\d/.test(m[2]) ? +m[2] - 1 : MONTHS.findIndex(x => m[2].toLowerCase().startsWith(x.toLowerCase())); let y = +m[3]; if (y < 100) y += 2000; if (mo >= 0) return new Date(y, mo, +m[1]); }
-  m = t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return new Date(+m[1], +m[2] - 1, +m[3]);
+  t = String(t || '').replace(/📅/g, '').trim();
+  const mk = (y, mo, d) => { if (y < 100) y += 2000; const x = new Date(y, mo, d); return mo >= 0 && mo < 12 && d >= 1 && x.getMonth() === mo && x.getDate() === d ? x : null; };   // no 31/02
+  const mon = w => MONTHS.findIndex(x => String(w).toLowerCase().startsWith(x.toLowerCase()));
+  let m = t.match(/(\d{4})-(\d{1,2})-(\d{1,2})/); if (m) return mk(+m[1], +m[2] - 1, +m[3]);
+  m = t.match(/(\d{1,2})(?:st|nd|rd|th)?[\s\-/.]+([A-Za-z]+|\d{1,2})[\s\-/.,]+(\d{2,4})/);
+  if (m) return mk(+m[3], /\d/.test(m[2]) ? +m[2] - 1 : mon(m[2]), +m[1]);
+  m = t.match(/([A-Za-z]{3,})\.?\s+(\d{1,2})(?:st|nd|rd|th)?,?\s+(\d{4})/);      // Oct 7, 2026
+  if (m && mon(m[1]) >= 0) return mk(+m[3], mon(m[1]), +m[2]);
   return null;
 }
 const sameDay = (a, b) => a && b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
@@ -709,7 +714,7 @@ const Engine = (() => {
   const compiled = new Map(); const FAIL = {};
   function compile(expr) { let c = compiled.get(expr); if (c === undefined) { try { c = math.compile(expr); } catch (e) { c = FAIL; } if (compiled.size > 5000) compiled.clear(); compiled.set(expr, c); } return c; }
   function preprocess(s, o = {}) {
-    s = s.replace(/[   ]/g, ' ');
+    s = s.replace(/[   ]/g, ' ').replace(/[०-९]/g, d => String(d.charCodeAt(0) - 0x966));
     s = s.replace(/√\s*(\d+(?:\.\d+)?)/g, 'sqrt($1)').replace(/√/g, 'sqrt');
     s = s.replace(/×/g, '*').replace(/÷/g, '/').replace(/[−–]/g, '-').replace(/π/g, 'pi');
     if (o.xMultiply !== false) s = s.replace(/([\d.)])\s*[xX]\s*(?=[\d.(])/g, '$1*');
@@ -733,14 +738,16 @@ const Engine = (() => {
   function tryEval(expr, scope, o) {
     if (!expr) return null;
     const lead = expr.match(/^([A-Za-z_][A-Za-z0-9_]*)\s+[\d.]/);
-    if (lead && !WORD_OPS.has(lead[1])) return null;
+    if (lead && lead[1] !== 'not') return null;                     // "in 3", "rent 700": a name, never maths
+    const tk = expr.split(/\s+/);                                   // "ram lal 50": two words side by side are a name, not ram × lal
+    for (let i = 1; i < tk.length; i++) if (/^[A-Za-z_]\w*$/.test(tk[i - 1]) && /^[A-Za-z_]\w*$/.test(tk[i]) && !WORD_OPS.has(tk[i - 1]) && !WORD_OPS.has(tk[i])) return null;
     const c = compile(expr); if (c === FAIL) return null;
     try { return classify(c.evaluate(scope), expr, o); } catch (e) { return null; }
   }
   function evalWithLabel(text, scope, userVars, o) {
     const whole = tryEval(text, scope, o); if (whole) return { r: whole, label: '' };
     // fast path: the longest "math looking" part of the line (works for long lines with words around)
-    const runs = [...text.matchAll(/[-(]*\d[\d\s.,+\-*\/^%()]*/g)].map(m => ({ s: m[0].trim(), i: m.index })).filter(r => /\d/.test(r.s)).sort((a, b) => b.s.length - a.s.length);
+    const runs = [...text.matchAll(/[-(]*\.?\d[\d\s.,+\-*\/^%()]*/g)].map(m => ({ s: m[0].trim(), i: m.index })).filter(r => /\d/.test(r.s)).sort((a, b) => b.s.length - a.s.length);
     for (const run of runs.slice(0, 4)) {
       let cand = run.s.replace(/[+\-*\/^(,]+$/, '').trim();
       const r = cand && tryEval(cand, scope, o);
@@ -780,7 +787,7 @@ const Engine = (() => {
   }
   function run(texts, o = {}) {
     const scope = o.angle === 'deg' ? degScope() : {};
-    const userVars = new Set();
+    const userVars = new Set(), labelVarSet = new Set();
     const extStatus = loadExtensions(o.extensions, scope, userVars, o);
     const lines = []; let block = []; let last; let running = 0;
     texts.forEach((raw, idx) => {
@@ -810,14 +817,19 @@ const Engine = (() => {
       let res;
       if (assign) {
         const r = tryEval(expr, scope, o);
-        if (r) { res = { r, label: '' }; out.assign = true; userVars.add(assign[1]); }
+        if (r) { res = { r, label: '' }; out.assign = true; userVars.add(assign[1]); labelVarSet.delete(assign[1]); }
         else if (/\(/.test(expr.split('=')[0])) { try { compile(expr).evaluate(scope); userVars.add(assign[1]); out.kind = 'other'; out.display = 'ƒ'; out.label = assign[1]; return; } catch (e) {} }
-      } else res = evalWithLabel(expr, scope, userVars, o);
+      } else {
+        // "gopi -50" after "gopi 100": the name is a label again, not "gopi minus 50"
+        const sg = expr.match(/^([A-Za-z_][A-Za-z0-9_]*)\s+([-+]\s*\.?\d[\s\S]*)$/);
+        const r2 = sg && labelVarSet.has(sg[1]) ? tryEval(sg[2], scope, o) : null;
+        res = r2 ? { r: r2, label: sg[1] } : evalWithLabel(expr, scope, userVars, o);
+      }
       if (!res) { out.kind = 'label'; out.label = text; return; }
       label = [label, res.label].filter(Boolean).join(' ');
       if (res.r.kind === 'num') {
         Object.assign(out, { kind: 'num', value: res.r.value, label });
-        if (o.labelVars !== false && label && IDENT.test(label) && !RESERVED.has(label) && !(label in math) && !/^(line|row)\d+$/.test(label)) { scope[label] = res.r.value; userVars.add(label); out.labelVar = true; }
+        if (o.labelVars !== false && label && IDENT.test(label) && !RESERVED.has(label) && !(label in math) && !/^(line|row)\d+$/.test(label)) { scope[label] = res.r.value; userVars.add(label); labelVarSet.add(label); out.labelVar = true; }
         finish(out, lineNo);
       } else Object.assign(out, { kind: 'other', display: res.r.display, label });
     });
@@ -934,19 +946,19 @@ const Overlays = {
   stack: [], ignore: 0, pendingBack: null,
   push(name, closeFn) {
     this.stack = this.stack.filter(o => o.name !== name); this.stack.push({ name, closeFn });
-    if (this.stack.length === 1 && !Native.on) { if (this.pendingBack) { clearTimeout(this.pendingBack); this.pendingBack = null; } else { try { history.pushState({ cnf: 1 }, ''); } catch (e) {} } }
+    if (this.stack.length === 1 && !Native.on) { if (this.pendingBack) { clearTimeout(this.pendingBack); this.pendingBack = null; } else if (this.ignore > 0) this.repush = true; /* a back() is still on its way – push after it lands */ else { try { history.pushState({ cnf: 1 }, ''); } catch (e) {} } }
   },
   remove(name) {
     const i = this.stack.findIndex(o => o.name === name); if (i < 0) return;
     const [o] = this.stack.splice(i, 1); o.closeFn();
-    if (this.stack.length === 0 && !this.pendingBack && !Native.on) this.pendingBack = setTimeout(() => { this.pendingBack = null; if (this.stack.length === 0) { this.ignore++; try { history.back(); } catch (e) { this.ignore--; } } }, 40);
+    if (this.stack.length === 0 && !this.pendingBack && !Native.on) this.pendingBack = setTimeout(() => { this.pendingBack = null; if (this.stack.length === 0 && history.state && history.state.cnf) { this.ignore++; try { history.back(); } catch (e) { this.ignore--; } } }, 40);
   },
   has(name) { return this.stack.some(o => o.name === name); },
   top() { return this.stack[this.stack.length - 1]; },
   closeTop() { const o = this.top(); if (o) { this.remove(o.name); return true; } return false; }
 };
 window.addEventListener('popstate', () => {
-  if (Overlays.ignore > 0) { Overlays.ignore--; return; }
+  if (Overlays.ignore > 0) { Overlays.ignore--; if (Overlays.repush) { Overlays.repush = false; if (Overlays.stack.length) { try { history.pushState({ cnf: 1 }, ''); } catch (e) {} } } return; }
   const o = Overlays.stack.pop(); if (o) { o.closeFn(); if (Overlays.stack.length) { try { history.pushState({ cnf: 1 }, ''); } catch (e) {} } }
 });
 
@@ -1005,7 +1017,7 @@ function applyEditorAttrs() {
   ED.setAttribute('enterkeyhint', 'enter');
 }
 function setValue(v, s = v.length, e = s) {
-  const top = ws.scrollTop; ED.value = v;
+  const top = ws.scrollTop; ED.value = v; if (protOk(v)) W.last = v;
   try { ED.setSelectionRange(s, e); } catch (x) {}
   render(); ws.scrollTop = top;
 }
@@ -1046,7 +1058,7 @@ function render(forcePaint) {
     const r = cells.r[i]; let html = '', cls = 'r';
     if (l.kind === 'num') {
       html = escHtml(fmtNum(l.value));
-      if (kbm && kbm[i]) { html = kbm[i] + html; cls += ' has-kb'; }
+      if (kbm && kbm[i]) { const len = html.length; html = kbm[i] + html; cls += ' has-kb' + (len >= 11 ? ' xlong' : len >= 8 ? ' long' : ''); }
       if (l.agg) cls += ' agg'; else if (!l.countable) cls += ' muted';
       if (settings.negRed && l.value < 0) cls += ' neg';
       if (settings.runningTotal && l.countable && l.running !== l.value) html = `<span class="rt">Σ ${escHtml(fmtNum(l.running))}</span>` + html;
@@ -1098,6 +1110,7 @@ function caretVisible() {
   else if (b.top < a.top + 4) ws.scrollTop -= a.top - b.top + 8;
 }
 function changed(structural = false) {
+  if (workerGuard()) return;
   render(); updateCurLine(); scheduleSave(); updateSuggest();
   if (!settings.undoEnabled) return;
   if (structural) History.commit(); else History.schedule();
@@ -1242,8 +1255,10 @@ function removeEmptyPendingDate() {
 const sgBar = $('#suggest');
 function currentLabels() { return state.calc ? state.calc.lines.filter(l => l.kind === 'num' && l.label && !l.agg).map(l => l.label.split(/\s+/)[0]) : []; }
 function labelFreq() {
-  const f = new Map(); const add = w => { if (!w || w.length < 2 || /^\d/.test(w)) return; const k = w.toLowerCase(); const cur = f.get(k); f.set(k, { w: cur ? cur.w : w, n: (cur ? cur.n : 0) + 1 }); };
-  for (const [id, arr] of Object.entries(state.labelIndex)) if (id !== state.fileId && Array.isArray(arr)) arr.forEach(add);
+  const add0 = (m, w) => { if (!w || w.length < 2 || /^\d/.test(w)) return; const k = w.toLowerCase(); const cur = m.get(k); m.set(k, { w: cur ? cur.w : w, n: (cur ? cur.n : 0) + 1 }); };
+  const ck = state.fileId + '|' + Object.keys(state.labelIndex).length + '|' + (state.labelIndexVer || 0);
+  if (!labelFreq.cache || labelFreq.cache.k !== ck) { const m = new Map(); for (const [id, arr] of Object.entries(state.labelIndex)) if (id !== state.fileId && Array.isArray(arr)) arr.forEach(w => add0(m, w)); labelFreq.cache = { k: ck, m }; }
+  const f = new Map([...labelFreq.cache.m].map(([k, v]) => [k, Object.assign({}, v)])); const add = w => add0(f, w);
   currentLabels().forEach(add);
   if (settings.khataOn && typeof KH !== 'undefined' && KH.data) for (const p of KH.data.parties) for (const n of [p.name, ...(p.aliases || [])]) { if (!n || n.length < 2) continue; const k = n.toLowerCase(); const cur = f.get(k); f.set(k, { w: n, n: (cur ? cur.n : 0) + 1000, kh: true }); }
   return [...f.values()].sort((a, b) => b.n - a.n || a.w.localeCompare(b.w));
@@ -1281,7 +1296,7 @@ const History = {
   },
   undo() { if (!settings.undoEnabled) return; this.commit(); if (this.idx <= 0) { toast('Nothing to undo'); return; } this.idx--; this.apply(this.stack[this.idx]); },
   redo() { if (!settings.undoEnabled) return; if (this.timer) this.commit(); if (this.idx >= this.stack.length - 1) { toast('Nothing to redo'); return; } this.idx++; this.apply(this.stack[this.idx]); },
-  apply(s) { state.pendingDate = null; setValue(s.v, s.s, s.e); updateCurLine(); scheduleSave(); this.ui(); },
+  apply(s) { if (!workerUndoOk(s.v)) return; state.pendingDate = null; setValue(s.v, s.s, s.e); updateCurLine(); scheduleSave(); this.ui(); },
   ui(pending) { const u = $('#tb-undo'), r = $('#tb-redo'); if (u) u.disabled = !(pending || this.idx > 0); if (r) r.disabled = !(this.idx < this.stack.length - 1) || !!pending; }
 };
 
@@ -1321,7 +1336,7 @@ function saveNow(showToast = false) {
     const rec = { id, title, folder, pinned: m ? m.pinned : false, rows: sheetsSnap[0].rows, totalSettings: sheetsSnap[0].totalSettings, sheets: sheetsSnap, activeSheet, createdAt: existing.createdAt || now, updatedAt: now };
     await Store.set(id, rec);
     if (m) { m.updatedAt = now; m.title = title; m.folder = folder; m.lines = lineCount; m.totalText = totalText; m.tabs = sheetsSnap.length; }
-    state.labelIndex[id] = labels; Store.set('labelIndex', state.labelIndex);
+    state.labelIndex[id] = labels; state.labelIndexVer = (state.labelIndexVer || 0) + 1; Store.set('labelIndex', state.labelIndex);
     await saveFileList();
     if (showToast) toast('Saved ✓');
   }).catch(err => { console.error(err); toast('Could not save – storage full or blocked'); });
@@ -1386,7 +1401,7 @@ async function moveFlow(id) {
   if (id === state.fileId) { state.folder = target; setTitle(state.title); await saveNow(); } else { const rec = await Store.get(id); if (rec) { rec.folder = target; await Store.set(id, rec); } await saveFileList(); }
   toast(target ? `Moved to ${folderName(target)}` : 'Moved out of folder');
 }
-async function duplicateFlow(id) { await flushSave(); const rec = await Store.get(id); if (!rec) return; closeSidebar(); await createFile((rec.title || 'Untitled') + ' (copy)', (rec.rows || []).map(r => r.text || ''), rec.totalSettings, rec.folder, Array.isArray(rec.sheets) ? rec.sheets.map(sh => Object.assign({}, sh, { id: newId('sh_') })) : null); for (const sh of state.sheets) sh.khata = Object.assign({}, khCfg(sh), { on: false }); scheduleSave(); render(true); toast(settings.khataOn ? 'Duplicated ✓ – khata is off in the copy (tab menu → Khata setting)' : 'Duplicated ✓'); }
+async function duplicateFlow(id) { await flushSave(); const rec = await Store.get(id); if (!rec) return; closeSidebar(); const toKhata = await khAskCopy('Note'); await createFile((rec.title || 'Untitled') + ' (copy)', (rec.rows || []).map(r => r.text || ''), rec.totalSettings, rec.folder, Array.isArray(rec.sheets) ? rec.sheets.map(sh => Object.assign({}, sh, { id: newId('sh_') })) : null); if (!toKhata) for (const sh of state.sheets) sh.khata = Object.assign({}, khCfg(sh), { on: false }); scheduleSave(); render(true); toast(settings.khataOn && !toKhata ? 'Duplicated ✓ – copy ki lines khate mein nahi jaayengi' : 'Duplicated ✓'); }
 async function pinFlow(id) { const m = state.files.find(f => f.id === id); if (!m) return; m.pinned = !m.pinned; const rec = await Store.get(id); if (rec) { rec.pinned = m.pinned; await Store.set(id, rec); } await saveFileList(); toast(m.pinned ? 'Pinned 📌' : 'Unpinned'); }
 async function deleteFlow(id, { ask = true } = {}) {
   const m = state.files.find(f => f.id === id); if (!m) return;
@@ -1405,7 +1420,7 @@ async function fileMenu(id) {
     { key: 'pin', icon: '📌', label: m.pinned ? 'Unpin' : 'Pin to top' },
     { key: 'dup', icon: '⧉', label: 'Duplicate' }, { key: 'del', icon: '🗑', label: 'Delete', danger: true }
   ]);
-  if (key === 'open') { closeSidebar(); openFile(id); }
+  if (key === 'open') { closeSidebar(); if (id === state.fileId || need('openOther')) openFile(id); }
   else if (key === 'rename') renameFlow(id); else if (key === 'move') moveFlow(id); else if (key === 'pin') pinFlow(id);
   else if (key === 'dup') duplicateFlow(id); else if (key === 'del') deleteFlow(id);
 }
@@ -1458,7 +1473,7 @@ function sortedFiles(arr = state.files) {
 }
 const openFolders = new Set((LS.get('cnf_open_folders', '') || '').split(',').filter(Boolean));
 function fileRow(f, inFolder) {
-  const sub = [relTime(f.updatedAt), f.tabs > 1 ? `${f.tabs} tabs` : '', f.lines ? `${f.lines} line${f.lines === 1 ? '' : 's'}` : '', f.totalText ? `= ${f.totalText}` : ''].filter(Boolean).join(' · ');
+  const sub = [relTime(f.updatedAt), f.tabs > 1 ? `${f.tabs} tabs` : '', f.lines ? `${f.lines} line${f.lines === 1 ? '' : 's'}` : '', f.totalText && can('totals') ? `= ${f.totalText}` : ''].filter(Boolean).join(' · ');
   return el('div', { class: 'file' + (inFolder ? ' in' : '') + (f.id === state.fileId ? ' active' : ''), 'data-id': f.id, role: 'button' },
     el('div', { class: 'file-info' }, el('div', { class: 'file-title', text: (f.pinned ? '📌 ' : '') + (f.title || 'Untitled') }), el('div', { class: 'file-sub', text: sub })),
     el('button', { class: 'file-more', 'aria-label': 'File options', html: svg('more', 22) }));
@@ -1490,7 +1505,7 @@ $('#fileList').addEventListener('click', e => {
   if (fd) { const id = fd.dataset.folder; if (e.target.closest('.file-more')) { folderMenu(id); return; } if (openFolders.has(id)) openFolders.delete(id); else openFolders.add(id); LS.set('cnf_open_folders', [...openFolders].join(',')); renderFileList(); return; }
   const item = e.target.closest('.file'); if (!item) return; const id = item.dataset.id;
   if (e.target.closest('.file-more')) { fileMenu(id); return; }
-  closeSidebar(); if (id !== state.fileId) openFile(id);
+  closeSidebar(); if (id !== state.fileId && need('openOther')) openFile(id);
 });
 $('#fileSearch').addEventListener('input', renderFileList);
 $('#sortChips').addEventListener('click', e => { const c = e.target.closest('.chip'); if (c) { settings.sortBy = c.dataset.v; persistSettings(); renderFileList(); } });
@@ -1538,7 +1553,7 @@ function showSheet(i) {
   if (sh.hist) { History.stack = sh.hist.stack; History.idx = sh.hist.idx; clearTimeout(History.timer); History.timer = null; History.ui(); } else History.reset();
   if (sh.scroll != null) ws.scrollTop = sh.scroll;
   else { ws.scrollTop = 0; if (settings.openAtEnd) { const m = cells.m[cells.m.length - 1]; if (m) { const a = ws.getBoundingClientRect(), b = m.getBoundingClientRect(); if (b.bottom > a.bottom) ws.scrollTop = b.bottom - a.bottom + 40; } } }
-  renderTabs(true); updateCurLine();
+  renderTabs(true); updateCurLine(); snapshotProtected();
 }
 let switching = false;
 async function switchSheet(i, { animate = true, from } = {}) {
@@ -1611,9 +1626,10 @@ function moveSheet(from, to, scroll) {
 async function duplicateSheet(i = state.sheetIdx) {
   stashSheet(); const sh = state.sheets[i];
   trackCurrent();
-  const copy = { id: newId('sh_'), name: (sh.name + ' (copy)').slice(0, 40), color: sh.color, text: sh.text, total: JSON.parse(JSON.stringify(sh.total)), khata: Object.assign({}, khCfg(sh), { on: false }) };
+  const toKhata = khCfg(sh).on ? await khAskCopy('Tab') : false;
+  const copy = { id: newId('sh_'), name: (sh.name + ' (copy)').slice(0, 40), color: sh.color, text: sh.text, total: JSON.parse(JSON.stringify(sh.total)), khata: Object.assign({}, khCfg(sh), { on: toKhata }) };
   state.sheets.splice(i + 1, 0, copy); state.sheetIdx = state.sheets.indexOf(curSheetObj());
-  await switchSheet(i + 1); scheduleSave(); toast(settings.khataOn && khCfg(sh).on ? 'Tab duplicated ✓ – khata is off in the copy' : 'Tab duplicated ✓');
+  await switchSheet(i + 1); scheduleSave(); toast(settings.khataOn && khCfg(sh).on && !toKhata ? 'Tab duplicated ✓ – copy ki lines khate mein nahi jaayengi' : 'Tab duplicated ✓');
 }
 async function tabMenu(i = state.sheetIdx) {
   const sh = state.sheets[i]; if (!sh) return;
@@ -1627,12 +1643,13 @@ async function tabMenu(i = state.sheetIdx) {
     i < n - 1 ? { key: 'right', icon: '→', label: 'Move right' } : null,
     { key: 'image', icon: '🖼️', label: 'Share this tab as image' },
     settings.khataOn ? { key: 'khata', icon: '📒', label: 'Khata setting of this tab', sub: (() => { const c = khCfg(sh); return c.on ? `${(khReason(c.reason) || {}).name || c.reason} · ${c.formula === 'x' ? 'total as it is' : c.formula}` : 'Off – lines do not go to the khata'; })() } : null,
-    { key: 'all', icon: '▦', label: 'All tabs & grand total', sub: `${n} tab${n === 1 ? '' : 's'} · ${fmtNum(grandTotal())}` },
+    { key: 'all', icon: '▦', label: 'All tabs & grand total', sub: `${n} tab${n === 1 ? '' : 's'}` + (can('totals') ? ` · ${fmtNum(grandTotal())}` : '') },
     n > 1 ? { key: 'del', icon: '🗑', label: 'Delete tab', danger: true } : null
   ]);
   if (!key) return;
   if (key === 'rename') renameSheet(i);
   else if (key === 'color') {
+    if (!need('tabEdit')) return;
     const c = await dialogMenu('Tab colour', Object.entries(TAB_COLORS).map(([k, v]) => ({ key: k || '_none', icon: k ? '●' : '○', label: k ? k[0].toUpperCase() + k.slice(1) : 'No colour', on: (sh.color || '') === k })));
     if (c !== null) { sh.color = c === '_none' ? '' : c; renderTabs(); scheduleSave(); }
   }
@@ -1649,7 +1666,7 @@ function openTabPicker() {
   stashSheet(false);
   const search = el('input', { type: 'text', placeholder: 'Search tabs…', autocomplete: 'off' });
   const list = el('div', { class: 'tab-list' });
-  const grand = el('div', { class: 'grand' }, el('span', { text: `All ${state.sheets.length} tabs` }), el('b', { text: fmtNum(grandTotal()) }));
+  const grand = el('div', { class: 'grand' }, el('span', { text: `All ${state.sheets.length} tabs` }), el('b', { text: can('totals') ? fmtNum(grandTotal()) : '' }));
   const draw = () => {
     const q = search.value.trim().toLowerCase();
     list.replaceChildren(...state.sheets.map((sh, i) => [sh, i]).filter(([sh]) => !q || sh.name.toLowerCase().includes(q) || sh.text.toLowerCase().includes(q)).map(([sh, i]) => {
@@ -1815,14 +1832,14 @@ const ACTIONS = {
   more: { label: 'More…', icon: 'more', emoji: '⋮', run: () => moreMenu() }
 };
 function renderToolbar() {
-  $('#toolbar').replaceChildren(...settings.toolbar.filter(k => ACTIONS[k]).map(k => {
+  $('#toolbar').replaceChildren(...settings.toolbar.filter(k => ACTIONS[k] && actionAllowed(k)).map(k => {
     const a = ACTIONS[k]; const b = el('button', { class: 'icon-btn', id: 'tb-' + k, 'aria-label': a.label, title: a.label, html: svg(a.icon) });
-    b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', () => (a.quick || a.run)()); return b;
+    b.addEventListener('mousedown', e => e.preventDefault()); b.addEventListener('click', () => { const p = ACTION_PERM[k]; if (p && !need(p)) return; (a.quick || a.run)(); }); return b;
   }));
   History.ui();
 }
-function renderSideActions() { $('#sideActions').replaceChildren(...settings.sideActions.filter(k => ACTIONS[k]).map(k => el('button', { class: 'side-item', 'data-action': k, onclick: () => { if (!['copy', 'serial'].includes(k)) closeSidebar(); ACTIONS[k].run(); } }, el('span', { class: 'ic', text: ACTIONS[k].emoji }), ACTIONS[k].label))); }
-async function moreMenu() { const keys = Object.keys(ACTIONS).filter(k => !settings.toolbar.includes(k) && k !== 'more'); const k = await dialogMenu('', keys.map(key => ({ key, icon: ACTIONS[key].emoji, label: ACTIONS[key].label, danger: ACTIONS[key].danger }))); if (k) ACTIONS[k].run(); }
+function renderSideActions() { $('#sideActions').replaceChildren(...settings.sideActions.filter(k => ACTIONS[k] && actionAllowed(k)).map(k => el('button', { class: 'side-item', 'data-action': k, onclick: () => { if (!['copy', 'serial'].includes(k)) closeSidebar(); ACTIONS[k].run(); } }, el('span', { class: 'ic', text: ACTIONS[k].emoji }), ACTIONS[k].label))); }
+async function moreMenu() { const keys = Object.keys(ACTIONS).filter(k => !settings.toolbar.includes(k) && k !== 'more' && actionAllowed(k)); const k = await dialogMenu('', keys.map(key => ({ key, icon: ACTIONS[key].emoji, label: ACTIONS[key].label, danger: ACTIONS[key].danger }))); if (k) ACTIONS[k].run(); }
 
 /* ---------------- Apply settings ---------------- */
 const ACCENTS = { green: ['#66BB6A', '#2E7D32'], teal: ['#26A69A', '#00695C'], blue: ['#42A5F5', '#1565C0'], indigo: ['#5C6BC0', '#283593'], purple: ['#AB47BC', '#6A1B9A'], pink: ['#EC407A', '#AD1457'], red: ['#EF5350', '#C62828'], orange: ['#FFA726', '#E65100'], brown: ['#8D6E63', '#4E342E'], grey: ['#78909C', '#37474F'], black: ['#424242', '#212121'] };
@@ -2265,7 +2282,7 @@ async function importBackupText(text) {
 }
 $('#importInput').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 20 * 1024 * 1024) { toast('File is too large'); return; } importBackupText(await f.text()); });
 function exportSettings() {
-  const s = Object.assign({}, settings); delete s.pinHash; delete s.pinSalt; delete s.lock; CLOUD_KEYS.forEach(k => delete s[k]);
+  const s = Object.assign({}, settings); delete s.pinHash; delete s.pinSalt; delete s.lock; CLOUD_KEYS.forEach(k => delete s[k]); WORKER_KEYS.forEach(k => delete s[k]);
   saveBlob(new Blob([JSON.stringify({ app: 'CalcNote', edition: 'Freedom', type: 'settings', version: 31, settings: s }, null, 2)], { type: 'application/json' }), 'CalcNoteFreedom_Settings.json');
   if (!Native.on) toast('Settings exported ✓');
 }
@@ -2273,7 +2290,7 @@ $('#importSettingsInput').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const data = JSON.parse(await f.text()); const s = data && data.settings; if (!s || typeof s !== 'object') throw new Error();
-    for (const k of Object.keys(DEFAULTS)) if (k in s && !['pinHash', 'pinSalt', 'lock', ...CLOUD_KEYS].includes(k) && typeof s[k] === typeof DEFAULTS[k]) settings[k] = s[k];
+    for (const k of Object.keys(DEFAULTS)) if (k in s && !['pinHash', 'pinSalt', 'lock', ...CLOUD_KEYS, ...WORKER_KEYS].includes(k) && typeof s[k] === typeof DEFAULTS[k]) settings[k] = s[k];
     persistSettings(); fmtCache.clear(); applySettings(); render(true); refreshOpenPage(); toast('Settings imported ✓');
   } catch (err) { toast('That is not a settings file'); }
 });
@@ -2352,6 +2369,7 @@ const Lock = {
     const salt = Math.random().toString(36).slice(2); settings.pinSalt = salt; settings.pinHash = await hashPin(a, salt); settings.lock = true; persistSettings(); toast('App lock enabled 🔒'); return true;
   },
   async forgot() {
+    if (settings.workerOn) { toast('Worker mode chalu hai – ye sirf owner kar sakta hai'); return; }
     const ok = await dialogConfirm({ title: 'Forgot PIN?', message: 'The PIN cannot be recovered. You can erase ALL files and settings to use the app again. Export a backup regularly to avoid this.', okText: 'Erase everything', danger: true }); if (!ok) return;
     const typed = await dialogText({ title: 'Type DELETE to confirm', value: '', okText: 'Erase' }); if (typed !== 'DELETE') return toast('Cancelled');
     await Store.clear(); LS.del(SKEY); location.reload();
@@ -2656,7 +2674,7 @@ function listEditor({ all, key, max, label, sub, icon }) {
 }
 async function resetSettings() {
   const ok = await dialogConfirm({ title: 'Reset all settings?', message: 'Theme, keypad, toolbar, extensions etc. go back to default. Files and app lock are kept.', okText: 'Reset', danger: true }); if (!ok) return;
-  const keep = { lock: settings.lock, pinHash: settings.pinHash, pinSalt: settings.pinSalt, _v: 35 }; CLOUD_KEYS.forEach(k => { keep[k] = settings[k]; });
+  const keep = { lock: settings.lock, pinHash: settings.pinHash, pinSalt: settings.pinSalt, _v: 35 }; CLOUD_KEYS.forEach(k => { keep[k] = settings[k]; }); WORKER_KEYS.forEach(k => { keep[k] = settings[k]; });
   Object.keys(settings).forEach(k => delete settings[k]); Object.assign(settings, JSON.parse(JSON.stringify(DEFAULTS)), keep);
   persistSettings(); fmtCache.clear(); applySettings(); render(true); refreshOpenPage(); toast('Settings reset ✓');
 }
@@ -2724,6 +2742,7 @@ async function init() {
   applySettings(); updateKbSwitch();
   if (settings.lock && settings.pinHash) await Lock.unlock();
   await loadLists(); await khLoad();
+  try { applyWorker(); } catch (e) { console.error(e); }
   const last = await Store.get('lastFileId'); let opened = false;
   if (last && state.files.some(f => f.id === last)) opened = await openFile(last);
   while (!opened && state.files.length) opened = await openFile(sortedFiles()[0].id);

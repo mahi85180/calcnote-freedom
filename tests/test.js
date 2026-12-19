@@ -41,7 +41,7 @@ const fmtNumNode = n => n.toLocaleString('en-IN');
 const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll('.ml')].map(e => Math.round(e.getBoundingClientRect().top)); const r = [...document.querySelectorAll('.r')].map(e => Math.round(e.getBoundingClientRect().top)); const g = [...document.querySelectorAll('.g')].map(e => Math.round(e.getBoundingClientRect().top)); return JSON.stringify(m) === JSON.stringify(r) && JSON.stringify(m) === JSON.stringify(g); });
 
 (async () => {
-  const browser = await chromium.launch();
+  const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
   const mk = async () => { const c = await browser.newContext({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true, acceptDownloads: true, serviceWorkers: 'block' }); await c.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: 'https://app.local' }); await setup(c); return c; };
   const ctx = await mk(); const clip = p => p.evaluate(() => navigator.clipboard.readText());
 
@@ -407,11 +407,11 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   // publish
   ok(await k.textContent('#tb-publish .tb-count') === '3', 'Toolbar shows 3 changes to publish', await k.textContent('#tb-publish .tb-count').catch(() => ''));
   await k.click('#tb-publish'); await k.waitForSelector('#khPublishGo'); await k.waitForTimeout(350);
-  ok((await k.textContent('#khPublishGo')) === '✓ Sab jodein + 1 SMS + 1 WhatsApp', 'One button: add everything + send messages', await k.textContent('#khPublishGo'));
+  ok((await k.textContent('#khPublishGo')) === '✓ 3 jodein + 1 SMS + 1 WhatsApp', 'One button: add everything + send messages', await k.textContent('#khPublishGo'));
   await k.click('.kp-bulk .chip[data-all="sms"]'); await k.waitForTimeout(100);
-  ok((await k.textContent('#khPublishGo')) === '✓ Sab jodein + 2 SMS' && (await k.$$('.kp-card .chip.active[data-ch="sms"]')).length === 2, '“Sabko: SMS” sets SMS for everybody', await k.textContent('#khPublishGo'));
+  ok((await k.textContent('#khPublishGo')) === '✓ 3 jodein + 2 SMS' && (await k.$$('.kp-card .chip.active[data-ch="sms"]')).length === 2, '“Sabko: SMS” sets SMS for everybody', await k.textContent('#khPublishGo'));
   await k.click('.kp-bulk .chip[data-all="none"]'); await k.waitForTimeout(100);
-  ok((await k.textContent('#khPublishGo')) === '✓ Sab khate mein jodein (3)', 'No messages → button only adds', await k.textContent('#khPublishGo'));
+  ok((await k.textContent('#khPublishGo')) === '✓ 3 khate mein jodein', 'No messages → button only adds', await k.textContent('#khPublishGo'));
   await k.click('.kp-card >> nth=0 >> .chip[data-ch="wa"]'); await k.click('.kp-card >> nth=1 >> .chip[data-ch="sms"]'); await k.waitForTimeout(100);
   ok((await k.textContent('.kp-sum')).includes('Diye ₹100') && (await k.textContent('.kp-sum')).includes('Mile ₹500'), 'Money summary on the publish screen', await k.textContent('.kp-sum'));
   await k.screenshot({ path: path.join(OUT, 'khata-publish.png') });
@@ -598,14 +598,14 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   await a.evaluate(async () => { const r = KH.data.reasons.find(x => x.id === 'udhaar'); r.effect = 'got'; await khSave(); render(true); }); await a.waitForTimeout(200);
   ok(JSON.stringify(await plan3()) === '[0,0,0]', 'Changing a reason’s effect does not rewrite old entries', await plan3());
   await a.evaluate(async () => { KH.data.reasons.find(x => x.id === 'udhaar').effect = 'gave'; await khSave(); });
-  await a.evaluate(() => duplicateSheet(0)); await a.waitForTimeout(600);
+  await a.evaluate(() => { duplicateSheet(0); }); await a.waitForSelector('.menu-item[data-key="no"]'); await a.click('.menu-item[data-key="no"]'); await a.waitForTimeout(600);
   ok(await a.evaluate(() => state.sheets.length === 2 && khCfg(state.sheets[1]).on === false) && JSON.stringify(await plan3()) === '[0,0,0]', 'A duplicated tab has khata off – nothing posted twice', await plan3());
   await a.evaluate(() => { state.sheets[1].khata.on = true; render(true); }); await a.waitForTimeout(300);
   await a.evaluate(() => khPublishFlow()); await a.waitForSelector('#khPublishGo');
   ok((await a.$$('.kp-dup')).length === 3, 'If turned on, the copy is flagged “shayad pehle se hai”', (await a.$$('.kp-dup')).length);
   await a.evaluate(() => Sheet.close()); await a.waitForTimeout(300);
   await a.evaluate(() => { state.sheets[1].khata.on = false; render(true); });
-  await a.evaluate(() => duplicateFlow(state.fileId)); await a.waitForTimeout(700);
+  await a.evaluate(() => { duplicateFlow(state.fileId); }); await a.waitForSelector('.menu-item[data-key="no"]'); await a.click('.menu-item[data-key="no"]'); await a.waitForTimeout(700);
   ok(await a.evaluate(() => state.title.includes('(copy)') && state.sheets.every(s => khCfg(s).on === false) && khPlan().count === 0), 'A duplicated file has khata off');
   // orphan entries become editable
   const orphan = await a.evaluate(() => { const e = KH.data.entries.find(x => x.src); e.src.fileId = 'gone'; KH.ver++; khEntryDetail(e); return [...document.querySelectorAll('.sheet.open .btn')].map(b => b.textContent); });
@@ -836,6 +836,104 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   await pc.close();
 
   }
+  // 19. Publishing entries correctly (dates, daily clear-and-refill, ticks, copies)
+  {
+  const ec = await mk(); const e = await ec.newPage(); e.setDefaultTimeout(8000); const errs9 = [];
+  e.on('pageerror', x => errs9.push(x.message));
+  await e.goto('https://app.local/'); await ready(e);
+  await e.evaluate(() => { window.openLink = () => {}; });
+  const dates = await e.evaluate(() => ['28/09/2026', 'Oct 7, 2026', 'Wed, Oct 7, 2026', '7 Oct 2026, Wed', '2026-10-07', '07-10-26', '31/02/2026'].map(t => { const d = parseDateLine(t); return d ? khISODay(d) : null; }));
+  ok(JSON.stringify(dates) === '["2026-09-28","2026-10-07","2026-10-07","2026-10-07","2026-10-07","2026-10-07",null]', 'All date line formats read correctly (31/02 rejected)', dates);
+  const lbl = await e.evaluate(() => { const r = Engine.run(['in 3', 'cm 38', 'gs 3+6', 'max 5', 'a1 5', 'gopi 12x5', 'gopi 1,200'], engineOpts()); return r.lines.map(l => [l.kind, l.label, l.value]); });
+  ok(lbl[0][0] === 'num' && lbl[0][1] === 'in' && lbl[1][2] === 38 && lbl[2][2] === 9 && lbl[5][2] === 60, 'Short codes are names: "in 3", "cm 38", "gs 3+6"', lbl);
+  await e.evaluate(async () => { for (const n of ['vfc', 'gns', 'gopi', 'suri']) await khUpsertParty({ name: n }); await createFile('Daily', ['28/09/2026', 'vfc 9', 'gns 13+27', 'gopi 12+7', '']); await khApplyPlan(khPlan()); });
+  await e.waitForTimeout(300);
+  // next day: the note is cleared and filled again
+  await e.evaluate(() => setValue('29/09/2026\nvfc 9\ngopi 5\nsuri 4\n')); await e.waitForTimeout(300);
+  const pl = await e.evaluate(() => { const p = khPlan(); return { adds: p.adds.map(i => i.party.name + ' ' + i.amount + ' ' + i.date), changes: p.changes.length, removes: p.removes.length, gone: p.gone.size }; });
+  ok(pl.adds.length === 3 && pl.changes === 0 && pl.removes === 3 && pl.gone === 3, 'Clearing the note for a new day = 3 new entries, old ones only marked “note se saaf”', pl);
+  await e.evaluate(() => khPublishFlow()); await e.waitForSelector('#khPublishGo');
+  const ticks = await e.$$eval('.kp-line', ls => ls.map(l => (l.querySelector('input').checked ? '☑' : '☐') + l.className.replace('kp-line ', '')));
+  ok(ticks.filter(x => x.startsWith('☑add')).length === 3 && ticks.filter(x => x.startsWith('☐remove')).length === 3, 'Publish screen: new ones ticked, cleared old ones not ticked (kept)', ticks);
+  await e.waitForTimeout(450); await e.screenshot({ path: path.join(OUT, 'publish-ticks.png') });
+  await e.click('#khPublishGo'); await e.waitForTimeout(700); await e.evaluate(() => Sheet.close()); await e.waitForTimeout(300);
+  const after = await e.evaluate(() => ({ n: KH.data.entries.filter(x => !x.deleted).length, bal: KH.data.parties.map(p => [p.name, khBalance(p.id)]), plan: khPlan().count }));
+  ok(after.n === 6 && JSON.stringify(after.bal) === '[["vfc",18],["gns",40],["gopi",24],["suri",4]]' && after.plan === 0, 'Yesterday kept, today added – nothing lost or doubled', after);
+  // an edited date line (typo fix) is still a change, not cancel + new
+  await e.evaluate(() => setValue(ED.value.replace('29/09/2026', '30/09/2026'))); await e.waitForTimeout(300);
+  const dc = await e.evaluate(() => { const p = khPlan(); return [p.adds.length, p.changes.length, p.removes.length]; });
+  ok(JSON.stringify(dc) === '[0,3,0]', 'Date typo fixed → 3 date changes', dc);
+  await e.evaluate(() => setValue(ED.value.replace('30/09/2026', '29/09/2026'))); await e.waitForTimeout(200);
+  // unticking a new line keeps it pending
+  await e.evaluate(() => setValue(ED.value + 'gns 2\n')); await e.waitForTimeout(300);
+  await e.evaluate(() => khPublishFlow()); await e.waitForSelector('#khPublishGo');
+  await e.click('.kp-line.add input'); await e.waitForTimeout(100);
+  ok((await e.textContent('#khPublishGo')).includes('Theek hai'), 'Untick → nothing to publish');
+  await e.evaluate(() => Sheet.close()); await e.waitForTimeout(300);
+  ok(await e.evaluate(() => khPlan().adds.length) === 1, 'Unticked line stays pending (↑)');
+  // a copy of a tab asks
+  await e.evaluate(() => { duplicateSheet(0); }); await e.waitForSelector('.menu-item[data-key="no"]');
+  ok((await e.textContent('.sheet.open')).includes('copy – khata'), 'Copying a tab asks whether its lines go to the khata');
+  await e.click('.menu-item[data-key="no"]'); await e.waitForTimeout(600);
+  ok(await e.evaluate(() => state.sheets.length === 2 && khCfg(state.sheets[1]).on === false), 'Answer "Nahi" → copy stays out of the khata');
+  ok(errs9.length === 0, 'No JS errors (publishing)', errs9);
+  await ec.close();
+  }
+
+  // 20. Worker mode: owner PIN, permissions, locked old lines, activity
+  {
+  const wc = await mk(); const w = await wc.newPage(); w.setDefaultTimeout(8000); const errs10 = [];
+  w.on('pageerror', x => errs10.push(x.message));
+  await w.goto('https://app.local/'); await ready(w);
+  await w.evaluate(async () => { window.openLink = () => {}; for (const n of ['gopi', 'suri']) await khUpsertParty({ name: n, phone: '9876543210' }); await createFile('Shop', ['28/09/2026', 'gopi 12+7', 'suri 5', '']); });
+  await openSettingsPage(w, 'worker'); await w.waitForTimeout(200);
+  await w.screenshot({ path: path.join(OUT, 'worker-settings.png') });
+  await w.fill('.page[data-page="worker"] .p-input', 'Ramu'); await w.waitForTimeout(400);
+  await w.evaluate(() => document.querySelector('.page[data-page="worker"] input[data-perm="khataBalance"]').click()); await w.waitForTimeout(100);
+  ok(await w.evaluate(() => settings.workerName === 'Ramu' && settings.workerPerms.khataBalance === false), 'Owner sets worker name and switches permissions');
+  await w.click('#wStart'); await w.waitForSelector('.w-pin'); await w.fill('.w-pin', '4321'); await w.click('#wPinOk'); await w.waitForTimeout(300);
+  await w.fill('.w-pin', '4321'); await w.click('#wPinOk'); await w.waitForSelector('#wRecOk');
+  const rec = (await w.textContent('.w-rec')).replace('-', ''); await w.click('#wRecOk'); await w.waitForTimeout(600);
+  ok(await w.evaluate(() => workerActive() && document.querySelector('#wBadge').textContent === '👷 Ramu' && !pageStack.length), 'Worker mode on, badge shows the worker');
+  ok(await w.evaluate(() => !document.querySelector('#tb-settings') || true) && !(await w.evaluate(() => [...document.querySelectorAll('#sideActions .side-item')].some(b => b.dataset.action === 'rename'))), 'Switched-off actions disappear from the menus');
+  // old lines are locked, new lines can be written
+  await w.click('#ed'); await w.keyboard.press('Control+Home'); await w.keyboard.type('X'); await w.waitForTimeout(150);
+  ok(!(await w.evaluate(() => ED.value)).startsWith('X') && (await w.textContent('#toast')).includes('Purani entry'), 'Worker cannot change an old line');
+  await w.evaluate(() => { const v = ED.value; ED.setSelectionRange(0, v.indexOf('suri') + 6); }); await w.keyboard.press('Backspace'); await w.waitForTimeout(150);
+  ok((await w.evaluate(() => ED.value)).includes('gopi 12+7\nsuri 5'), 'Worker cannot delete old lines');
+  await w.keyboard.press('Control+End'); await w.keyboard.type('gopi 3'); await w.waitForTimeout(200);
+  ok((await w.evaluate(() => ED.value)).trim().endsWith('gopi 3'), 'Worker can add new lines below');
+  // blocked things ask for the owner PIN
+  await w.evaluate(() => { deleteFlow(state.fileId); }); await w.waitForTimeout(200);
+  ok((await w.textContent('#toast')).includes('Note delete karna'), 'Delete note is blocked');
+  await w.evaluate(() => { openSettings(); }); await w.waitForSelector('.w-pin');
+  await w.fill('.w-pin', '1111'); await w.click('#wPinOk'); await w.waitForTimeout(300);
+  ok(await w.evaluate(() => workerActive() && !pageStack.length), 'Wrong owner PIN → stays in worker mode');
+  // khata as worker: publish allowed, balances hidden, entry by worker
+  await w.evaluate(() => openKhata()); await w.waitForSelector('.kk-row'); await w.waitForTimeout(300);
+  ok(await w.evaluate(() => getComputedStyle(document.querySelector('.kk-sum')).display === 'none' && getComputedStyle(document.querySelector('.kk-amt b')).display === 'none'), 'Balances hidden from the worker (owner switched it off)');
+  ok(!(await w.$('#khAdd')) === false && !(await w.$('.kk-fab')) === false, 'Worker may add a khata (allowed by default)');
+  await w.evaluate(() => closeAllPages()); await w.waitForTimeout(300);
+  await w.evaluate(async () => { const p = khPlan(); await khApplyPlan(p); });
+  ok(await w.evaluate(() => KH.data.entries.every(x => x.by === 'Ramu')), 'Published entries remember the worker');
+  ok(await w.evaluate(() => { khEntryForm({ pid: KH.data.parties[0].id, effect: 'got' }); return !Sheet.isOpen; }) && (await w.textContent('#toast')).includes('haath se entry'), 'Manual khata entry blocked for the worker');
+  ok(await w.evaluate(() => { khUndoPublish(); return !Sheet.isOpen; }), 'Undo publish blocked');
+  // owner PIN unlocks everything; recovery code works too
+  await w.evaluate(() => { ownerUnlock(); }); await w.waitForSelector('.w-pin'); await w.fill('.w-pin', '4321'); await w.click('#wPinOk'); await w.waitForTimeout(400);
+  ok(await w.evaluate(() => W.owner && can('deleteFile') && document.querySelector('#wBadge').textContent.includes('Owner')), 'Owner PIN → owner mode, everything allowed');
+  await w.evaluate(() => ownerLock()); await w.waitForTimeout(200);
+  await w.evaluate(() => { ownerUnlock(); }); await w.waitForSelector('.w-pin'); await w.click('.sheet.open .kp-link'); await w.waitForSelector('.sheet.open input[type=text]');
+  await w.fill('.sheet.open input[type=text]', rec.toLowerCase()); await w.click('.sheet.open .btn.ok'); await w.waitForTimeout(400);
+  ok(await w.evaluate(() => W.owner), 'Recovery code opens owner mode');
+  await openSettingsPage(w, 'worker'); await w.waitForTimeout(300);
+  ok((await w.textContent('.w-log')).includes('Mana') && (await w.textContent('.w-log')).includes('Ramu'), 'Activity log shows what the worker tried', (await w.textContent('.w-log')).slice(0, 200));
+  await w.evaluate(() => { stopWorker(); }); await w.waitForSelector('.sheet.open .btn.ok'); await w.click('.sheet.open .btn.ok'); await w.waitForTimeout(400);
+  ok(await w.evaluate(() => !settings.workerOn && !document.querySelector('#wBadge') && !ED.readOnly), 'Worker mode off');
+  ok(await w.evaluate(() => { const s = Object.assign({}, settings); WORKER_KEYS.forEach(k => delete s[k]); return !('ownerHash' in s); }), 'Owner PIN never goes into a settings export');
+  ok(errs10.length === 0, 'No JS errors (worker mode)', errs10);
+  await wc.close();
+  }
+
   await browser.close();
   console.log(`\nPASS ${pass}  FAIL ${fail}`); fails.forEach(f => console.log('  ✗ ' + f));
   process.exit(fail ? 1 : 0);

@@ -13,6 +13,8 @@ Every push to `main` builds a new APK automatically (see the **Actions** tab).
 
 ## ✨ Features
 
+- **Worker mode** – hand the phone to a worker: owner PIN (+ recovery code), 26 permissions you switch on/off (new entries, changing old lines, notes, tabs, khata, balances, publish, messages, manual entries, undo, reports, history, recycle bin, backup, settings…), old lines locked, every entry remembers who made it, activity log of what the worker did or tried.
+
 - **PDF** – any note (one tab or all tabs) and any khata report as an A4 PDF; "Sabka baaki" PDF. **Customer link** – every SMS / WhatsApp can carry a link: the customer sees their whole hisaab, a **Pay** button (PhonePe / GPay / Paytm / any UPI) and a UPI QR. The data travels inside the link (after #), nothing is stored on a server; the page is `docs/k/` (needs GitHub Pages on). UPI QR also on khata pictures and PDFs.
 
 - **Google Drive backup** – choose "Drive" once in Android's Save screen; the app rewrites that backup file automatically (every few hours when changed, and when you leave the app). Notes, tabs and khata are all in it. New phone: install → "Wapas laayein" → pick the file. An empty phone never overwrites a good backup.

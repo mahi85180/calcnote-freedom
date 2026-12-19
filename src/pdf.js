@@ -16,7 +16,7 @@ function pdfFromCanvases(canvases, quality = 0.86) {
   const PW = 595.28, PH = 841.89;
   canvases.forEach((c, i) => {
     const pid = pageIds[i], iid = pid + 1, cid = pid + 2;
-    const jpg = b64ToBytes(c.toDataURL('image/jpeg', quality).split(',')[1]);
+    const jpg = c.jpg || b64ToBytes(c.toDataURL('image/jpeg', quality).split(',')[1]);
     const h = PW * c.height / c.width;                              // keep the canvas shape (normally A4)
     const ph = Math.max(PH, h);
     obj(pid, `<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${PW} ${ph.toFixed(2)}] /Resources << /XObject << /Im${i} ${iid} 0 R >> >> /Contents ${cid} 0 R >>`);
@@ -49,7 +49,14 @@ function pdfPages(spec) {
   const [pri, strong] = ACCENTS[settings.accent] || ACCENTS.green;
   const colX = []; { let cx = M; for (const col of spec.cols) { colX.push(cx); cx += col.w; } }
   const fit = (s, w) => { s = String(s); if (x.measureText(s).width <= w) return s; while (s.length > 1 && x.measureText(s + '…').width > w) s = s.slice(0, -1); return s + '…'; };
+  const seal = () => {                                             // page done → page number, JPEG, free the canvas
+    if (!c) return; const i = pages.length - 1;
+    x.textBaseline = 'middle'; x.fillStyle = '#9A9A9A'; x.font = `600 20px ${PDF_FONT}`; x.textAlign = 'left'; x.fillText('Made with ' + APP.name, M, PDF_H - 36); x.textAlign = 'right'; x.fillText(`Page ${i + 1}`, PDF_W - M, PDF_H - 36);
+    pages[i] = { width: c.width, height: c.height, jpg: b64ToBytes(c.toDataURL('image/jpeg', 0.86).split(',')[1]) };
+    c.width = c.height = 1;
+  };
   const newPage = () => {
+    seal();
     c = document.createElement('canvas'); c.width = PDF_W; c.height = PDF_H; x = c.getContext('2d'); pages.push(c); pageNo++;
     x.fillStyle = '#fff'; x.fillRect(0, 0, PDF_W, PDF_H);
     x.fillStyle = strong; x.fillRect(0, 0, PDF_W, 112);
@@ -62,8 +69,8 @@ function pdfPages(spec) {
     spec.cols.forEach((col, i) => { x.textAlign = col.align === 'right' ? 'right' : 'left'; x.fillText(col.label, col.align === 'right' ? colX[i] + col.w - 8 : colX[i] + 4, y + COLH / 2); });
     y += COLH + 6;
   };
-  const footerAll = () => pages.forEach((p, i) => { const g = p.getContext('2d'); g.textBaseline = 'middle'; g.fillStyle = '#9A9A9A'; g.font = `600 20px ${PDF_FONT}`; g.textAlign = 'left'; g.fillText('Made with ' + APP.name, M, PDF_H - 36); g.textAlign = 'right'; g.fillText(`Page ${i + 1} / ${pages.length}`, PDF_W - M, PDF_H - 36); });
   newPage();
+  if (spec.rows.length > 6000) spec.rows = spec.rows.slice(-6000);    // a few hundred pages at most
   let zebra = 0;
   for (const r of spec.rows) {
     const h = r.kind === 'date' ? ROW + 10 : r.kind === 'gap' ? 16 : ROW;
@@ -99,7 +106,7 @@ function pdfPages(spec) {
     x.fillStyle = '#111'; x.textAlign = 'left'; x.font = `800 30px ${PDF_FONT}`; x.fillText(spec.qr.label || 'Scan karke pay karein', M + s + 30, y + 70);
     x.font = `600 24px ${PDF_FONT}`; x.fillStyle = '#555'; (spec.qr.lines || []).forEach((l, i) => x.fillText(l, M + s + 30, y + 120 + i * 38));
   }
-  footerAll();
+  seal();
   return pages;
 }
 function color(hex, a) { const n = parseInt(hex.slice(1), 16); return `rgba(${n >> 16 & 255},${n >> 8 & 255},${n & 255},${a})`; }
