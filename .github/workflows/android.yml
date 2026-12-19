@@ -37,7 +37,7 @@ jobs:
   test:
     name: Test web app
     if: github.event_name == 'push' || inputs.run_tests
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
@@ -61,7 +61,7 @@ jobs:
     name: Build APK
     needs: test
     if: always() && (needs.test.result == 'success' || needs.test.result == 'skipped')
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 40
     env:
       BUILD_TYPE: ${{ inputs.build_type || 'release' }}
@@ -172,7 +172,7 @@ jobs:
   status:
     needs: [test, build]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
