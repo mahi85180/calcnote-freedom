@@ -1150,7 +1150,7 @@ function changed(structural = false) {
   if (structural) History.commit(); else History.schedule();
 }
 
-ED.addEventListener('input', e => {
+ED.addEventListener('input', e => { state.lastInput = Date.now();
   if (state.pendingDate && ED.value.slice(state.pendingDate.end).trim()) state.pendingDate = null;
   changed(e.inputType === 'insertFromPaste' || e.inputType === 'deleteByCut');
 });
@@ -2777,6 +2777,7 @@ async function init() {
   if (settings.lock && settings.pinHash) await Lock.unlock();
   await loadLists(); await khLoad();
   try { applyWorker(); } catch (e) { console.error(e); }
+  try { await teamLoadState(); } catch (e) { console.error(e); }
   try { startIcons(); const lg = $('.sidebar-header .logo'); if (lg && APP_ICON) lg.style.backgroundImage = `url(${APP_ICON})`; } catch (e) { console.error(e); }
   const last = await Store.get('lastFileId'); let opened = false;
   if (last && state.files.some(f => f.id === last)) opened = await openFile(last);
@@ -2787,6 +2788,7 @@ async function init() {
   if (!Native.on && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   Updater.auto();
   setTimeout(() => { khAutoBackup(); Cloud.auto(6); }, 8000);
+  if (teamOn()) { teamApplyLocalRole(); setTimeout(() => teamConnect(), 600); }
   setTimeout(() => { try { welcomeRestore(); } catch (e) {} }, 1500);
   window.__cnfReady = true;
 }

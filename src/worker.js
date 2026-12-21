@@ -132,6 +132,7 @@ async function startWorker() {
   toast(`👷 Worker mode chalu${settings.workerName ? ' – ' + settings.workerName : ''}. Wapas aane ke liye upar 👷 pe tap karein.`, 4500);
 }
 async function stopWorker() {
+  if (typeof teamWorker === 'function' && teamWorker()) { toast('Ye team ka worker phone hai – team chhodne ke liye Settings → Team'); return; }
   if (!(await ownerUnlock())) return;
   const ok = await dialogConfirm({ title: 'Worker mode band karein?', message: 'Phone phir se poori tarah owner ka ho jaayega.', okText: 'Band karein' }); if (!ok) return;
   WLog.add('owner', 'Worker mode band'); settings.workerOn = false; persistSettings(); W.owner = false; W.prot = null; applyWorker(); refreshOpenPage(); toast('Worker mode band ✓');
@@ -236,6 +237,7 @@ wrapFn('openPage', name => {
 
 /* ---------------- settings page for the owner ---------------- */
 function renderWorkerPage(body) {
+  if (typeof teamOn === 'function' && teamOn()) { body.replaceChildren(el('div', { class: 'w-page' }, el('div', { class: 'p-note', text: teamWorker() ? 'Ye phone team ka worker phone hai. Permissions owner ke phone se aati hain (Settings → Team / Multi-device).' : 'Team chalu hai – har worker ki permission ab Settings → Team / Multi-device mein, har phone ke liye alag.' }), el('button', { class: 'p-btn', style: 'margin:12px 16px', text: 'Team kholein', onclick: () => openPage('team') }))); return; }
   const P = Object.assign({}, PERM_DEFAULT, settings.workerPerms || {});
   const wrap = el('div', { class: 'w-page' });
   const status = settings.workerOn ? (W.owner ? '🔓 Worker mode chalu hai – abhi owner mode khula hai' : '👷 Worker mode chalu hai') : 'Band – phone poori tarah owner ka hai';

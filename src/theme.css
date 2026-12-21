@@ -257,3 +257,21 @@ html[data-theme="dark"] .sheet,html[data-theme="black"] .sheet{background:#0B0B0
 html[data-theme="dark"] .kk-e,html[data-theme="dark"] .kk-list,html[data-theme="dark"] .kk-sum,html[data-theme="dark"] .kk-phead,html[data-theme="dark"] .kk-acts,html[data-theme="dark"] .kp-card{border-color:#262626}
 html[data-theme="dark"] .toast,html[data-theme="black"] .toast{background:#1A1A1A;border:1px solid #2A2A2A}
 html[data-theme="dark"] .lock,html[data-theme="black"] .lock{background:#000}
+/* team */
+.tm-hero{margin:12px 16px;padding:16px;border-radius:16px;background:color-mix(in srgb,var(--primary) 8%,var(--surface));border:1px solid color-mix(in srgb,var(--primary) 25%,var(--border))}
+.tm-hero b{display:block;font-size:17px;margin-bottom:6px;color:var(--strong)}
+.tm-hero span{font-size:14px;color:var(--text-2);line-height:1.5}
+.tm-head{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:12px 16px;padding:14px 16px;border-radius:16px;background:var(--surface);border:1px solid var(--border)}
+.tm-head b{display:block;font-size:17px}
+.tm-head span{font-size:13px;color:var(--text-2)}
+.tm-st{font-size:12.5px!important;font-weight:700;padding:6px 10px;border-radius:999px;white-space:nowrap;background:var(--surface-2)}
+.tm-st.ok{background:#E6F6EE;color:#067647!important}.tm-st.wait{background:#FFF4E5;color:#B45309!important}.tm-st.bad{background:#FDECEC;color:#B91C1C!important}
+html[data-theme="dark"] .tm-st.ok{background:#0F2A1E}html[data-theme="dark"] .tm-st.wait{background:#2A1E0E}html[data-theme="dark"] .tm-st.bad{background:#2E1416}
+.tm-m.off{opacity:.5}
+.tm-inv .chip{margin-left:4px}
+.tm-big{font-size:34px;font-weight:800;letter-spacing:.14em;text-align:center;padding:18px;margin:10px 0;border-radius:16px;background:var(--surface-2);color:var(--strong);user-select:all;font-family:ui-monospace,Menlo,monospace}
+.tm-qr{display:flex;justify-content:center;margin:6px 0 10px}.tm-qr canvas{width:180px;height:180px;border-radius:10px}
+.tm-plist{display:flex;flex-wrap:wrap;gap:6px;padding:4px 16px 12px}
+.tm-p{font-size:12.5px;padding:6px 10px;border-radius:999px;border:1px solid var(--border)}
+.tm-p.on{color:#067647;border-color:#A6E3C4}.tm-p.off{color:var(--text-3);text-decoration:line-through}
+.tm-perms .p-section{padding-left:4px}.tm-perms .p-item{padding-left:0;padding-right:0}

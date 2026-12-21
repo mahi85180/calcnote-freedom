@@ -1,12 +1,12 @@
 {
   "name": "calcnote-freedom",
-  "version": "4.0.0",
+  "version": "4.1.0",
   "private": true,
   "description": "CalcNote Freedom – notepad calculator (web + Android)",
   "scripts": {
     "build": "node scripts/build.js",
     "sync": "npm run build && npx cap sync android",
-    "test": "node tests/test.js"
+    "test": "node tests/test.js && node tests/team-test.js"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",

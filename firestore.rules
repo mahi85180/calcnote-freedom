@@ -1,0 +1,54 @@
+rules_version = '2';
+// CalcNote Freedom – team sync.  Only phones that joined a shop (owner, or with
+// an owner's code) can read or write that shop.  Owner-only: members, codes.
+service cloud.firestore {
+  match /databases/{db}/documents {
+    function signed() { return request.auth != null; }
+    function memberDoc(shop) { return /databases/$(db)/documents/shops/$(shop)/members/$(request.auth.uid); }
+    function isMember(shop) { return signed() && exists(memberDoc(shop)) && get(memberDoc(shop)).data.active == true; }
+    function isOwner(shop) { return isMember(shop) && get(memberDoc(shop)).data.role == 'owner'; }
+    function onlyChanged(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+
+    // a code: anyone signed in who knows it may read it (8 random letters); only the shop's owner makes / removes it;
+    // the phone that uses it may only switch it off and sign it
+    match /invites/{code} {
+      allow get: if signed();
+      allow list: if false;
+      allow create: if signed() && isOwner(request.resource.data.shop);
+      allow delete: if signed() && isOwner(resource.data.shop);
+      allow update: if signed() && (isOwner(resource.data.shop) ||
+        (resource.data.active == true && request.resource.data.active == false && request.resource.data.usedBy == request.auth.uid
+         && onlyChanged(['active', 'usedBy', 'usedAt']) && exists(/databases/$(db)/documents/shops/$(resource.data.shop)/members/$(request.auth.uid))));
+    }
+
+    match /shops/{shop} {
+      allow get: if isMember(shop);
+      allow list: if false;
+      allow create: if signed() && request.resource.data.creator == request.auth.uid;
+      allow update: if isOwner(shop);
+      allow delete: if false;
+
+      match /members/{uid} {
+        allow read: if isMember(shop) || (signed() && request.auth.uid == uid);
+        allow create: if signed() && request.auth.uid == uid && (
+          // the creator of the shop becomes its first owner
+          (get(/databases/$(db)/documents/shops/$(shop)).data.creator == uid && request.resource.data.role == 'owner')
+          // or a phone with a valid code, exactly as the owner set it up
+          || (request.resource.data.code is string
+              && exists(/databases/$(db)/documents/invites/$(request.resource.data.code))
+              && get(/databases/$(db)/documents/invites/$(request.resource.data.code)).data.shop == shop
+              && get(/databases/$(db)/documents/invites/$(request.resource.data.code)).data.active == true
+              && get(/databases/$(db)/documents/invites/$(request.resource.data.code)).data.role == request.resource.data.role
+              && get(/databases/$(db)/documents/invites/$(request.resource.data.code)).data.perms == request.resource.data.perms
+              && request.resource.data.active == true));
+        allow update: if isOwner(shop) || (signed() && request.auth.uid == uid && resource.data.active == true && onlyChanged(['lastSeen', 'device']))
+                      || (signed() && request.auth.uid == uid && onlyChanged(['active']) && request.resource.data.active == false);
+        allow delete: if isOwner(shop);
+      }
+      match /codes/{code} { allow read, write: if isOwner(shop); }
+      match /kh/{doc} { allow read, write: if isMember(shop); }
+      match /notes/{doc} { allow read, write: if isMember(shop); }
+      match /app/{doc} { allow read, write: if isMember(shop); }
+    }
+  }
+}
