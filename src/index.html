@@ -1147,6 +1147,7 @@ function changed(structural = false) {
   if (workerGuard()) return;
   render(); updateCurLine(); scheduleSave(); updateSuggest();
   try { khWatchRewrite(); } catch (e) { console.error(e); }
+  if (cells.m.length > 1500 && state.longHint !== state.fileId) { state.longHint = state.fileId; toast('Ye tab bahut lamba ho gaya hai (1500+ line) – naye din ke liye naya tab ya note banayein, app tez chalega', 7000); }
   if (!settings.undoEnabled) return;
   if (structural) History.commit(); else History.schedule();
 }

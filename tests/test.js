@@ -451,6 +451,8 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   await k.evaluate(() => setValue(ED.value.replace('suri 34+40+7\n', ''))); await k.waitForTimeout(400);
   await k.click('#tb-publish'); await k.waitForSelector('#khPublishGo');
   ok((await k.textContent('.sheet.open')).includes('₹81 (cancel)'), 'Removed line is shown as cancel');
+  ok(await k.evaluate(() => { const l = [...document.querySelectorAll('.sheet.open .kp-line.remove')]; return l.length === 1 && !l[0].querySelector('input').checked; }), 'A removed line is NOT ticked by default (khata never loses an entry unless you tick it)');
+  await k.evaluate(() => document.querySelector('.sheet.open .kp-line.remove input').click());
   await k.click('#khPublishGo'); await k.waitForTimeout(700); await closeSheet();
   ks = await kstate();
   ok(ks.parties[1][1] === 0 && ks.entries.length === 2, 'Cancel removes it from the khata', ks);

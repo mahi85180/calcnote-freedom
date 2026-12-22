@@ -537,7 +537,7 @@ async function khPublishFlow() {
   // the same amount elsewhere (another note / by hand) is ticked – every line goes in – but shown with a warning
   for (const it of plan.adds) { const k = khDupKey(it.party.name, it.date, it.amount); const dup = old.has(k) ? 'old' : strong.has(k) ? 'strong' : weak.has(k) ? 'weak' : ''; add(it.party, { kind: 'add', ref: it, on: dup !== 'old', dup, date: it.date, reasonName: it.reasonName, amount: it.amount, flip: it.flip, delta: eff(it.effect, it.amount) }); }
   for (const [it, e] of plan.changes) add(it.party, { kind: 'change', ref: [it, e], on: !it.dateEdit, dateEdit: !!it.dateEdit, newDelta: eff(it.effect, it.amount), date: it.date, reasonName: it.reasonName, amount: it.amount, flip: it.flip, old: e.amount, oldDate: e.date, oldReason: khReasonOf(e).name, delta: eff(it.effect, it.amount) - eff(e.effect, e.amount) });
-  for (const e of plan.removes) { const p = khParty(e.partyId); if (!p) continue; const gn = plan.gone.has(e.id); add(p, { kind: 'remove', ref: e, on: !gn, gone: gn, date: e.date, reasonName: khReasonOf(e).name, amount: e.amount, delta: -eff(e.effect, e.amount) }); }
+  for (const e of plan.removes) { const p = khParty(e.partyId); if (!p) continue; const gn = plan.gone.has(e.id); add(p, { kind: 'remove', ref: e, on: false, gone: gn, date: e.date, reasonName: khReasonOf(e).name, amount: e.amount, delta: -eff(e.effect, e.amount) }); }
   const G = [...groups.values()].sort((a, b) => a.party.name.localeCompare(b.party.name));
   const box = el('div', {});
   if (plan.unknown.length) {
@@ -575,7 +575,7 @@ async function khPublishFlow() {
       const row = el('label', { class: 'kp-line ' + x.kind + (x.on ? '' : ' off') });
       const cb = el('input', { type: 'checkbox', class: 'kp-cb' }); cb.checked = x.on; if (x.kind === 'change' && !x.dateEdit) cb.disabled = true;
       cb.addEventListener('change', () => { x.on = cb.checked; row.classList.toggle('off', !x.on); drawBal(); updBtn(); });
-      const note = x.dup ? el('small', { class: 'kp-dup', text: x.dup === 'old' ? '⚠ shayad pehle se hai – purane (delete kiye) khate mein thi, isliye tick nahi' : x.dup === 'strong' ? '⚠ aisi hi entry pehle se khate mein hai – double ho to tick hata dein' : '⚠ doosre tab mein bhi thi – line hili hai?' }) : x.dateEdit ? el('small', { class: 'kp-dup', text: 'tick sirf tab karein jab date likhne mein galti thi – warna ye nayi entry banegi' }) : x.kind === 'remove' ? el('small', { class: 'kp-dup', text: x.gone ? 'note se saaf – tick karein to khate se hategi' : 'note se hataayi gayi' }) : null;
+      const note = x.dup ? el('small', { class: 'kp-dup', text: x.dup === 'old' ? '⚠ shayad pehle se hai – purane (delete kiye) khate mein thi, isliye tick nahi' : x.dup === 'strong' ? '⚠ aisi hi entry pehle se khate mein hai – double ho to tick hata dein' : '⚠ doosre tab mein bhi thi – line hili hai?' }) : x.dateEdit ? el('small', { class: 'kp-dup', text: 'tick sirf tab karein jab date likhne mein galti thi – warna ye nayi entry banegi' }) : x.kind === 'remove' ? el('small', { class: 'kp-dup', text: 'Note se line hati – khate mein entry bani rahegi. Khate se bhi hatani ho to tick karein.' }) : null;
       row.append(cb, el('span', { class: 'ic', text: x.kind === 'add' ? '＋' : x.kind === 'change' ? '✎' : '✕' }), el('span', { class: 'tx', text: khEntryLine(x) }), note || '');
       return row;
     };

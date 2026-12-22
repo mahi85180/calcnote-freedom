@@ -89,6 +89,16 @@ const DOCS = path.join(__dirname, '..', 'docs');
   await O.evaluate(async () => { showSheet(1); setValue(ED.value + '\nom 2'); changed(); await flushSave(); });
   ok(await until(O, () => state.sheets[0].text.includes('gopi 1') && state.sheets[1].text.includes('om 2'), null, 10000) && await until(A, () => state.sheets[0].text.includes('gopi 1') && state.sheets[1].text.includes('om 2'), null, 10000), 'Both edits kept on both phones');
 
+  console.log('\n[Team] both phones write in the SAME tab at the same time (offline) – no line may be lost');
+  await O.evaluate(() => showSheet(0)); await A.evaluate(() => showSheet(0));
+  await offline(A, true); await offline(O, true);
+  await A.evaluate(async () => { setValue(ED.value.replace(/\n*$/, '') + '\nramu wali line 11\n'); changed(); await flushSave(); });
+  await O.evaluate(async () => { setValue(ED.value.replace(/\n*$/, '') + '\nowner wali line 22\n'); changed(); await flushSave(); });
+  await wait(1500); await offline(O, false); await wait(2500); await offline(A, false);
+  const both = () => /ramu wali line 11/.test(state.sheets[0].text) && /owner wali line 22/.test(state.sheets[0].text) && /gopi 1/.test(state.sheets[0].text);
+  ok(await until(O, both, null, 15000) && await until(A, both, null, 15000), 'Same tab, same time: both phones end with BOTH lines', await O.evaluate(() => state.sheets[0].text));
+  ok(await until(O, () => (state.sheets[0].text.match(/owner wali line 22/g) || []).length === 1, null, 3000), 'No line doubled by the merge');
+
   console.log('\n[Team] owner’s second phone and removing a worker');
   await O.evaluate(() => { closeAllPages(); openPage('team'); }); await O.waitForSelector('#teamAddOwner'); await O.click('#teamAddOwner'); await O.waitForSelector('#teamCode');
   const ocode = (await O.textContent('#teamCode')).trim(); await O.evaluate(() => Sheet.close());

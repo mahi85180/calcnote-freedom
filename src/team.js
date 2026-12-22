@@ -259,7 +259,7 @@ async function teamOnNotes(changes) {
     let rec = await Store.get(id); const meta = state.files.find(f => f.id === id) || state.trash.find(f => f.id === id);
     const isNew = !rec;
     rec = rec || { id, title: m.title || '', folder: m.folder || '', createdAt: m.createdAt || new Date().toISOString(), sheets: [] };
-    let changed = isNew;
+    let changed = isNew, deferred = false; const merged = [];
     // tabs
     const locSheets = Array.isArray(rec.sheets) && rec.sheets.length ? rec.sheets : (rec.rows ? [{ id: 'sh_1', name: 'Sheet 1', rows: rec.rows, totalSettings: rec.totalSettings }] : []);
     const byId = new Map(locSheets.map(s => [s.id, s]));
@@ -267,11 +267,19 @@ async function teamOnNotes(changes) {
       const h = tHash(teamSheetNorm(r)); if (pn.s[sid] === h) continue;
       const loc = byId.get(sid); const locObj = loc ? teamSheetObj(loc) : null;
       const locDirty = loc && tHash(teamSheetNorm(locObj)) !== pn.s[sid];
-      if (locDirty && (teamTyping(id) || !r._t || r._t < (Date.parse(rec.updatedAt) || 0))) { pn.s[sid] = h; continue; }
+      let text = String(r.text || '');
+      if (locDirty && !r._del) {
+        // both phones changed this tab: keep every line of both (3-way merge on lines), never throw one side away
+        if (teamTyping(id)) { teamDefer(c); deferred = true; break; }
+        const base = (pn.b || {})[sid]; text = teamMerge3(base == null ? '' : base, locObj.text, text);
+        if (text !== locObj.text && text !== String(r.text || '')) merged.push(r.by || 'Doosre phone');
+      } else if (locDirty && r._del) { pn.s[sid] = h; continue; }          // tab deleted there, changed here → keep it here
       if (r._del) byId.delete(sid);
-      else byId.set(sid, { id: sid, name: r.name || 'Sheet', color: r.color || '', rows: String(r.text || '').split('\n').map((t, i) => ({ id: 'row_' + (i + 1), text: t })), totalSettings: r.total || null, khata: r.khata || undefined });
-      pn.s[sid] = h; changed = true;
+      else byId.set(sid, { id: sid, name: r.name || 'Sheet', color: r.color || '', rows: text.split('\n').map((t, i) => ({ id: 'row_' + (i + 1), text: t })), totalSettings: r.total || null, khata: r.khata || undefined });
+      pn.s[sid] = h; (pn.b = pn.b || {})[sid] = String(r.text || ''); changed = true;
     }
+    if (deferred) continue;
+    if (merged.length) toast(`${merged[0]} ne bhi isi tab mein likha tha – dono ki saari lines rakh li gayi hain`, 6000);
     const mh = tHash(m); let metaCh = false;
     if (pn.m !== mh) {
       const locM = teamNoteMeta(rec, meta);
@@ -301,6 +309,38 @@ async function teamOnNotes(changes) {
   teamSavePushed();
   if (listChanged) { Team.applying++; try { await saveTrash(); await saveFileList(); } finally { Team.applying--; } }
   if (!state.fileId && state.files.length) await teamOpenSomething();
+}
+/* line merge: start from this phone's text, drop the lines the other phone deleted, add the lines it wrote
+   (after the same line they followed there).  A line both phones wrote the same way is kept once. */
+function teamMerge3(base, mine, theirs) {
+  const B = base.split('\n'), A = mine.split('\n'), C = theirs.split('\n');
+  const cnt = arr => { const m = new Map(); for (const l of arr) m.set(l, (m.get(l) || 0) + 1); return m; };
+  const mb = cnt(B), ma = cnt(A), mc = cnt(C);
+  const out = A.slice();
+  for (const [l, n] of mb) {                                    // their deletions (only if this phone still has the old line)
+    const d = n - (mc.get(l) || 0); if (d <= 0) continue;
+    const a = ma.get(l) || 0; let rm = a - Math.max(mc.get(l) || 0, a - d);  // never delete more than they did
+    for (let i = out.length - 1; i >= 0 && rm > 0; i--) if (out[i] === l) { out.splice(i, 1); rm--; }
+  }
+  const left = new Map(mb); const aExtra = new Map(); for (const [l, n] of ma) { const e = n - (mb.get(l) || 0); if (e > 0) aExtra.set(l, e); }
+  C.forEach((l, i) => {
+    const n = left.get(l) || 0; if (n > 0) { left.set(l, n - 1); return; }   // was there before
+    const e = aExtra.get(l) || 0; if (e > 0) { aExtra.set(l, e - 1); return; } // this phone wrote the same line too
+    let pos = -2; for (let j = i - 1; j >= 0 && pos === -2; j--) { if (!C[j].trim()) continue; const k = out.lastIndexOf(C[j]); if (k >= 0) pos = k; }
+    if (pos === -2) pos = i === 0 ? -1 : out.length - 1;
+    if (pos === out.length - 1 && out.length && out[out.length - 1] === '') pos = out.length - 2;   // stay above the empty last line
+    out.splice(pos + 1, 0, l);
+  });
+  return out.join('\n');
+}
+const teamLater = new Map();
+function teamDefer(c) {                                              // typing right now – merge a moment later
+  teamLater.set(c.id, c);
+  clearTimeout(teamDefer.t); teamDefer.t = setTimeout(function again() {
+    if ([...teamLater.keys()].some(teamTyping)) { teamDefer.t = setTimeout(again, 1500); return; }
+    const list = [...teamLater.values()]; teamLater.clear();
+    Team.q = (Team.q || Promise.resolve()).then(() => teamOnNotes(list)).catch(e => console.error(e));
+  }, 1500);
 }
 function teamReloadOpen(rec) {
   if (teamTyping(rec.id)) return;                                   // typing right now – this phone's text is sent next
@@ -370,9 +410,9 @@ async function teamPush() {
       const m = teamNoteMeta(rec, metaF); const data = { s: {} }; const fields = [];
       const mh = tHash(m); if (pn.m !== mh) { m._t = now; data.m = m; fields.push('m'); }
       const locSheets = Array.isArray(rec.sheets) && rec.sheets.length ? rec.sheets : [{ id: 'sh_1', name: 'Sheet 1', rows: rec.rows || [], totalSettings: rec.totalSettings }];
-      const hs = {};
+      const hs = {}; const bs = {};
       for (const s of locSheets) {
-        const o = teamSheetObj(s); const h = tHash(teamSheetNorm(o)); hs[s.id] = h;
+        const o = teamSheetObj(s); const h = tHash(teamSheetNorm(o)); hs[s.id] = h; bs[s.id] = o.text;
         if (pn.s[s.id] === h) continue;
         if (o.text.length > 700000) { toast('⚠ Note "' + (rec.title || 'Untitled') + '" bahut bada hai – team mein nahi gaya'); continue; }
         o._t = now; o.by = Team.st.name || ''; data.s[s.id] = tClean(o); fields.push('s.' + s.id);
@@ -380,7 +420,7 @@ async function teamPush() {
       for (const sid of Object.keys(pn.s)) if (!hs[sid]) { if (pn.s[sid] !== dh) { data.s[sid] = { _del: 1, _t: now }; fields.push('s.' + sid); } hs[sid] = dh; }
       if (!fields.length) continue;
       ops.push({ path: `${S}/notes/${id}`, data, fields });
-      later.push(() => { P.n[id] = { m: mh, s: Object.assign({}, pn.s, hs) }; });
+      later.push(() => { P.n[id] = { m: mh, s: Object.assign({}, pn.s, hs), b: Object.assign({}, pn.b || {}, bs), del: pn.del }; });
     }
     if (!ops.length) { if (!Team.st.notesSent) { Team.st.notesSent = true; teamSaveState(); } return; }
     teamSetStatus(Team.status === 'ok' ? 'sync' : Team.status);
@@ -635,6 +675,7 @@ function renderTeamPage(body) {
       wrap.append(el('div', { class: 'tm-plist' }, ...PERM_LIST.map(p => el('span', { class: 'tm-p ' + (P[p[0]] ? 'on' : 'off'), text: (P[p[0]] ? '✓ ' : '✕ ') + p[2] }))));
     }
     wrap.append(el('div', { class: 'p-section', text: 'Ye phone' }));
+    wrap.append(act('ℹ', 'Connection jaanch karein', 'Server tak likh-padh kar dekhta hai', () => teamCheck(), 'teamCheck'));
     wrap.append(act('↻', 'Abhi sync karein', '', async () => { if (!Team.uid) await teamConnect(); await teamPush(); toast(Team.status === 'ok' ? '✓ Sync ho gaya' : (Team.err || 'Sync baaki')); }, 'teamSyncNow'));
     wrap.append(act('✕', 'Is phone ko team se hatayein', teamWorker() ? 'Owner PIN chahiye · phone ka apna purana data wapas aayega' : 'Team baaki phones par chalti rahegi', async () => {
       if (teamWorker() && settings.ownerHash && !(await ownerUnlock())) return;
@@ -654,3 +695,25 @@ function renderTeamPage(body) {
 SETTINGS_PAGES.team = { title: '👥 Team / Multi-device', render: body => renderTeamPage(body) };
 SETTINGS_PAGES.root.items.splice(Math.max(0, SETTINGS_PAGES.root.items.findIndex(i => i.page === 'worker')), 0,
   { t: 'nav', page: 'team', icon: '👥', label: 'Team / Multi-device', sub: () => teamOn() ? `${Team.st.shopName || 'Team'} · ${teamOwner() ? 'owner' : 'worker'} · ${(TEAM_STATUS[Team.status] || TEAM_STATUS.off)[0]}` : 'Ek code se kaam wale ka phone jodein – sab ek account par' });
+
+/* self-check: write a small note to the server, read it back, report how long it took */
+async function teamCheck() {
+  const rows = []; const add = (ok, t) => rows.push(el('div', { class: 'tm-ck ' + (ok ? 'ok' : 'bad'), text: (ok ? '✓ ' : '✕ ') + t }));
+  const box = el('div', { class: 'tm-cks' }, el('div', { class: 'tm-ck', text: 'Jaanch ho rahi hai…' }));
+  Sheet.show(el('div', {}, el('h3', { text: 'ℹ Connection jaanch' }), box, el('div', { class: 'sheet-actions' }, el('button', { class: 'btn ok', text: 'Theek hai', onclick: () => Sheet.close() }))));
+  add(navigator.onLine, navigator.onLine ? 'Phone mein internet hai' : 'Phone mein internet nahi hai – kaam chalta rahega, net aate hi sync');
+  add(!!teamConfig(), teamConfig() ? 'Server: ' + teamConfig().projectId : 'Server set nahi hai');
+  if (!Team.uid) await teamConnect();
+  add(!!Team.uid, Team.uid ? 'Login ho gaya' : 'Server se login nahi hua');
+  if (Team.uid && teamOn()) {
+    const t0 = Date.now(); const tag = Math.random().toString(36).slice(2);
+    try {
+      await Promise.race([Team.api.batch([{ path: `shops/${Team.st.shop}/app/ping_${Team.uid}`, data: { at: Date.now(), tag, by: Team.st.name || '' } }]), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), 15000))]);
+      const back = await Team.api.get(`shops/${Team.st.shop}/app/ping_${Team.uid}`);
+      add(back && back.tag === tag, `Server par likha aur wapas padha – ${Date.now() - t0} ms`);
+    } catch (e) { add(false, 'Server tak nahi pahuncha: ' + (e.code || e.message || e)); }
+    add(Team.member && Team.member.active !== false, Team.member ? `Team mein: ${Team.member.name || ''} (${Team.member.role === 'owner' ? 'owner' : 'worker'})` : 'Team ki jaankari nahi mili');
+    add(!Team.pending, Team.pending ? 'Kuch badlav abhi server par jaane baaki hain' : 'Sab badlav server par pahunch chuke hain');
+  }
+  box.replaceChildren(...rows);
+}
