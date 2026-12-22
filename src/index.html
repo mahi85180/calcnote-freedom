@@ -1146,6 +1146,7 @@ function caretVisible() {
 function changed(structural = false) {
   if (workerGuard()) return;
   render(); updateCurLine(); scheduleSave(); updateSuggest();
+  try { khWatchRewrite(); } catch (e) { console.error(e); }
   if (!settings.undoEnabled) return;
   if (structural) History.commit(); else History.schedule();
 }
@@ -1330,7 +1331,7 @@ const History = {
   },
   undo() { if (!settings.undoEnabled) return; this.commit(); if (this.idx <= 0) { toast('Nothing to undo'); return; } this.idx--; this.apply(this.stack[this.idx]); },
   redo() { if (!settings.undoEnabled) return; if (this.timer) this.commit(); if (this.idx >= this.stack.length - 1) { toast('Nothing to redo'); return; } this.idx++; this.apply(this.stack[this.idx]); },
-  apply(s) { if (!workerUndoOk(s.v)) return; state.pendingDate = null; setValue(s.v, s.s, s.e); updateCurLine(); scheduleSave(); this.ui(); },
+  apply(s) { if (!workerUndoOk(s.v)) return; state.pendingDate = null; setValue(s.v, s.s, s.e); updateCurLine(); scheduleSave(); this.ui(); try { khWatchRewrite(); } catch (e) { console.error(e); } },
   ui(pending) { const u = $('#tb-undo'), r = $('#tb-redo'); if (u) u.disabled = !(pending || this.idx > 0); if (r) r.disabled = !(this.idx < this.stack.length - 1) || !!pending; }
 };
 
@@ -1582,6 +1583,7 @@ function showSheet(i) {
   if (texts.length && texts[texts.length - 1].trim() !== '') texts.push('');
   for (let k = 0; k < htmlCache.length; k++) htmlCache[k] = null;
   const v = texts.join('\n'); ED.value = v;
+  KHW.key = (state.fileId || '') + '|' + sh.id; KHW.text = v; KHW.undo = null;
   const sel = sh.sel && sh.sel[1] <= v.length ? sh.sel : [v.length, v.length]; ED.setSelectionRange(sel[0], sel[1]);
   const wasLoading = state.loading; state.loading = true; render(true); state.loading = wasLoading;
   if (sh.hist) { History.stack = sh.hist.stack; History.idx = sh.hist.idx; clearTimeout(History.timer); History.timer = null; History.ui(); } else History.reset();

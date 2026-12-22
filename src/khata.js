@@ -855,6 +855,40 @@ function khTrashSheet(p) {
   Sheet.show(el('div', {}, el('h3', { text: '♻ Delete ki gayi entries · ' + p.name }), el('p', { class: 'msg', text: 'Note se aayi entry wapas laane par note ki line phir se khate se jud jaati hai.' }), box,
     el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Band', onclick: () => Sheet.close() }))));
 }
+/* "Note saaf karke naya likha":  when the published lines of a tab vanish in one go (select-all + delete, paste over
+   them) or the tab becomes empty, those khata entries stay exactly as they are (no longer tied to the note) – whatever
+   is written next is NEW and gets added.  Before this, the new lines were taken as edits of the old ones
+   (Gopi 100 → 30) and the missing ones were deleted.  Undo (↶) right after brings the link back. */
+const KHW = { key: '', text: '', undo: null };
+function khWatchRewrite() {
+  const sh = state.sheets[state.sheetIdx]; if (!sh || !state.fileId || !KH.data) return;
+  const key = state.fileId + '|' + sh.id; const text = ED.value;
+  if (KHW.key !== key) { KHW.key = key; KHW.text = text; KHW.undo = null; return; }
+  const prev = KHW.text; if (prev === text) return; KHW.text = text;
+  if (KHW.undo && text === KHW.undo.text) {                          // undo of the clear
+    for (const e of KHW.undo.list) if (e.src && e.src.detached === KHW.undo.at) { e.src = Object.assign({}, e.src); delete e.src.detached; delete e.src.cleared; }
+    KHW.undo = null; khSave(); toast('↶ Note wapas aaya – entries phir se note se judi'); return;
+  }
+  const pub = (khMaps().byFile.get(state.fileId) || []).filter(e => e.src.sheetId === sh.id && !e.src.lock);
+  if (!pub.length) return;
+  const count = t => { const m = new Map(); for (const l of t.split('\n')) { const k = khNorm(l); if (k) m.set(k, (m.get(k) || 0) + 1); } return m; };
+  const now = count(text), before = count(prev);
+  const gone = [], justGone = [];
+  for (const e of pub) {
+    const k = khNorm(e.src.line); const c = now.get(k) || 0;
+    if (c) { now.set(k, c - 1); continue; }
+    gone.push(e); const b = before.get(k) || 0; if (b) { before.set(k, b - 1); justGone.push(e); }
+  }
+  if (!gone.length) return;
+  const empty = !text.split('\n').some(l => l.trim() && !parseDateLine(l));
+  const big = justGone.length >= 2 && justGone.length >= pub.length * 0.6;
+  if (!empty && !big) return;
+  const list = empty ? gone : justGone; const at = new Date().toISOString();
+  for (const e of list) e.src = Object.assign({}, e.src, { detached: at, cleared: true });
+  KHW.undo = { text: prev, at, list };
+  khSave();
+  toast(`Note saaf hua – pichhli ${list.length} entry khate mein waise hi rahengi. Ab jo likhenge wo nayi entry banegi.`, 6000);
+}
 function khRemind(p, ch) {
   if (!khHasPhone(p.phone)) { toast('Pehle mobile number jodein'); khPartyForm(p); return; }
   ch = ch || (khChannel(p) === 'sms' ? 'sms' : 'wa');

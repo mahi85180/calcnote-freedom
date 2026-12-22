@@ -1026,6 +1026,37 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   await fc.close();
   }
 
+  // 23. Note cleared and rewritten → old entries stay, new lines are NEW entries (not edits of the old ones)
+  {
+  const rc = await mk(); const r = await rc.newPage(); const errs13 = []; r.on('pageerror', e => errs13.push(e.message));
+  await r.goto('https://app.local/'); await ready(r);
+  const res = await r.evaluate(async () => {
+    const w = () => new Promise(z => setTimeout(z, 250)); const set = t => { ED.value = t; ED.dispatchEvent(new Event('input')); };
+    await khLoad(); for (const n of ['Gopi', 'Suri', 'Ramesh']) await khUpsertParty({ name: n });
+    const bal = () => ['gopi', 'suri', 'ramesh'].map(n => khBalance(khResolve(n).id)).join(',');
+    await createFile('Hisab', ['22/12/2026', 'gopi 100', 'suri 50', 'ramesh 200']); await w(); await khApplyPlan(khPlan());
+    const o = { a: bal() };
+    set(''); await w(); o.clear = bal();                                       // select all + delete
+    set('22/12/2026\ngopi 30\nsuri 70'); await w(); const p1 = khPlan(); o.p1 = [p1.adds.length, p1.changes.length, p1.removes.length];
+    await khApplyPlan(p1); o.b = bal();
+    set(ED.value.replace('gopi 30', 'gopi 35')); await w(); const p2 = khPlan(); o.p2 = [p2.adds.length, p2.changes.length, p2.removes.length]; await khApplyPlan(p2); o.c = bal();
+    // clear by backspacing line by line, keep the date line, then undo the clear
+    set('22/12/2026\n'); await w(); o.d = KH.data.entries.filter(e => e.src && e.src.detached).length; o.txt = KHW.undo && KHW.undo.text;
+    History.commit && History.commit(); History.apply({ v: '22/12/2026\ngopi 35\nsuri 70', s: 0, e: 0 }); await w();
+    const p3 = khPlan(); o.p3 = [p3.adds.length, p3.changes.length, p3.removes.length];
+    // paste a new note over the old one
+    set('23/12/2026\nramesh 10'); await w(); const p4 = khPlan(); o.p4 = [p4.adds.length, p4.changes.length, p4.removes.length];
+    return o;
+  });
+  ok(res.a === '100,50,200' && res.clear === '100,50,200', 'Clearing the note does not touch the khata');
+  ok(res.p1.join() === '2,0,0' && res.b === '130,120,200', 'New note after clearing → new entries added, old ones kept', res);
+  ok(res.p2.join() === '0,1,0' && res.c === '135,120,200', 'A normal edit of a line still changes its entry', res);
+  ok(res.p3.join() === '0,0,0', 'Undo right after a clear links the lines again (no double entries)', res);
+  ok(res.p4.join() === '1,0,0', 'Pasting a new note over the old one → only new entries', res);
+  ok(errs13.length === 0, 'No JS errors (clear + rewrite)', errs13);
+  await rc.close();
+  }
+
   await browser.close();
   console.log(`\nPASS ${pass}  FAIL ${fail}`); fails.forEach(f => console.log('  ✗ ' + f));
   process.exit(fail ? 1 : 0);
