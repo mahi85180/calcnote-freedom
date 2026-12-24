@@ -46,9 +46,21 @@ service cloud.firestore {
         allow delete: if isOwner(shop);
       }
       match /codes/{code} { allow read, write: if isOwner(shop); }
-      match /kh/{doc} { allow read, write: if isMember(shop); }
-      match /notes/{doc} { allow read, write: if isMember(shop); }
-      match /app/{doc} { allow read, write: if isMember(shop); }
+      // khata: only owner phones read / write it; workers may read the list of names (kh/meta) for suggestions
+      match /kh/{doc} {
+        allow read: if isOwner(shop) || (isMember(shop) && doc == 'meta');
+        allow write: if isOwner(shop);
+      }
+      // notes: every note belongs to the phone that wrote it ("own").  Owner phones see all; a worker only his own.
+      match /notes/{doc} {
+        allow read: if isOwner(shop) || (isMember(shop) && resource.data.own == request.auth.uid);
+        allow create: if isOwner(shop) || (isMember(shop) && request.resource.data.own == request.auth.uid);
+        allow update: if isOwner(shop) || (isMember(shop) && resource.data.own == request.auth.uid && request.resource.data.own == request.auth.uid);
+        allow delete: if isOwner(shop) || (isMember(shop) && resource.data.own == request.auth.uid);
+      }
+      match /app/{doc} {
+        allow read, write: if isOwner(shop) || (isMember(shop) && doc == 'ping_' + request.auth.uid);
+      }
     }
   }
 }

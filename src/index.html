@@ -1338,7 +1338,7 @@ const History = {
 
 /* ---------------- Files, folders, recycle bin ---------------- */
 const newId = p => (p || 'file_') + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-function metaOf(f) { return { id: f.id, title: String(f.title || ''), folder: f.folder || '', pinned: !!f.pinned, createdAt: f.createdAt || new Date().toISOString(), updatedAt: f.updatedAt || f.createdAt || new Date().toISOString(), lines: f.lines || 0, totalText: f.totalText || '', tabs: f.tabs || 1, deletedAt: f.deletedAt }; }
+function metaOf(f) { return { id: f.id, title: String(f.title || ''), folder: f.folder || '', pinned: !!f.pinned, createdAt: f.createdAt || new Date().toISOString(), updatedAt: f.updatedAt || f.createdAt || new Date().toISOString(), lines: f.lines || 0, totalText: f.totalText || '', tabs: f.tabs || 1, deletedAt: f.deletedAt, own: f.own || undefined, ownName: f.ownName || undefined }; }
 async function loadLists() {
   const raw = await Store.get('filesList'); state.files = Array.isArray(raw) ? raw.filter(f => f && f.id).map(metaOf) : [];
   const fo = await Store.get('folders'); state.folders = Array.isArray(fo) ? fo.filter(f => f && f.id) : [];
@@ -1369,7 +1369,7 @@ function saveNow(showToast = false) {
   saveChain = saveChain.then(async () => {
     const existing = (await Store.get(id)) || {};
     const m = state.files.find(f => f.id === id);
-    const rec = { id, title, folder, pinned: m ? m.pinned : false, rows: sheetsSnap[0].rows, totalSettings: sheetsSnap[0].totalSettings, sheets: sheetsSnap, activeSheet, createdAt: existing.createdAt || now, updatedAt: now };
+    const rec = { id, title, folder, pinned: m ? m.pinned : false, rows: sheetsSnap[0].rows, totalSettings: sheetsSnap[0].totalSettings, sheets: sheetsSnap, activeSheet, createdAt: existing.createdAt || now, updatedAt: now, own: existing.own, ownName: existing.ownName };
     await Store.set(id, rec);
     if (m) { m.updatedAt = now; m.title = title; m.folder = folder; m.lines = lineCount; m.totalText = totalText; m.tabs = sheetsSnap.length; }
     state.labelIndex[id] = labels; state.labelIndexVer = (state.labelIndexVer || 0) + 1; Store.set('labelIndex', state.labelIndex);
@@ -1379,7 +1379,7 @@ function saveNow(showToast = false) {
   return saveChain;
 }
 function flushSave() { if (state.dirty || saveTimer) return saveNow(); return saveChain; }
-function setTitle(t) { state.title = t; $('#headerName').textContent = displayTitle(); $('#headerFolder').textContent = state.folder ? '📁 ' + folderName(state.folder) : ''; document.title = (t ? t + ' – ' : '') + APP.name; }
+function setTitle(t) { state.title = t; $('#headerName').textContent = displayTitle(); const wk = typeof teamNoteAuthor === 'function' ? teamNoteAuthor(state.fileId) : ''; $('#headerFolder').textContent = wk ? '👤 ' + wk + ' ka note' : state.folder ? '📁 ' + folderName(state.folder) : ''; document.title = (t ? t + ' – ' : '') + APP.name; }
 
 async function openFile(id) {
   removeEmptyPendingDate(); await flushSave();
@@ -1521,8 +1521,23 @@ function renderFileList() {
   $('#fileCount').textContent = `Files (${state.files.length})`;
   $$('#sortChips .chip').forEach(c => c.classList.toggle('active', c.dataset.v === settings.sortBy));
   const out = [];
+  // owner phone in a team: every worker's notes in their own group ("👤 Subhash"), never mixed with the owner's
+  const wkGroups = typeof teamWorkerGroups === 'function' ? teamWorkerGroups(files) : [];
+  const wkIds = new Set(wkGroups.flatMap(g => g.files.map(f => f.id)));
+  if (wkGroups.length) {
+    const pend = typeof teamPendingCount === 'function' ? teamPendingCount() : 0;
+    out.push(el('button', { class: 'side-pub', id: 'teamPublishAll', onclick: () => { closeSidebar(); khPublishAll(); } }, el('span', { class: 'ic', html: svg('publish') }), el('span', {}, el('b', { text: 'Sab notes ek saath publish' }), el('small', { text: 'Aapke + workers ke notes · grahak ke hisaab se jud kar' }))));
+    for (const g of wkGroups) {
+      const key = 'wk_' + g.uid; const open = openFolders.has(key) || !!q;
+      out.push(el('div', { class: 'folder wk' + (open ? ' open' : ''), 'data-folder': key, role: 'button' },
+        el('span', { class: 'arrow', text: '▶' }), el('span', { class: 'wk-ic', html: svg('person') }), el('span', { class: 'fname', text: g.name + ' ke notes' }),
+        el('span', { class: 'fcount', text: String(g.files.length) })));
+      if (open) g.files.forEach(f => out.push(fileRow(f, true)));
+    }
+    out.push(el('div', { class: 'side-section wk-mine', text: 'Mere notes' }));
+  }
   [...state.folders].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).forEach(fd => {
-    const inside = files.filter(f => f.folder === fd.id);
+    const inside = files.filter(f => f.folder === fd.id && !wkIds.has(f.id));
     if (q && !inside.length && !fd.name.toLowerCase().includes(q)) return;
     const open = openFolders.has(fd.id) || !!q || fd.id === state.folder;
     out.push(el('div', { class: 'folder' + (open ? ' open' : ''), 'data-folder': fd.id, role: 'button' },
@@ -1531,7 +1546,7 @@ function renderFileList() {
       el('button', { class: 'file-more', 'aria-label': 'Folder options', html: svg('more', 22) })));
     if (open) inside.forEach(f => out.push(fileRow(f, true)));
   });
-  files.filter(f => !f.folder || !state.folders.some(x => x.id === f.folder)).forEach(f => out.push(fileRow(f, false)));
+  files.filter(f => !wkIds.has(f.id) && (!f.folder || !state.folders.some(x => x.id === f.folder))).forEach(f => out.push(fileRow(f, false)));
   list.replaceChildren(...out);
   if (!out.length) list.append(el('div', { class: 'empty-note', text: q ? 'Nothing matches your search' : 'No files yet' }));
   $('#trashCount').textContent = state.trash.length ? String(state.trash.length) : '';

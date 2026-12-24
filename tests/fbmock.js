@@ -10,19 +10,31 @@ function createFbMock() {
   function notify(changed) {
     for (const w of watchers) {
       if (!w.page.online) { for (const p of changed) w.missed.add(p); continue; }
-      const hit = changed.filter(p => w.isCol ? parent(p) === w.path : p === w.path); if (!hit.length) continue;
+      const hit = changed.filter(p => (w.isCol ? parent(p) === w.path : p === w.path) && api.sees(w, p)); if (!hit.length) continue;
       send(w, hit);
     }
   }
   function send(w, paths) {
-    const payload = w.isCol ? paths.map(p => ({ id: p.split('/').pop(), data: clone(docs.get(p)) || null })) : clone(docs.get(w.path)) || null;
+    const payload = w.isCol ? paths.map(p => { const d = docs.get(p); return { id: p.split('/').pop(), data: d && match(w, d) ? clone(d) : null }; }) : clone(docs.get(w.path)) || null;
     w.page.evaluate(([id, pl]) => window.__fbPush && window.__fbPush(id, pl), [w.id, payload]).catch(() => {});
   }
+  const match = (w, d) => !w.where || (d && d[w.where[0]] === w.where[2]);
   const api = {
+    // what a page may read (mirrors firestore.rules for the parts the tests need)
+    canRead(page, p) {
+      const m = /^shops\/([^/]+)\/(\w+)\/([^/]+)$/.exec(p); if (!m) return true;
+      const mem = docs.get(`shops/${m[1]}/members/${page.uid}`); if (!mem || mem.active === false) return m[2] === 'members' && m[3] === page.uid;
+      if (mem.role === 'owner') return true;
+      if (m[2] === 'kh') return m[3] === 'meta';
+      if (m[2] === 'notes') { const d = docs.get(p); return !d || d.own === page.uid; }
+      if (m[2] === 'app') return m[3] === 'ping_' + page.uid;
+      return true;
+    },
+    sees(w, p) { return (!w.where || match(w, docs.get(p) || {}) || !docs.get(p)) && (w.where ? true : api.canRead(w.page, p)); },
     async call(page, op, a) {
       if (op === 'init') { page.uid = page.uid || 'u' + (++uidN); return page.uid; }
       if (!page.online && op !== 'watch' && op !== 'unwatch') throw Object.assign(new Error('offline'), { code: 'unavailable' });
-      if (op === 'get') return clone(docs.get(a.path)) || null;
+      if (op === 'get') { if (!api.canRead(page, a.path)) throw Object.assign(new Error('permission-denied'), { code: 'permission-denied' }); return clone(docs.get(a.path)) || null; }
       if (op === 'batch') {
         api.writes = (api.writes || 0) + a.ops.length; (api.log = api.log || []).push(page.nm + ' ' + a.ops.map(o => o.path.split('/').slice(2).join('/') + (o.fields ? '[' + o.fields.join(',') + ']' : '')).join(' ; ')); const changed = [];
         for (const o of a.ops) {
@@ -37,8 +49,9 @@ function createFbMock() {
         notify([...new Set(changed)]); return true;
       }
       if (op === 'watch') {
-        const w = { id: a.id, path: a.path, isCol: a.path.split('/').length % 2 === 1, page, missed: new Set() }; watchers.push(w);
-        const init = w.isCol ? [...docs.keys()].filter(p => parent(p) === a.path) : [a.path];
+        const w = { id: a.id, path: a.path, isCol: a.path.split('/').length % 2 === 1, page, missed: new Set(), where: a.where }; watchers.push(w);
+        if (w.isCol && !w.where && /\/(kh|notes|app)$/.test(a.path) && [...docs.keys()].some(p => parent(p) === a.path && !api.canRead(page, p))) throw Object.assign(new Error('permission-denied'), { code: 'permission-denied' });
+        const init = w.isCol ? [...docs.keys()].filter(p => parent(p) === a.path && match(w, docs.get(p))) : [a.path];
         if (page.online) setTimeout(() => send(w, init), 0); else init.forEach(p => w.missed.add(p));
         return true;
       }
@@ -68,7 +81,7 @@ window.TeamTestAdapter = (() => {
         }
       } finally { queue.pop(); }
     },
-    watch(path, cb) { const id = 'w' + (++n); cbs.set(id, cb); window.__fb('watch', { id, path }); return () => { cbs.delete(id); window.__fb('unwatch', { id }); }; },
+    watch(path, cb, err, where) { const id = 'w' + (++n); cbs.set(id, cb); window.__fb('watch', { id, path, where }).catch(e => err && err(e)); return () => { cbs.delete(id); window.__fb('unwatch', { id }); }; },
     pending: () => queue.length
   };
   return A;
