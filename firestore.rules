@@ -46,9 +46,9 @@ service cloud.firestore {
         allow delete: if isOwner(shop);
       }
       match /codes/{code} { allow read, write: if isOwner(shop); }
-      // khata: only owner phones read / write it; workers may read the list of names (kh/meta) for suggestions
+      // khata: only owner phones write it; a worker reads it if the owner allows (khataView), the names (kh/meta) always
       match /kh/{doc} {
-        allow read: if isOwner(shop) || (isMember(shop) && doc == 'meta');
+        allow read: if isOwner(shop) || (isMember(shop) && (doc == 'meta' || get(memberDoc(shop)).data.get('perms', {}).get('khataView', true) == true));
         allow write: if isOwner(shop);
       }
       // notes: every note belongs to the phone that wrote it ("own").  Owner phones see all; a worker only his own.

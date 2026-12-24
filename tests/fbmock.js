@@ -25,7 +25,7 @@ function createFbMock() {
       const m = /^shops\/([^/]+)\/(\w+)\/([^/]+)$/.exec(p); if (!m) return true;
       const mem = docs.get(`shops/${m[1]}/members/${page.uid}`); if (!mem || mem.active === false) return m[2] === 'members' && m[3] === page.uid;
       if (mem.role === 'owner') return true;
-      if (m[2] === 'kh') return m[3] === 'meta';
+      if (m[2] === 'kh') return m[3] === 'meta' || ((mem.perms || {}).khataView !== false);
       if (m[2] === 'notes') { const d = docs.get(p); return !d || d.own === page.uid; }
       if (m[2] === 'app') return m[3] === 'ping_' + page.uid;
       return true;

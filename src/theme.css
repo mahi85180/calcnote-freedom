@@ -285,3 +285,6 @@ html[data-theme="dark"] .tm-st.ok{background:#0F2A1E}html[data-theme="dark"] .tm
 .kp-tot{display:flex;justify-content:space-between;gap:8px;padding:8px 2px 2px;font-size:13.5px;font-weight:700;border-top:1px dashed var(--border);margin-top:6px}
 .kk-pall{border-color:color-mix(in srgb,var(--primary) 40%,var(--border))!important;border-left-color:var(--primary)!important;background:color-mix(in srgb,var(--primary) 7%,var(--surface))!important}
 .kk-pall small{color:var(--strong)!important}
+.kk-mine:empty{display:none}.kk-mine{margin:0 0 12px;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,#D97706 35%,var(--border));border-left:4px solid #D97706;background:color-mix(in srgb,#D97706 6%,var(--surface))}
+.kk-mine b{display:block;font-size:14px;color:#B45309;margin-bottom:6px}.kk-mine-r{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:3px 0}.kk-mine-r small{color:var(--text-3)}
+.kk-mine-t{margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);font-weight:700;font-size:13.5px}

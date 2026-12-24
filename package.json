@@ -1,6 +1,6 @@
 {
   "name": "calcnote-freedom",
-  "version": "4.3.0",
+  "version": "4.4.0",
   "private": true,
   "description": "CalcNote Freedom – notepad calculator (web + Android)",
   "scripts": {

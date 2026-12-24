@@ -29,7 +29,10 @@ const Team = {
   unsubs: [], firstSync: null, lastSync: 0, pending: 0
 };
 const teamOn = () => !!(Team.st && Team.st.shop);
-const TEAM_WORKER_OFF = { khataView: false, khataBalance: false, publish: false, messages: false, partyAdd: false, partyEdit: false, partyDelete: false, khataAdd: false, khataEdit: false, undoPublish: false, reports: false, remindAll: false };
+// a worker never changes the khata itself – the owner publishes.  He can see it (if allowed) and write a collection,
+// which goes into his own "Vasooli" note and reaches the owner's publish list.
+const TEAM_WORKER_OFF = { publish: false, partyAdd: false, partyEdit: false, partyDelete: false, khataEdit: false, undoPublish: false };
+const teamWorkerPerms = mp => { const P = Object.assign({}, PERM_DEFAULT, mp || {}, TEAM_WORKER_OFF); P.khataAdd = !mp || mp.collect !== false; return P; };
 const teamOwner = () => teamOn() && Team.st.role === 'owner';
 const teamWorker = () => teamOn() && Team.st.role === 'worker';
 function teamConfig() {
@@ -139,7 +142,9 @@ function teamListen() {
   if (teamWorker()) {
     // a worker phone gets only: its OWN notes, and the list of khata names (for suggestions) – nothing of the owner or other workers
     let firstNotes = true;
-    Team.unsubs.push(api.watch(`${S}/kh/meta`, (d, meta) => q(async () => { await teamOnKhata([{ id: 'meta', data: d }]); teamMeta(meta); o3(); }), meErr));
+    Team.khataLive = teamWorkerPerms((Team.member || Team.st.member || {}).perms).khataView !== false;
+    if (Team.khataLive) Team.unsubs.push(api.watch(`${S}/kh`, (ch, meta) => q(async () => { await teamOnKhata(ch); teamMeta(meta); o3(); }), meErr));
+    else Team.unsubs.push(api.watch(`${S}/kh/meta`, (d, meta) => q(async () => { await teamOnKhata([{ id: 'meta', data: d }]); teamMeta(meta); o3(); }), meErr));
     Team.unsubs.push(api.watch(`${S}/notes`, (ch, meta) => q(async () => { await teamOnNotes(ch); if (firstNotes && (!meta || !meta.fromCache)) { firstNotes = false; Team.notesIn = true; await teamWorkerCleanup(); } teamMeta(meta); o4(); }), meErr, ['own', '==', Team.uid]));
   } else {
     let firstNotes = true;
@@ -164,13 +169,16 @@ function teamApplyLocalRole() {
   if (!teamOn()) return;
   if (teamWorker()) {
     const m = Team.member || Team.st.member || {};
-    const perms = Object.assign({}, PERM_DEFAULT, m.perms || {}, TEAM_WORKER_OFF);   // workers only write notes – the owner publishes
+    const perms = teamWorkerPerms(m.perms);
     const sh = Team.shop || {};
     const ch = settings.workerOn !== true || JSON.stringify(settings.workerPerms) !== JSON.stringify(perms) || settings.workerName !== (m.name || Team.st.name) || (sh.ownerHash && settings.ownerHash !== sh.ownerHash);
     if (ch) {
       settings.workerOn = true; settings.workerPerms = perms; settings.khataMarks = false; settings.workerName = m.name || Team.st.name || 'Worker';
       if (sh.ownerHash) { settings.ownerHash = sh.ownerHash; settings.ownerSalt = sh.ownerSalt || ''; settings.ownerRec = sh.ownerRec || ''; }
+      const sawKhata = Team.khataLive; Team.khataLive = perms.khataView !== false;
+      if (!Team.khataLive && KH.data) { KH.data.entries = []; Team.pushed.e = {}; teamSavePushed(); khSave(); }   // not allowed any more → gone from this phone
       persistSettings(); try { applyWorker(); snapshotProtected(); } catch (e) {}   // new switches apply to the open note at once
+      if (sawKhata !== undefined && sawKhata !== Team.khataLive && Team.uid) setTimeout(teamListen, 50);
     }
   }
 }
@@ -571,15 +579,15 @@ async function teamLeaveLocal(removed) {
    TEAM SCREENS
    ===================================================================== */
 function teamPermEditor(perms) {
-  const P = Object.assign({}, PERM_DEFAULT, perms || {});
+  const P = Object.assign({}, PERM_DEFAULT, perms || {}); if (P.collect === undefined) P.collect = true;
   const box = el('div', { class: 'tm-perms' });
   const draw = () => {
     box.replaceChildren(el('div', { class: 'w-acts' },
-      el('button', { class: 'w-btn on', text: '✓ Sab chalu', onclick: () => { PERM_LIST.forEach(p => { P[p[0]] = true; }); draw(); } }),
-      el('button', { class: 'w-btn', text: '↺ Default', onclick: () => { Object.assign(P, PERM_DEFAULT); draw(); } }),
-      el('button', { class: 'w-btn off', text: '✕ Sab band', onclick: () => { PERM_LIST.forEach(p => { P[p[0]] = false; }); draw(); } })));
+      el('button', { class: 'w-btn on', text: '✓ Sab chalu', onclick: () => { PERM_LIST.forEach(p => { P[p[0]] = true; }); P.collect = true; draw(); } }),
+      el('button', { class: 'w-btn', text: '↺ Default', onclick: () => { Object.assign(P, PERM_DEFAULT); P.collect = true; draw(); } }),
+      el('button', { class: 'w-btn off', text: '✕ Sab band', onclick: () => { PERM_LIST.forEach(p => { P[p[0]] = false; }); P.collect = false; draw(); } })));
     for (const [title, list0] of PERM_GROUPS) {
-      const list = list0.filter(x => !(x[0] in TEAM_WORKER_OFF)); if (!list.length) continue;
+      const list = list0.filter(x => !(x[0] in TEAM_WORKER_OFF)).map(x => x[0] === 'khataAdd' ? ['collect', '💰', 'Vasooli / entry likhna', true, 'Uske "Vasooli" note mein jaati hai – khate mein aap publish karte ho'] : x); if (!list.length) continue;
       box.append(el('div', { class: 'p-section', text: title }));
       for (const [key, ic, label, , sub] of list) {
         const input = el('input', { type: 'checkbox', 'data-perm': key }); input.checked = !!P[key];
@@ -610,7 +618,7 @@ async function teamNewMemberFlow(role) {
   const ed = teamPermEditor(PERM_DEFAULT);
   Sheet.show(el('div', { class: 'tm-new' }, el('h3', { text: '👤 Naya worker jodein' }),
     el('label', { class: 'lbl', text: 'Naam' }), name,
-    el('p', { class: 'msg', text: 'Worker sirf apne notes likhta hai – khata, publish aur grahak ka baaki sirf aap dekhte hain. Uske notes aapke phone par "👤 naam" ke neeche alag aayenge. Neeche notes ki permissions:' }), ed.box,
+    el('p', { class: 'msg', text: 'Worker apne notes likhta hai aur (aap chahein to) khata dekh kar vasooli likhta hai. Uska likha sab aapke phone par "👤 naam" ke neeche alag aata hai – khate mein sirf aap publish karte ho.' }), ed.box,
     el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Cancel', onclick: () => Sheet.close() }),
       el('button', { class: 'btn ok', id: 'teamMakeCode', text: 'Code banayein', onclick: async ev => {
         const n = name.value.trim().slice(0, 30); if (!n) { toast('Naam likhein'); name.focus(); return; }
@@ -692,7 +700,7 @@ function renderTeamPage(body) {
           el('button', { class: 'chip', text: 'Dikhayein', onclick: () => teamCodeSheet(i.code, i.name, i.role) }), el('button', { class: 'chip', text: '✕', onclick: async () => { await teamCancelCode(i.code); } })));
       }
     } else {
-      const m = Team.member || Team.st.member || {}; const P = Object.assign({}, PERM_DEFAULT, m.perms || {});
+      const m = Team.member || Team.st.member || {}; const P = teamWorkerPerms(m.perms);
       wrap.append(el('div', { class: 'p-section', text: 'Aapki permissions (owner ne di hain)' }));
       wrap.append(el('div', { class: 'tm-plist' }, ...PERM_LIST.map(p => el('span', { class: 'tm-p ' + (P[p[0]] ? 'on' : 'off'), text: (P[p[0]] ? '✓ ' : '✕ ') + p[2] }))));
     }
@@ -798,3 +806,38 @@ function teamWorkerGroups(files) {
   return [...g.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 function teamPendingCount() { return (KH.pendingNotes && KH.pendingNotes.list || []).reduce((a, n) => a + n.n, 0); }
+
+/* worker phone: "Mile ₹500" on a customer → a line in today's "Vasooli" note (never straight into the khata) */
+async function teamCollect(p, r, amount, date) {
+  const d = new Date(date + 'T12:00:00'); const dd = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
+  const title = 'Vasooli ' + khShortDate(date);
+  const line = `${p.name} ${r.name} ${fmtNum(amount)}`.replace(/\s+/g, ' ');
+  let f = state.files.find(x => x.title === title && (!x.own || x.own === Team.uid));
+  if (f && f.id === state.fileId) {
+    const L = ED.value.replace(/\n+$/, '').split('\n'); const lastDate = [...L].reverse().find(x => parseDateLine(x));
+    const add = []; if (!lastDate || parseDateLine(lastDate) !== date) add.push(dd); add.push(line);
+    setValue((L.join('\n') ? L.join('\n') + '\n' : '') + add.join('\n') + '\n'); changed(); await flushSave();
+  } else {
+    let rec = f ? await Store.get(f.id) : null; const now = new Date().toISOString();
+    if (!rec) { const id = 'file_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); rec = { id, title, folder: '', createdAt: now, updatedAt: now, own: Team.uid, ownName: Team.st.name, sheets: [{ id: 'sh_1', name: 'Sheet 1', rows: [], totalSettings: defaultTotal() }] }; }
+    const sh = (rec.sheets && rec.sheets[0]) || (rec.sheets = [{ id: 'sh_1', name: 'Sheet 1', rows: rec.rows || [], totalSettings: rec.totalSettings || defaultTotal() }])[0];
+    const L = sh.rows.map(x => x.text); while (L.length && !L[L.length - 1].trim()) L.pop();
+    const lastDate = [...L].reverse().find(x => parseDateLine(x)); if (!lastDate || parseDateLine(lastDate) !== date) L.push(dd); L.push(line);
+    sh.rows = L.map((t, i) => ({ id: 'row_' + (i + 1), text: t })); rec.rows = sh.rows; rec.updatedAt = now;
+    await Store.set(rec.id, rec);
+    state.files = state.files.filter(x => x.id !== rec.id); state.files.unshift(metaOf(Object.assign({}, rec, { lines: L.filter(x => x.trim()).length, tabs: rec.sheets.length })));
+    await saveFileList(); renderFileList(); teamNoteChanged(rec.id);
+  }
+  toast(`✓ ${p.name}: ${r.name} ${khMoney(amount)} – "${title}" note mein likh di. Owner publish karega.`, 5000);
+}
+/* worker phone, customer page: what he wrote for this customer that the owner has not published yet */
+async function teamMyPending(pid) {
+  const out = [];
+  for (const f of state.files) {
+    if (f.own && f.own !== Team.uid) continue;
+    let plan;
+    if (f.id === state.fileId) plan = khPlan(); else { const rec = await Store.get(f.id); if (!rec) continue; plan = khPlanFor(f.id, sheetsFromRecord(rec)); }
+    for (const it of plan.adds) if (it.party && it.party.id === pid) out.push({ title: f.title || 'Untitled', it });
+  }
+  return out;
+}

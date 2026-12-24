@@ -767,6 +767,12 @@ function khRenderParty(body, pg) {
       el('button', { class: 'kk-set', text: '⚙ Settings', onclick: () => khPartyMenu(p) })),
       khHasPhone(p.phone) ? el('button', { class: 'kk-call', 'aria-label': 'Call', text: '📞', onclick: () => openLink('tel:' + String(p.phone).replace(/[^\d+]/g, '')) }) : null),
     el('div', { class: 'kk-pbal ' + c }, el('span', { text: c === 'get' ? 'Aapko milenge' : c === 'give' ? 'Aapko dene hain' : 'Hisaab barabar' }), el('b', { text: khMoney(b) }))));
+  if (typeof teamWorker === 'function' && teamWorker()) {                    // worker: his own lines still waiting for the owner
+    const box = el('div', { class: 'kk-mine' }); wrap.append(box);
+    teamMyPending(p.id).then(list => { if (!list.length) return; const sum = list.reduce((a2, x) => a2 + (x.it.effect === 'got' ? -x.it.amount : x.it.effect === 'gave' ? x.it.amount : 0), 0);
+      box.replaceChildren(el('b', { text: `⏳ Aapki likhi – owner ke publish ka intezaar (${list.length})` }), ...list.slice(0, 20).map(x => el('div', { class: 'kk-mine-r' }, el('span', { text: `${khShortDate(x.it.date)} · ${x.it.raw}` }), el('small', { text: x.title }))),
+        el('div', { class: 'kk-mine-t', text: `Publish ke baad baaki: ${khMoney(khBalance(p.id) + sum)} ${khWord(khBalance(p.id) + sum)}` })); });
+  }
   wrap.append(el('div', { class: 'kk-acts' },
     el('button', { onclick: () => { KHU.rep.pid = p.id; openPage('kreport'); } }, el('span', { text: '📄' }), 'Report'),
     el('button', { onclick: () => khRemind(p, 'wa') }, el('span', { text: '💬' }), 'WhatsApp'),
@@ -812,7 +818,7 @@ function khEntryRow(e, run, withName, sel) {
     } },
     sel ? el('span', { class: 'kk-ck' + (on ? ' on' : '') }) : null,
     el('span', { class: 'l' },
-      el('span', { class: 'when', text: (withName ? khShortDate(e.date) + ' · ' : '') + khTime(e.createdAt) + (e.src ? ' · note' : '') + (e.src && e.src.lock === 'edit' ? ' (badli)' : '') + (e.by ? ' · ' + e.by : '') + (e.msgs && e.msgs.some(m => m.ok) ? ' · msg ✓' : '') }),
+      el('span', { class: 'when', text: (withName ? khShortDate(e.date) + ' · ' : '') + khTime(e.createdAt) + (e.src ? ' · note' : '') + (e.src && e.src.lock === 'edit' ? ' (badli)' : '') + (e.by && !(typeof teamWorker === 'function' && teamWorker()) ? ' · ' + e.by : '') + (e.msgs && e.msgs.some(m => m.ok) ? ' · msg ✓' : '') }),
       p ? el('b', { class: 'who', text: p.name }) : null,
       el('span', { class: 'what' }, el('i', { class: 'dot', style: `background:${r.color}` }), desc),
       e.effect === 'none' ? el('span', { class: 'kk-bal rec', text: 'Record: ' + khMoney(e.amount) }) : run != null ? el('span', { class: 'kk-bal ' + khCls(run), text: 'Baaki ' + khMoney(run) }) : null),
@@ -999,6 +1005,9 @@ function khEntryForm({ pid, effect = 'gave', entry = null }) {
     if (!date.value) { err.textContent = 'Tareekh chunein'; return; }
     const r = cur(); const now = new Date().toISOString();
     let eff = r.effect, a = khRound(v); if (a < 0) { a = -a; eff = eff === 'gave' ? 'got' : eff === 'got' ? 'gave' : 'none'; }
+    if (!entry && typeof teamWorker === 'function' && teamWorker()) {           // team worker: into his Vasooli note, the owner publishes
+      Sheet.onClose = null; Sheet.close(); await teamCollect(p, Object.assign({}, r, { name: r.name }), eff === r.effect ? a : -a, date.value); return;
+    }
     let e = entry;
     if (e) { (e.hist = e.hist || []).push({ at: now, amount: e.amount, effect: e.effect, reasonName: e.reasonName, date: e.date, by: workerName() || undefined }); const src = e.src && !e.src.detached && state.files.some(f => f.id === e.src.fileId) ? Object.assign({}, e.src, { lock: 'edit', date: e.src.date || e.date }) : e.src ? Object.assign({}, e.src, { detached: e.src.detached || now }) : null;
       Object.assign(e, { amount: a, effect: eff, flip: false, reason: r.id, reasonName: r.name, date: date.value, mode, note: note.value.trim(), updatedAt: now, src }); }

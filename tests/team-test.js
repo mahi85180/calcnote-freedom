@@ -54,7 +54,9 @@ const DOCS = path.join(__dirname, '..', 'docs');
   ok(await until(A, () => teamOn() && Team.status === 'ok', null, 15000), 'Ramu joined');
   ok(await A.evaluate(() => !state.files.some(f => f.title === 'Bazaar') && !state.files.some(f => f.title === 'Ramu ka apna note')), 'Ramu does NOT get the owner’s notes (and his own old note is kept aside)');
   ok(await until(A, () => KH.data && KH.data.parties.length === 2), 'Ramu gets the customer names (for suggestions)');
-  ok(await A.evaluate(() => KH.data.entries.length === 0 && can('khataView') === false && can('publish') === false && can('write') === true), 'Ramu: no khata entries, no khata book, no publish – only notes');
+  const ownerKh = await O.evaluate(() => JSON.stringify([KH.data.entries.length, khBalance(khResolve('gopi').id)]));
+  ok(await until(A, k => JSON.stringify([KH.data.entries.length, khBalance(khResolve('gopi').id)]) === k, ownerKh), 'Ramu sees the khata (customers, balances) for collection', [ownerKh, await A.evaluate(() => JSON.stringify([KH.data.entries.length, khBalance(khResolve('gopi').id), can('khataView'), Team.khataLive]))]);
+  ok(await A.evaluate(() => can('khataView') === true && can('khataAdd') === true && can('publish') === false && can('khataEdit') === false && can('partyAdd') === false), 'Ramu: can see + write a collection, cannot publish / edit / add customers');
   const code2 = await makeCode('Subhash');
   const B2 = await phone('subhash'); ok(await join(B2, code2), 'Subhash joined');
 
@@ -64,7 +66,7 @@ const DOCS = path.join(__dirname, '..', 'docs');
   ok(await O.evaluate(() => { renderFileList(); return [...document.querySelectorAll('#fileList .folder.wk .fname')].map(x => x.textContent).join('|'); }) === 'Ramu ke notes|Subhash ke notes', 'Sidebar shows "Ramu ke notes" and "Subhash ke notes"');
   await wait(1500);
   ok(await A.evaluate(() => !state.files.some(f => /Subhash/.test(f.title))) && await B2.evaluate(() => !state.files.some(f => /Ramu/.test(f.title))), 'Ramu and Subhash never see each other’s notes');
-  ok(await A.evaluate(() => KH.data.entries.length === 0) && !mock.log.some(l => /^(ramu|subhash) .*(kh\/e_|kh\/meta|app\/meta)/.test(l)), 'Workers never write to the khata');
+  ok(!mock.log.some(l => /^(ramu|subhash) .*(kh\/e_|kh\/meta|app\/meta)/.test(l)), 'Workers never write to the khata');
 
   console.log('\n[Team] owner publishes everything in one list, same customer added up');
   await O.evaluate(() => khPublishAll()); await O.waitForSelector('#khPublishGo');
@@ -74,6 +76,28 @@ const DOCS = path.join(__dirname, '..', 'docs');
   ok(await O.evaluate(() => khBalance(khResolve('gopi').id) === 180 && khBalance(khResolve('suri').id) === 70), 'Published: Gopi 100+30+50 = 180, Suri 50+20 = 70');
   ok(await O.evaluate(() => KH.data.entries.filter(e => e.by === 'Ramu').length === 2 && KH.data.entries.filter(e => e.by === 'Subhash').length === 1), 'Each entry remembers who wrote it');
   ok(await O.evaluate(async () => { await khPublishAll(); return !Sheet.isOpen; }), 'Nothing left to publish');
+
+  console.log('\n[Team] collection: worker taps "Mile" on a customer → his Vasooli note → owner publishes');
+  await A.evaluate(() => { openKhata(); khOpenParty(khResolve('gopi').id); }); await A.waitForSelector('.page[data-page=kparty] .kk-e');
+  await A.evaluate(() => khEntryForm({ pid: khResolve('gopi').id, effect: 'got' })); await A.waitForSelector('#khEntrySave');
+  await A.fill('.sheet.open input[inputmode=decimal]', '500'); await A.click('#khEntrySave'); await wait(800);
+  ok(await A.evaluate(() => khBalance(khResolve('gopi').id) === 180), 'Worker’s collection does NOT change the khata by itself');
+  const vas = await A.evaluate(async () => { const f = state.files.find(x => /^Vasooli/.test(x.title)); const r = f && await Store.get(f.id); return r ? r.sheets[0].rows.map(x => x.text).join('|') : null; });
+  ok(/Gopi Jama 500/.test(vas || ''), 'It is written in his "Vasooli" note', vas);
+  await A.evaluate(() => { closeAllPages(); khOpenParty(khResolve('gopi').id); }); await wait(800);
+  ok(/500/.test(await A.evaluate(() => (document.querySelector('.page[data-page=kparty] .kk-mine') || {}).textContent || '')), 'His customer page shows it as "waiting for owner"');
+  await A.evaluate(() => closeAllPages());
+  ok(await until(O, () => state.files.some(f => /^Vasooli/.test(f.title) && teamIsWorkerNote(f)), null, 12000), 'Owner gets Ramu’s Vasooli note under Ramu');
+  await O.evaluate(() => khPublishAll()); await O.waitForSelector('#khPublishGo');
+  const vl = await O.evaluate(() => [...document.querySelectorAll('.sheet.open .kp-line')].map(l => l.textContent));
+  ok(vl.length === 1 && /Jama/.test(vl[0]) && /500/.test(vl[0]) && /Ramu/.test(vl[0]), 'Owner’s publish list: Gopi Jama ₹500 by Ramu', vl);
+  await O.click('#khPublishGo'); await wait(600); await O.evaluate(() => { if (Sheet.isOpen) Sheet.close(); });
+  ok(await O.evaluate(() => khBalance(khResolve('gopi').id)) === -320 || await O.evaluate(() => khBalance(khResolve('gopi').id)) === 180 - 500, 'Published by owner: Gopi 180 − 500');
+  ok(await until(A, () => khBalance(khResolve('gopi').id) === -320, null, 12000), 'Worker sees the new balance');
+  await O.evaluate(async u => { await teamSetMember(u, { perms: Object.assign({}, PERM_DEFAULT, { khataView: false }) }); }, await A.evaluate(() => Team.uid));
+  ok(await until(A, () => can('khataView') === false && KH.data.entries.length === 0, null, 12000), 'Owner turns off khata for Ramu → entries gone from his phone');
+  await O.evaluate(async u => { await teamSetMember(u, { perms: Object.assign({}, PERM_DEFAULT) }); }, await A.evaluate(() => Team.uid));
+  ok(await until(A, () => can('khataView') === true && KH.data.entries.length > 0, null, 12000), '…and back on → khata comes back');
 
   console.log('\n[Team] worker clears his note and writes a new one');
   const ruid0 = await A.evaluate(() => Team.uid);
@@ -87,7 +111,7 @@ const DOCS = path.join(__dirname, '..', 'docs');
   const lines2 = await O.evaluate(() => [...document.querySelectorAll('.sheet.open .kp-line')].map(l => l.className.split(' ')[1] + ':' + l.textContent.slice(0, 40)));
   ok(lines2.length === 1 && /^add/.test(lines2[0]), 'Only the new ₹10 is offered (old ₹30 and ₹20 are not changed or removed)', lines2);
   await O.click('#khPublishGo'); await wait(600); await O.evaluate(() => { if (Sheet.isOpen) Sheet.close(); });
-  ok(await O.evaluate(() => khBalance(khResolve('gopi').id) === 190 && khBalance(khResolve('suri').id) === 70), 'Gopi 190, Suri 70 – nothing lost');
+  ok(await O.evaluate(() => khBalance(khResolve('gopi').id) === -310 && khBalance(khResolve('suri').id) === 70), 'Gopi −320+10, Suri 70 – nothing lost');
 
   console.log('\n[Team] permissions change live');
   const wuid = await A.evaluate(() => Team.uid);
