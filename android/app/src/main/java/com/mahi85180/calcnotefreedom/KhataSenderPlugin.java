@@ -175,11 +175,31 @@ public class KhataSenderPlugin extends Plugin {
         phone = phone.replaceAll("[^0-9]", "");
         if (pkg == null || pkg.isEmpty()) pkg = installed(WA) ? WA : (installed(WA_BIZ) ? WA_BIZ : "");
         try {
+            String image = call.getString("image", "");
+            Uri pic = null;
+            if (image != null && !image.isEmpty() && !pkg.isEmpty() && installed(pkg)) {
+                try {   // the amount + QR card goes with the message as a picture with caption
+                    java.io.File dir = new java.io.File(getContext().getCacheDir(), "paycard");
+                    dir.mkdirs();
+                    java.io.File[] old = dir.listFiles();
+                    if (old != null) for (java.io.File f : old) if (System.currentTimeMillis() - f.lastModified() > 3600000L) f.delete();
+                    java.io.File f = new java.io.File(dir, "payment_" + System.currentTimeMillis() + ".png");
+                    java.io.FileOutputStream out = new java.io.FileOutputStream(f);
+                    out.write(android.util.Base64.decode(image, android.util.Base64.DEFAULT));
+                    out.close();
+                    pic = androidx.core.content.FileProvider.getUriForFile(getContext(), getContext().getPackageName() + ".fileprovider", f);
+                } catch (Exception ignored) { pic = null; }
+            }
             if (!pkg.isEmpty() && installed(pkg)) {
                 Intent i = new Intent(Intent.ACTION_SEND);
-                i.setType("text/plain");
+                i.setType(pic != null ? "image/png" : "text/plain");
                 i.setPackage(pkg);
                 i.putExtra(Intent.EXTRA_TEXT, text);
+                if (pic != null) {
+                    i.putExtra(Intent.EXTRA_STREAM, pic);
+                    i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                    i.setClipData(android.content.ClipData.newRawUri("payment", pic));
+                }
                 if (!phone.isEmpty()) i.putExtra("jid", phone + "@s.whatsapp.net");
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                 getContext().startActivity(i);
@@ -192,6 +212,7 @@ public class KhataSenderPlugin extends Plugin {
             JSObject r = new JSObject();
             r.put("opened", true);
             r.put("pkg", pkg);
+            r.put("image", pic != null);
             call.resolve(r);
         } catch (ActivityNotFoundException e) {
             call.reject("WhatsApp is not installed", "NO_WHATSAPP");

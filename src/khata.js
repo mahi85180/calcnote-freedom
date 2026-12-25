@@ -18,19 +18,19 @@ const KH_COLORS = { red: '#C62828', green: '#1B7F4B', blue: '#1565C0', teal: '#0
 const KH_EFFECTS = { gave: 'Baaki badhe (aapne diye)', got: 'Baaki ghate (aapko mile)', none: 'Sirf record (baaki par asar nahi)' };
 const KH_LANG = {
   hinglish: {
-    tpl: 'Namaste {naam} ji,\n{entries}\n{baaki}\n{upi}\n📒 Poora hisaab / pay: {link}\n– {dukaan}',
+    tpl: 'Namaste {naam} ji,\n{entries}\n{baaki}\n{upi}\n💳 Pay karein + poora hisaab: {link}\n– {dukaan}',
     get: 'Aapka baaki: {amt}', give: 'Humein aapko dene hain: {amt}', clear: 'Hisaab barabar ✓',
-    changed: 'badla', removed: 'cancel', remind: 'Namaste {naam} ji,\n{baaki}\nKripya jaldi jama karein 🙏\n{upi}\n📒 Poora hisaab / pay: {link}\n– {dukaan}'
+    changed: 'badla', removed: 'cancel', remind: 'Namaste {naam} ji,\n{baaki}\nKripya jaldi jama karein 🙏\n{upi}\n💳 Pay karein + poora hisaab: {link}\n– {dukaan}'
   },
   hindi: {
-    tpl: 'नमस्ते {naam} जी,\n{entries}\n{baaki}\n{upi}\n📒 पूरा हिसाब / पेमेंट: {link}\n– {dukaan}',
+    tpl: 'नमस्ते {naam} जी,\n{entries}\n{baaki}\n{upi}\n💳 पेमेंट करें + पूरा हिसाब: {link}\n– {dukaan}',
     get: 'आपका बाकी: {amt}', give: 'हमें आपको देने हैं: {amt}', clear: 'हिसाब बराबर ✓',
-    changed: 'बदला', removed: 'रद्द', remind: 'नमस्ते {naam} जी,\n{baaki}\nकृपया जल्द जमा करें 🙏\n{upi}\n📒 पूरा हिसाब / पेमेंट: {link}\n– {dukaan}'
+    changed: 'बदला', removed: 'रद्द', remind: 'नमस्ते {naam} जी,\n{baaki}\nकृपया जल्द जमा करें 🙏\n{upi}\n💳 पेमेंट करें + पूरा हिसाब: {link}\n– {dukaan}'
   },
   english: {
-    tpl: 'Hello {naam},\n{entries}\n{baaki}\n{upi}\n📒 Full statement / pay: {link}\n– {dukaan}',
+    tpl: 'Hello {naam},\n{entries}\n{baaki}\n{upi}\n💳 Pay now + full statement: {link}\n– {dukaan}',
     get: 'Your balance: {amt}', give: 'We owe you: {amt}', clear: 'All settled ✓',
-    changed: 'changed', removed: 'cancelled', remind: 'Hello {naam},\n{baaki}\nPlease pay at the earliest 🙏\n{upi}\n📒 Full statement / pay: {link}\n– {dukaan}'
+    changed: 'changed', removed: 'cancelled', remind: 'Hello {naam},\n{baaki}\nPlease pay at the earliest 🙏\n{upi}\n💳 Pay now + full statement: {link}\n– {dukaan}'
   }
 };
 
@@ -431,10 +431,10 @@ async function khSms(phone, text) {
   }
   openLink('sms:' + digits + '?body=' + encodeURIComponent(text)); return { ok: true, opened: true };
 }
-async function khWa(phone, text) {
+async function khWa(phone, text, image) {
   const ks = khPlugin(); const pkg = settings.khataWaApp === 'biz' ? 'com.whatsapp.w4b' : settings.khataWaApp === 'wa' ? 'com.whatsapp' : '';
   if (ks) {
-    try { await ks.whatsapp({ phone: khPhone(phone), text, pkg }); return { ok: true, opened: true }; }
+    try { await ks.whatsapp(Object.assign({ phone: khPhone(phone), text, pkg }, image ? { image } : {})); return { ok: true, opened: true }; }
     catch (e) { if (!khNotImpl(e)) return { ok: false, why: (e && e.message) || 'WhatsApp nahi khula' }; }
   }
   openLink('https://wa.me/' + khPhone(phone) + '?text=' + encodeURIComponent(text)); return { ok: true, opened: true };
@@ -469,7 +469,8 @@ function khSendJobs(jobs, title = '📨 Messages', auto = false) {
     j.status = 'busy'; draw();
     let text = j.text;
     if (/\{link\}/.test(text)) text = await khResolveLink(j.ch === 'sms' && !settings.khataLinkSms ? text.replace(/^.*\{link\}.*$/gm, '') .replace(/\n{2,}/g, '\n') : text, j.party);
-    const r = j.ch === 'sms' ? await khSms(j.party.phone, text) : await khWa(j.party.phone, text);
+    const img = j.ch === 'wa' && settings.khataCard !== false && KH.data ? khPayCardB64(j.party, j.ids) : '';   // amount + QR picture with the message
+    const r = j.ch === 'sms' ? await khSms(j.party.phone, text) : await khWa(j.party.phone, text, img);
     j.status = !r.ok ? 'fail' : r.opened ? 'opened' : 'sent'; j.why = r.why;
     if (j.ids && j.ids.length) { khLogMsg(j.ids, j.ch, r.ok); khSave(); }
     if (r.opened) waiting = j;
@@ -777,7 +778,8 @@ function khRenderParty(body, pg) {
     el('button', { onclick: () => { KHU.rep.pid = p.id; openPage('kreport'); } }, el('span', { text: '📄' }), 'Report'),
     el('button', { onclick: () => khRemind(p, 'wa') }, el('span', { text: '💬' }), 'WhatsApp'),
     el('button', { onclick: () => khRemind(p, 'sms') }, el('span', { text: '✉️' }), 'SMS'),
-    el('button', { id: 'khLinkBtn', onclick: () => khLinkMenu(p) }, el('span', { text: '🔗' }), 'Link')));
+    el('button', { id: 'khLinkBtn', onclick: () => khLinkMenu(p) }, el('span', { text: '🔗' }), 'Link'),
+    el('button', { id: 'khCardBtn', onclick: () => khSharePayCard(p) }, el('span', { text: '🖼' }), 'QR photo')));
   const rows = khWithRunning(khPartyEntries(p.id), p.id);
   const sel = KHU.sel && KHU.sel.pid === p.id ? KHU.sel : null;
   if (sel) {
@@ -930,7 +932,7 @@ function khRemind(p, ch) {
   ch = ch || (khChannel(p) === 'sms' ? 'sms' : 'wa');
   const ta = el('textarea', { class: 'kp-msg', rows: 5 }); ta.value = khReminder(p);
   const send = c => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khSendJobs([{ party: p, ch: c, text: ta.value, ids: [] }], '📨 ' + p.name, true), 260); };
-  Sheet.show(el('div', {}, el('h3', { text: `💬 ${p.name} ko yaad dilayein` }), ta,
+  Sheet.show(el('div', {}, el('h3', { text: `💬 ${p.name} ko yaad dilayein` }), khCardPreview(p, []), ta,
     el('div', { class: 'kf-send' }, el('button', { class: 'btn ' + (ch === 'sms' ? 'ok' : 'cancel'), id: 'khRemSms', text: '✉️ SMS bhejein', onclick: () => send('sms') }), el('button', { class: 'btn ' + (ch === 'wa' ? 'ok' : 'cancel'), id: 'khRemWa', text: '💬 WhatsApp', onclick: () => send('wa') })),
     el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Cancel', onclick: () => Sheet.close() }))));
 }
@@ -1025,13 +1027,19 @@ function khEntryForm({ pid, effect = 'gave', entry = null }) {
     el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Cancel', onclick: () => Sheet.close() }), el('button', { class: 'btn ok', id: 'khEntrySave', text: 'Save', onclick: save }))));
   if (!entry) setTimeout(() => amt.focus(), 80);
 }
+function khCardPreview(p, ids) {
+  if (settings.khataCard === false) return null;
+  let src = ''; try { src = khPayCard(p, ids).toDataURL('image/jpeg', .8); } catch (e) { return null; }
+  return el('div', { class: 'kp-card' }, el('img', { src, alt: 'Payment photo' }),
+    el('small', { text: settings.khataUpi ? 'WhatsApp par ye photo (QR + UPI) bhi jaayegi' : 'WhatsApp par ye photo bhi jaayegi · QR ke liye Settings → Khata mein UPI ID daalein' }));
+}
 function khOfferSend(p, entries, kind) {
   const lines = entries.map(e => ({ kind, date: e.date, reasonName: e.reasonName, amount: e.amount, old: e.hist && e.hist.length ? e.hist[e.hist.length - 1].amount : 0 }));
   const text = khMessage(p, lines); const ids = entries.map(e => e.id);
   const ta = el('textarea', { class: 'kp-msg', rows: 5 }); ta.value = text;
   const send = ch => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khSendJobs(khJobsFor(p, ta.value, ids, ch), '📨 ' + p.name, true), 260); };
   const def = khChannel(p);
-  Sheet.show(el('div', {}, el('h3', { text: `📨 ${p.name} ko message bhejein?` }), ta,
+  Sheet.show(el('div', {}, el('h3', { text: `📨 ${p.name} ko message bhejein?` }), khCardPreview(p, ids), ta,
     el('div', { class: 'kf-send' }, el('button', { class: 'btn ' + (def === 'sms' ? 'ok' : 'cancel'), text: '✉️ SMS', onclick: () => send('sms') }), el('button', { class: 'btn ' + (def !== 'sms' ? 'ok' : 'cancel'), text: '💬 WhatsApp', onclick: () => send('wa') })),
     el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Nahi', onclick: () => Sheet.close() }), el('button', { class: 'btn cancel', text: 'Dono', onclick: () => send('both') }))));
 }
@@ -1305,6 +1313,7 @@ Object.assign(SETTINGS_PAGES, {
     { t: 'text', key: 'khataShop', icon: '🏪', label: 'Dukaan / aapka naam', sub: 'Message aur report mein dikhega', placeholder: 'Jaise: Mahi Traders' },
     { t: 'text', key: 'khataShopPhone', icon: '📞', label: 'Aapka mobile number', sub: 'Message mein {phone} ki jagah', placeholder: '98xxxxxxxx' },
     { t: 'text', key: 'khataUpi', icon: '💳', label: 'Aapki UPI ID', sub: 'Baaki wale message mein apne aap judegi – log seedha pay kar sakein', placeholder: 'jaise: mahi@okaxis' },
+    { t: 'switch', key: 'khataCard', icon: '🖼', label: 'WhatsApp par amount + QR wali photo', sub: 'Har entry / reminder ke saath chhoti photo: baaki, entry, UPI QR aur UPI ID' },
     { t: 'switch', key: 'khataLink', icon: '🔗', label: 'Har message ke saath khate ka link', sub: 'Grahak link kholkar poora hisaab dekhe aur PhonePe / GPay se seedha pay kare' },
     { t: 'switch', key: 'khataLinkSms', icon: '✉️', label: 'SMS mein bhi link', sub: 'Link lamba hai – SMS 2-6 hisson mein jaata hai', when: () => settings.khataLink },
     { t: 'info', icon: '🌐', label: 'Link page', sub: () => KH.linkState && KH.linkState.ok === false ? '⚠ Link wala page abhi online nahi hai – link nahi bheja jaayega' : 'Link mein hisaab chhupa rehta hai – kisi server pe save nahi hota', when: () => settings.khataLink },

@@ -248,3 +248,79 @@ function pdfMenu() {
     { key: 'all', icon: '📚', label: `Sab ${state.sheets.length} tabs ek PDF mein`, sub: 'Har tab alag hisse mein + sabka total' }
   ]).then(k => { if (k) sharePdf(k === 'all'); });
 }
+
+/* =====================================================================
+   Payment card – a small picture that goes with every WhatsApp message:
+   amount (baaki), the entries just written, UPI QR + UPI ID, shop name.
+   ===================================================================== */
+const KH_CARD = {
+  hinglish: { remind: '{naam} ji ke liye payment reminder', entry: '{naam} ji ka hisaab', due: 'Kul baaki', adv: 'Aapke jama', clear: 'Hisaab barabar ✓', upto: '{date} tak', by: '{dukaan} ne bheja', scan: 'Scan karke pay karein', any: 'PhonePe · Google Pay · Paytm · BHIM', more: '+{n} aur entry' },
+  hindi: { remind: '{naam} जी के लिए पेमेंट रिमाइंडर', entry: '{naam} जी का हिसाब', due: 'कुल बाकी', adv: 'आपके जमा', clear: 'हिसाब बराबर ✓', upto: '{date} तक', by: '{dukaan} ने भेजा', scan: 'स्कैन करके पेमेंट करें', any: 'PhonePe · Google Pay · Paytm · BHIM', more: '+{n} और एंट्री' },
+  english: { remind: 'Payment reminder for {naam}', entry: 'Statement for {naam}', due: 'Balance due', adv: 'Your advance', clear: 'All settled ✓', upto: 'as on {date}', by: 'Sent by {dukaan}', scan: 'Scan to pay', any: 'PhonePe · Google Pay · Paytm · BHIM', more: '+{n} more' }
+};
+function khCardOrnament(x, cx, cy, R) {                          // simple line-art flower in the corner
+  x.save(); x.strokeStyle = '#C9CCD3'; x.lineWidth = 3; x.lineCap = 'round';
+  for (let ring = 0; ring < 3; ring++) {
+    const r0 = R * (0.22 + ring * 0.26), r1 = r0 + R * 0.24, n = 10 + ring * 6;
+    for (let i = 0; i < n; i++) {
+      const a = (i + (ring % 2) * 0.5) / n * Math.PI * 2, w = Math.PI / n * 0.92;
+      x.beginPath(); x.moveTo(cx + Math.cos(a - w) * r0, cy + Math.sin(a - w) * r0);
+      x.quadraticCurveTo(cx + Math.cos(a) * (r1 + R * 0.06), cy + Math.sin(a) * (r1 + R * 0.06), cx + Math.cos(a + w) * r0, cy + Math.sin(a + w) * r0); x.stroke();
+      if (ring === 2) { x.beginPath(); x.arc(cx + Math.cos(a) * (r0 + R * 0.12), cy + Math.sin(a) * (r0 + R * 0.12), R * 0.025, 0, Math.PI * 2); x.stroke(); }
+    }
+    x.beginPath(); x.arc(cx, cy, r0, 0, Math.PI * 2); x.stroke();
+  }
+  x.beginPath(); x.arc(cx, cy, R * 0.1, 0, Math.PI * 2); x.stroke(); x.restore();
+}
+/* party + the entry ids this message is about (none → reminder) → canvas */
+function khPayCard(p, ids) {
+  const W0 = KH_CARD[settings.khataLang] || KH_CARD.hinglish; const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? '');
+  const bal = khBalance(p.id); const due = bal > 0.5; const upi = (settings.khataUpi || '').trim(); const withQr = !!(due && upi && typeof qrcode === 'function');
+  const shop = settings.khataShop || ''; const ents = (ids || []).map(id => KH.data.entries.find(e => e.id === id)).filter(e => e && !e.deleted);
+  const W = 1200, H = 680, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  const SERIF = '"Noto Serif", Georgia, "Times New Roman", serif', SANS = 'Roboto, "Noto Sans", "Segoe UI", sans-serif';
+  x.fillStyle = '#fff'; x.fillRect(0, 0, W, H);
+  khCardOrnament(x, W - 40, 40, 300);
+  x.fillStyle = 'rgba(255,255,255,.55)'; x.fillRect(W - 340, 0, 340, 330);   // keep text readable over the flower
+  const L = withQr ? 60 : 150, R = withQr ? 770 : W - 150, mid = (L + R) / 2;
+  const text = (s, y, font, color, max = R - L, align = 'center') => {
+    let size = +font.match(/(\d+)px/)[1]; x.font = font; while (x.measureText(s).width > max && size > 16) { size -= 2; x.font = font.replace(/\d+px/, size + 'px'); }
+    x.fillStyle = color; x.textAlign = align; x.textBaseline = 'alphabetic'; x.fillText(s, align === 'center' ? mid : L, y);
+  };
+  let y = 74;
+  if (shop) { x.save(); text(shop.toUpperCase(), y, `700 24px ${SANS}`, '#6B7280'); x.restore(); y += 62; } else y += 30;
+  text(fill(ents.length || !due ? W0.entry : W0.remind, { naam: p.name }), y, `700 46px ${SERIF}`, '#111827'); y += 22;
+  if (ents.length) {
+    const show = ents.slice(0, 3);
+    for (const e of show) {
+      y += 42; const got = e.effect === 'got'; const r = khReasonOf(e);
+      text(`${khShortDate(e.date)} · ${r.name}  ${got ? '−' : e.effect === 'gave' ? '+' : ''}${khMoney(e.amount)}`, y, `500 30px ${SANS}`, got ? '#15803D' : e.effect === 'gave' ? '#B91C1C' : '#374151');
+    }
+    if (ents.length > 3) { y += 34; text(fill(W0.more, { n: ents.length - 3 }), y, `500 24px ${SANS}`, '#6B7280'); }
+    y += 18;
+  }
+  const big = Math.abs(bal) < 0.5;
+  y += 54; text(big ? W0.clear : due ? W0.due : W0.adv, y, `600 30px ${SANS}`, '#4B5563');
+  if (!big) { y += 112; text(khMoney(bal), y, `700 112px ${SERIF}`, due ? '#DC2638' : '#15803D'); }
+  y += 50; text(fill(W0.upto, { date: khLongDate(khToday()) }), y, `400 30px ${SERIF}`, '#6B7280');
+  const fy = Math.max(y + 70, H - 92);
+  if (shop) text(fill(W0.by, { dukaan: shop }), Math.min(fy, H - 80), `500 40px ${SERIF}`, '#111827');
+  if (settings.khataShopPhone) text(String(settings.khataShopPhone), Math.min(fy, H - 80) + 48, `400 30px ${SERIF}`, '#6B7280');
+  if (withQr) {                                                    // QR box on the right
+    const bx = 810, by = 96, bw = 340, bh = 520;
+    x.fillStyle = '#fff'; x.strokeStyle = '#E5E7EB'; x.lineWidth = 3; x.beginPath(); x.roundRect ? x.roundRect(bx, by, bw, bh, 26) : x.rect(bx, by, bw, bh); x.fill(); x.stroke();
+    x.fillStyle = '#5F259F'; x.font = `700 26px ${SANS}`; x.textAlign = 'center'; x.fillText(W0.scan, bx + bw / 2, by + 48);
+    const q = qrCanvas(upiLink(bal, ('Khata ' + p.name).slice(0, 40)), 290);
+    if (q) { const s = 280; x.imageSmoothingEnabled = false; x.drawImage(q, bx + (bw - s) / 2, by + 70, s, s); }
+    x.fillStyle = '#111827'; let fs = 24; x.font = `700 ${fs}px ${SANS}`; while (x.measureText('UPI: ' + upi).width > bw - 30 && fs > 14) { fs -= 1; x.font = `700 ${fs}px ${SANS}`; }
+    x.fillText('UPI: ' + upi, bx + bw / 2, by + 396);
+    x.fillStyle = '#DC2638'; x.font = `700 30px ${SANS}`; x.fillText(khMoney(bal), bx + bw / 2, by + 440);
+    x.fillStyle = '#6B7280'; x.font = `500 17px ${SANS}`; x.fillText(W0.any, bx + bw / 2, by + 484);
+  }
+  return c;
+}
+const khPayCardB64 = (p, ids) => { try { return khPayCard(p, ids).toDataURL('image/png').split(',')[1]; } catch (e) { return ''; } };
+async function khSharePayCard(p) {
+  const c = khPayCard(p, []); const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  await shareBlobFile(blob, `payment-${khNorm(p.name).replace(/\W+/g, '-') || 'grahak'}.png`, p.name);
+}

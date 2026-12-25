@@ -19,7 +19,7 @@
    change made on this phone and not yet sent is never thrown away.
    ===================================================================== */
 const FB_CONFIG = /*FB_CONFIG*/null;
-const TEAM_SET_KEYS = ['khataShop', 'khataShopPhone', 'khataUpi', 'khataMsg', 'khataLang', 'khataLink', 'khataLinkBase', 'khataLinkOk', 'khataLinkSms'];
+const TEAM_SET_KEYS = ['khataShop', 'khataShopPhone', 'khataUpi', 'khataMsg', 'khataLang', 'khataLink', 'khataCard', 'khataLinkBase', 'khataLinkOk', 'khataLinkSms'];
 const Team = {
   st: null,               // { shop, role, uid, name, shopName, joinedAt }
   pushed: null,           // what this phone knows the cloud has: hashes

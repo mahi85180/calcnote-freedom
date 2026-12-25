@@ -529,7 +529,7 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   ok(await k.evaluate(() => khPlan().adds.some(i => i.party.name === 'गोपाल' && i.amount === 5000)), 'Hindi names work', await k.evaluate(() => JSON.stringify(KH.last.items.map(i => [i.label, i.unknown]))));
   // native: SMS by itself, WhatsApp opens chat
   const nat = await k.evaluate(async () => {
-    const calls = []; const mock = { apps: async () => ({ wa: true, biz: false, smsPermission: false }), requestSms: async () => { calls.push('perm'); return { granted: true }; }, sendSms: async o => { calls.push(['sms', o.phone, o.text.slice(0, 12)]); return { ok: true, status: 'sent' }; }, whatsapp: async o => { calls.push(['wa', o.phone]); return { opened: true }; } };
+    const calls = []; const mock = { apps: async () => ({ wa: true, biz: false, smsPermission: false }), requestSms: async () => { calls.push('perm'); return { granted: true }; }, sendSms: async o => { calls.push(['sms', o.phone, o.text.slice(0, 12)]); return { ok: true, status: 'sent' }; }, whatsapp: async o => { calls.push(['wa', o.phone]); window.__waImg = o.image || ''; return { opened: true }; } };
     const oldP = Native.p; Object.defineProperty(Native, 'on', { get: () => true, configurable: true }); Native.p = n => n === 'KhataSender' ? mock : null;
     try {
       const p = KH.data.parties.find(x => x.name === 'Suri Lal'); khSendJobs(khJobsFor(p, 'Namaste Suri', ['x'], 'both'));
@@ -538,6 +538,10 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
     } finally { Sheet.close(); await new Promise(r => setTimeout(r, 300)); delete Native.on; Object.defineProperty(Native, 'on', { get() { try { return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); } catch (e) { return false; } }, configurable: true }); Native.p = oldP; }
   });
   ok(JSON.stringify(nat.calls) === '["perm",["sms","9811122233","Namaste Suri"],["wa","919811122233"]]' && nat.st[0] === '✓ Gaya', 'Phone app: asks SMS permission once, SMS goes by itself, WhatsApp opens chat', nat);
+  const card = await k.evaluate(async () => { const b = window.__waImg || ''; if (!b) return null; const im = new Image(); im.src = 'data:image/png;base64,' + b; await im.decode(); return [im.width, im.height]; });
+  ok(card && card[0] === 1200 && card[1] === 680, 'WhatsApp gets the amount + QR payment photo with the message', card);
+  const card2 = await k.evaluate(() => { settings.khataUpi = 'shop@upi'; const p = KH.data.parties.find(x => x.name === 'Suri Lal'); const c = khPayCard(p, []); const off = settings.khataCard; settings.khataCard = false; const none = khCardPreview(p, []); settings.khataCard = off; const prev = khCardPreview(p, []); settings.khataUpi = ''; return [c.width, none === null, !!(prev && prev.querySelector('img'))]; });
+  ok(JSON.stringify(card2) === '[1200,true,true]', 'Payment photo: preview in the send sheet, switch turns it off', card2);
   // persistence + backup
   await k.evaluate(() => { scheduleSave(); return flushSave(); }); await k.waitForTimeout(300);
   await k.reload(); await ready(k); await k.waitForTimeout(500);
@@ -824,7 +828,7 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   await q.evaluate(() => setSetting('khataLang', 'hinglish'));
   // link goes into messages (and can be left out of SMS)
   const m1 = await q.evaluate(async () => { const P = KH.data.parties.find(p => p.name === 'Gopi'); return khResolveLink(khReminder(P), P); });
-  ok(/📒 Poora hisaab \/ pay: https:\/\/app\.local\/k\/#1/.test(m1) && m1.includes('UPI: mahi@okaxis'), 'Reminder carries the link and UPI', m1);
+  ok(/💳 Pay karein \+ poora hisaab: https:\/\/app\.local\/k\/#1/.test(m1) && m1.includes('UPI: mahi@okaxis'), 'Reminder carries the link and UPI', m1);
   await q.evaluate(() => setSetting('khataLinkSms', false));
   await q.evaluate(() => { const P = KH.data.parties.find(p => p.name === 'Gopi'); khSendJobs(khJobsFor(P, khReminder(P), [], 'both'), 'x', false); }); await q.waitForTimeout(300);
   await q.click('.kq-row >> nth=0 >> .kq-btn'); await q.waitForTimeout(400); await q.click('.kq-row >> nth=1 >> .kq-btn'); await q.waitForTimeout(400);
@@ -833,7 +837,7 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   await q.evaluate(() => Sheet.close()); await q.waitForTimeout(300);
   await q.evaluate(() => { setSetting('khataLinkSms', true); setSetting('khataLinkBase', 'https://app.local/nope/'); });
   const m2 = await q.evaluate(async () => { await khCheckLinkPage(true); const P = KH.data.parties[0]; return khResolveLink(khReminder(P), P); });
-  ok(!m2.includes('Poora hisaab') && m2.includes('Aapka baaki'), 'If the link page is not online, the link line is left out', m2);
+  ok(!m2.includes('poora hisaab') && m2.includes('Aapka baaki'), 'If the link page is not online, the link line is left out', m2);
   ok(errs8.length === 0, 'No JS errors (PDF / link)', errs8);
   await pc.close();
 

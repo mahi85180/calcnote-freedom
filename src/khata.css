@@ -219,7 +219,7 @@ body.w-nobal .kk-sum,body.w-nobal .kk-amt b,body.w-nobal .kk-amt>span:not(.kk-re
 .w-li:last-child{border-bottom:none}
 .w-li.mana{color:#EF9A9A}
 .w-t{color:#999}.w-who{font-weight:800;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.kk-acts{grid-template-columns:repeat(4,1fr)}
+.kk-acts{grid-template-columns:repeat(5,1fr)}
 .kk-acts button{font-size:12.5px;padding:10px 2px}
 body.w-nototal .tab-list .vl{display:none}
 .r.has-kb.long{font-size:.9em}
