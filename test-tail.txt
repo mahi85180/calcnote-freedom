@@ -1,0 +1,60 @@
+  ✓ Ramu does NOT get the owner’s notes (and his own old note is kept aside)
+  ✓ Ramu gets the customer names (for suggestions)
+  ✓ Ramu sees the khata (customers, balances) for collection
+  ✓ Ramu: can see + write a collection, cannot publish / edit / add customers
+  ✓ Subhash joined
+  ✓ Owner sees two separate groups: Ramu’s notes and Subhash’s notes
+  ✓ Sidebar shows "Ramu ke notes" and "Subhash ke notes"
+  ✓ Ramu and Subhash never see each other’s notes
+  ✓ Workers never write to the khata
+
+[Team] owner publishes everything in one list, same customer added up
+  ✓ Gopi card: Ramu’s ₹30 and Subhash’s ₹50 together, total ₹80
+  ✓ Published: Gopi 100+30+50 = 180, Suri 50+20 = 70
+  ✓ Each entry remembers who wrote it
+  ✓ Nothing left to publish
+
+[Team] collection: worker taps "Mile" on a customer → his Vasooli note → owner publishes
+  ✓ Worker’s collection does NOT change the khata by itself
+  ✓ It is written in his "Vasooli" note
+  ✓ His customer page shows it as "waiting for owner"
+  ✓ Owner gets Ramu’s Vasooli note under Ramu
+  ✓ Owner’s publish list: Gopi Jama ₹500 by Ramu
+  ✓ Published by owner: Gopi 180 − 500
+  ✓ Worker sees the new balance
+  ✓ Owner turns off khata for Ramu → entries gone from his phone
+  ✓ …and back on → khata comes back
+
+[Team] worker clears his note and writes a new one
+  ✓ Owner allows Ramu to change old lines
+  ✓ Owner gets Ramu’s new note
+  ✓ Only the new ₹10 is offered (old ₹30 and ₹20 are not changed or removed)
+  ✓ Gopi −320+10, Suri 70 – nothing lost
+
+[Team] permissions change live
+  ✓ Worker permission screen has no khata switches (workers only write notes)
+  ✓ Owner turns off "new note" for Ramu → applied at once
+
+[Team] offline work, then sync
+  ✓ Offline: Ramu keeps writing, owner not updated yet
+  ✓ Back online → reaches the owner
+
+[Team] owner and worker change the same note at the same time
+  ✓ Both lines kept on both phones
+
+[Team] older shop: notes without an owner get one, old copies leave worker phones
+  ✓ Owner phone gives old notes an owner (by who wrote them)
+  ✓ Ramu’s phone drops the owner’s old note, keeps his own
+
+[Team] owner’s second phone and removing a worker
+  ✓ Owner’s second phone joins
+  ✓ Second owner phone sees everything
+  ✓ A used code cannot be used again
+  ✓ Removed worker: shop notes gone, his own note back
+  ✓ Quiet when nothing changes (no sync ping-pong)
+  ✓ No JS errors on owner
+  ✓ No JS errors on ramu
+  ✓ No JS errors on subhash
+  ✓ No JS errors on owner2
+
+TEAM PASS 46  FAIL 0
