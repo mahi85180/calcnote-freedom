@@ -11,12 +11,12 @@ permissions:
 
 jobs:
   phone:
-    name: Android ${{ matrix.api }}
+    name: Android ${{ matrix.api }} ${{ matrix.run }}
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 20
     strategy:
       fail-fast: false
-      matrix: { api: [34, 36] }
+      matrix: { api: [34, 36], run: [a, b] }
     steps:
       - uses: actions/checkout@v4
       - name: KVM
@@ -39,10 +39,10 @@ jobs:
           ram-size: 3072M
           disable-animations: true
           emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash tests/release-check.sh ${{ matrix.api }}
+          script: bash tests/release-check.sh ${{ matrix.api }}${{ matrix.run }}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'release-${{ matrix.api }}', path: out, if-no-files-found: ignore }
+        with: { name: 'release-${{ matrix.api }}${{ matrix.run }}', path: out, if-no-files-found: ignore }
 
   status:
     needs: phone
