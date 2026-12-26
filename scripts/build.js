@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const root = path.join(__dirname, '..');
+const { oldCss } = require('./old-css');
 const pkg = require(path.join(root, 'package.json'));
 const out = path.join(root, 'docs');
 fs.mkdirSync(out, { recursive: true });
@@ -17,16 +18,19 @@ html = html.replace('/*CAPACITOR_INLINE*/', () => cap);
 const qrLib = fs.readFileSync(require.resolve('qrcode-generator/qrcode.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
 html = html.replace('/*QR_INLINE*/', () => '/* qrcode-generator 1.4.4 | MIT | Kazuhiko Arase */\n' + qrLib);
 html = html.replace('/*KHATA_CSS*/', () => fs.readFileSync(path.join(root, 'src/khata.css'), 'utf8') + '\n' + fs.readFileSync(path.join(root, 'src/theme.css'), 'utf8'));
-html = html.replace('/*KHATA_JS*/', () => (['khata.js', 'backup.js', 'pdf.js', 'worker.js', 'ui.js', 'team.js'].map(f => fs.readFileSync(path.join(root, 'src', f), 'utf8')).join('\n')).replace(/<\/script/gi, '<\\/script'));
+html = html.replace('/*KHATA_JS*/', () => (['guard.js', 'khata.js', 'send.js', 'vasooli.js', 'backup.js', 'pdf.js', 'worker.js', 'ui.js', 'team.js', 'staff.js'].map(f => fs.readFileSync(path.join(root, 'src', f), 'utf8')).join('\n')).replace(/<\/script/gi, '<\\/script'));
 const fbCfg = path.join(root, 'src/firebase-config.json');
 html = html.replace('/*FB_CONFIG*/null', () => fs.existsSync(fbCfg) ? JSON.stringify(JSON.parse(fs.readFileSync(fbCfg, 'utf8'))) : 'null');
 fs.copyFileSync(path.join(root, 'vendor/firebase.bundle.js'), path.join(out, 'fb.js'));
 const icon96 = path.join(root, 'assets/icon-96.png');
 html = html.replace("'/*APP_ICON*/'", () => fs.existsSync(icon96) ? `'data:image/png;base64,${fs.readFileSync(icon96).toString('base64')}'` : "''");
+html = oldCss(html);
+for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) { try { new Function(m[1]); } catch (e) { console.error('Syntax error in the app: ' + e.message); process.exit(1); } }      // never publish a page that cannot start
 fs.writeFileSync(path.join(out, 'index.html'), html);
 // the page a customer opens from the khata link (data travels inside the link after #)
 fs.mkdirSync(path.join(out, 'k'), { recursive: true });
-fs.writeFileSync(path.join(out, 'k', 'index.html'), fs.readFileSync(path.join(root, 'src/khata-view.html'), 'utf8').replace('/*QR_INLINE*/', () => qrLib));
+const pub = fs.existsSync(fbCfg) ? JSON.parse(fs.readFileSync(fbCfg, 'utf8')) : null;
+fs.writeFileSync(path.join(out, 'k', 'index.html'), oldCss(fs.readFileSync(path.join(root, 'src/khata-view.html'), 'utf8').replace('/*QR_INLINE*/', () => qrLib).replace('/*FB_PUB*/null', () => pub ? JSON.stringify({ p: pub.projectId, k: pub.apiKey }) : 'null')));
 fs.writeFileSync(path.join(out, 'k', 'ok.txt'), 'ok\n');
 
 fs.copyFileSync(path.join(root, 'assets/icon.svg'), path.join(out, 'icon.svg'));

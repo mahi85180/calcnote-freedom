@@ -31,6 +31,7 @@ const PERM_GROUPS = [
     ['remindAll', '📢', 'Sabko ek saath yaad dilana', false]
   ]],
   ['🕘 Itihaas aur suraksha', [
+    ['screenshot', '🖼', 'Screenshot lena', true, 'Band ho to is phone par app ka screenshot aur screen recording nahi hoga'],
     ['history', '🕘', 'Badlav ka itihaas dekhna (entry history, message log)', false],
     ['trash', '♻️', 'Recycle bin (delete kiye notes)', false],
     ['backup', '💾', 'Backup / restore / import / export', false],
@@ -54,7 +55,8 @@ function deny(key, quiet) {
   WLog.add('mana', PERM_LABEL[key] || key);
   if (quiet && Date.now() - W.deniedAt < 3000) return false;
   W.deniedAt = Date.now();
-  toast(`🔒 Owner ne "${PERM_LABEL[key] || key}" band kiya hai`, 3200, { label: 'Owner PIN', run: () => ownerUnlock() });
+  const team = typeof teamWorker === 'function' && teamWorker();
+  toast(`🔒 Owner ne "${PERM_LABEL[key] || key}" band kiya hai` + (team ? ' – chahiye to owner se kahein' : ''), 3200, team ? undefined : { label: 'Owner PIN', run: () => ownerUnlock() });
   return false;
 }
 function need(key, quiet) { return can(key) || deny(key, quiet); }
@@ -87,6 +89,7 @@ function pinSheet(title, msg, { allowRecovery = false } = {}) {
 }
 async function ownerUnlock(then) {
   if (!settings.workerOn || W.owner) { if (then) then(); return true; }
+  if (typeof teamWorker === 'function' && teamWorker()) { toast('Ye team ka worker phone hai – permission owner apne phone se deta hai (Settings → Team)', 4000); return false; }
   if (Date.now() < W.waitUntil) { toast(`Bahut galat PIN – ${Math.ceil((W.waitUntil - Date.now()) / 1000)} sec ruk kar try karein`); return false; }
   const v = await pinSheet('🔐 Owner PIN', 'Ye kaam sirf owner kar sakta hai', { allowRecovery: true });
   if (!v) return false;
@@ -94,10 +97,13 @@ async function ownerUnlock(then) {
   if (v.recovery) {
     const code = await dialogText({ title: 'Recovery code', label: 'Worker mode chalu karte waqt mila 8 akshar ka code', value: '', okText: 'Kholein' });
     if (!code) return false;
-    good = !!settings.ownerRec && (await hashPin(code.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), settings.ownerSalt)) === settings.ownerRec;
-  } else good = (await hashPin(v, settings.ownerSalt)) === settings.ownerHash;
+    good = !!settings.ownerRec && await pinOk(code.trim().toUpperCase().replace(/[^A-Z0-9]/g, ''), settings.ownerSalt, settings.ownerRec);
+  } else {
+    good = !!settings.ownerHash && await pinOk(v, settings.ownerSalt, settings.ownerHash);
+    if (good && !/^p2\$/.test(settings.ownerHash)) { settings.ownerHash = await pinHash(v, settings.ownerSalt); persistSettings(); }      // PIN from the older app: kept in the stronger form from now on
+  }
   if (!good) {
-    W.fails++; if (W.fails >= 5) { W.waitUntil = Date.now() + 30000 * Math.min(20, 2 ** (W.fails - 5)); } LS.set('cnf_wfail', String(W.fails)); LS.set('cnf_wwait', String(W.waitUntil));
+    W.fails++; const w = pinWait(W.fails); if (w) W.waitUntil = Date.now() + w; LS.set('cnf_wfail', String(W.fails)); LS.set('cnf_wwait', String(W.waitUntil));
     WLog.add('mana', 'Galat owner PIN'); toast('✗ Galat PIN'); return false;
   }
   W.fails = 0; LS.set('cnf_wfail', '0'); W.owner = true; W.ownerAt = Date.now(); applyWorker(); WLog.add('owner', 'Owner ne khola');
@@ -114,9 +120,9 @@ async function setOwnerPin() {
   const a = await pinSheet('🔐 Naya owner PIN', '4 se 8 ank. Ye PIN worker ko na batayein.'); if (!a) return false;
   const b = await pinSheet('🔐 PIN dobara likhein'); if (!b) return false;
   if (a !== b) { toast('Dono PIN alag the – dobara karein'); return false; }
-  const salt = Math.random().toString(36).slice(2) + Date.now().toString(36);
+  const salt = pinSalt();
   const rec = Array.from(crypto.getRandomValues(new Uint8Array(8)), x => 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'[x % 32]).join('');
-  settings.ownerSalt = salt; settings.ownerHash = await hashPin(a, salt); settings.ownerRec = await hashPin(rec, salt); persistSettings();
+  settings.ownerSalt = salt; settings.ownerHash = await pinHash(a, salt); settings.ownerRec = await pinHash(rec, salt); persistSettings();
   await new Promise(r => {
     Sheet.show(el('div', {}, el('h3', { text: '📝 Recovery code – likh kar rakhein' }), el('p', { class: 'msg', text: 'Agar owner PIN bhool gaye to isi code se worker mode khulega. Ye sirf ek baar dikhega.' }),
       el('div', { class: 'w-rec', text: rec.slice(0, 4) + '-' + rec.slice(4) }),
@@ -178,9 +184,10 @@ function applyWorker() {
   b.classList.toggle('w-nototal', on && !can('totals'));
   b.classList.toggle('w-nobal', on && !can('khataBalance'));
   ED.readOnly = on && !can('write');
+  Guard.secure();
   let badge = $('#wBadge');
   if (settings.workerOn) {
-    if (!badge) { badge = el('button', { class: 'w-badge', id: 'wBadge', onclick: () => W.owner ? workerBadgeMenu() : ownerUnlock(() => workerBadgeMenu()) }); $('#headerTitle').after(badge); }
+    if (!badge) { badge = el('button', { class: 'w-badge', id: 'wBadge', onclick: () => typeof teamWorker === 'function' && teamWorker() ? openPage('staff') : W.owner ? workerBadgeMenu() : ownerUnlock(() => workerBadgeMenu()) }); $('#headerTitle').after(badge); }
     badge.textContent = W.owner ? '🔓 Owner' : '👷 ' + (settings.workerName || 'Worker');
   } else if (badge) badge.remove();
   if (typeof renderToolbar === 'function') { renderToolbar(); renderSideActions(); }
@@ -217,7 +224,7 @@ const G = key => () => need(key);
  ['addSheet', 'tabAdd'], ['duplicateSheet', 'tabAdd'], ['renameSheet', 'tabEdit'], ['deleteSheet', 'tabEdit'], ['khTabSettings', 'tabEdit'],
  ['openKhata', 'khataView'], ['khPublishFlow', 'publish'], ['khApplyPlan', 'publish'], ['khSendJobs', 'messages'], ['khRemind', 'messages'], ['khOfferSend', 'messages'], ['khLinkMenu', 'messages'],
  ['khBulkRemind', 'remindAll'], ['khUndoPublish', 'undoPublish'], ['khDeleteParty', 'partyDelete'], ['khShareReportImage', 'reports'], ['khShareReportText', 'reports'], ['khReportPdf', 'reports'], ['khBalancesPdf', 'reports'],
- ['khReasonForm', 'settings'], ['khIgnoreSheet', 'settings'], ['exportSettings', 'backup']
+ ['khReasonForm', 'settings'], ['khIgnoreSheet', 'settings'], ['exportSettings', 'backup'], ['khSharePayCard', 'messages'], ['khUnbin', 'khataEdit']
 ].forEach(([n, k]) => wrapFn(n, G(k)));
 wrapFn('moveSheet', () => need('tabEdit', true));
 wrapFn('newFileFlow', G('newFile')); wrapFn('khBalancesPdf', () => need('reports') && need('khataBalance')); wrapFn('newFolderFlow', G('fileEdit')); wrapFn('folderMenu', G('fileEdit')); wrapFn('openTotalEditor', G('totals'));
@@ -231,6 +238,9 @@ wrapFn('openPage', name => {
   if (['khata', 'kparty'].includes(name)) return need('khataView');
   if (name === 'kreport') return need('reports');
   if (name === 'kreasons') return need('settings');
+  if (['staff', 'team', 'ksent'].includes(name) && typeof teamWorker === 'function' && teamWorker()) return true;       // his own work, the connection of this phone
+  if (['khealth', 'kbin'].includes(name)) return need('khataEdit');
+  if (['kvasooli', 'kday'].includes(name)) return need('khataView') && need('khataBalance');
   if (!can('settings')) { ownerUnlock(() => openPage(name)); return false; }
   return true;
 });

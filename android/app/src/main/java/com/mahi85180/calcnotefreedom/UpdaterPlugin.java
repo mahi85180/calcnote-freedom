@@ -54,6 +54,7 @@ public class UpdaterPlugin extends Plugin {
             call.reject("url missing");
             return;
         }
+        final String want = String.valueOf(call.getString("sha256", "")).toLowerCase(java.util.Locale.US);
         new Thread(() -> {
             HttpURLConnection con = null;
             try {
@@ -67,6 +68,7 @@ public class UpdaterPlugin extends Plugin {
                 URL u = new URL(url);
                 int redirects = 0;
                 while (true) {
+                    if (!trusted(u)) throw new IOException("Not a GitHub address: " + u.getHost());
                     con = (HttpURLConnection) u.openConnection();
                     con.setInstanceFollowRedirects(false);
                     con.setConnectTimeout(20000);
@@ -83,6 +85,7 @@ public class UpdaterPlugin extends Plugin {
                     break;
                 }
                 long total = con.getContentLength();
+                java.security.MessageDigest md = java.security.MessageDigest.getInstance("SHA-256");
                 try (InputStream in = new BufferedInputStream(con.getInputStream());
                      OutputStream os = new FileOutputStream(out)) {
                     byte[] buf = new byte[64 * 1024];
@@ -90,6 +93,7 @@ public class UpdaterPlugin extends Plugin {
                     int n, lastPct = -1;
                     while ((n = in.read(buf)) != -1) {
                         os.write(buf, 0, n);
+                        md.update(buf, 0, n);
                         done += n;
                         if (total > 0) {
                             int pct = (int) (done * 100 / total);
@@ -102,7 +106,15 @@ public class UpdaterPlugin extends Plugin {
                         }
                     }
                 }
+                StringBuilder hex = new StringBuilder();
+                for (byte x : md.digest()) hex.append(String.format(java.util.Locale.US, "%02x", x));
+                if (want.length() == 64 && !want.contentEquals(hex)) {         // cut off on the way, or not the file GitHub has
+                    //noinspection ResultOfMethodCallIgnored
+                    out.delete();
+                    throw new IOException("file is damaged, please try again");
+                }
                 JSObject r = new JSObject();
+                r.put("sha256", hex.toString());
                 r.put("path", out.getAbsolutePath());
                 call.resolve(r);
             } catch (Exception e) {
@@ -111,6 +123,12 @@ public class UpdaterPlugin extends Plugin {
                 if (con != null) con.disconnect();
             }
         }).start();
+    }
+
+    /** updates come from GitHub over https, also after every redirect */
+    private static boolean trusted(URL u) {
+        String h = u.getHost() == null ? "" : u.getHost().toLowerCase(java.util.Locale.US);
+        return "https".equals(u.getProtocol()) && (h.equals("github.com") || h.endsWith(".github.com") || h.endsWith(".githubusercontent.com"));
     }
 
     @PluginMethod
@@ -130,6 +148,7 @@ public class UpdaterPlugin extends Plugin {
                 return;
             }
             File f = new File(path);
+            if (!f.getCanonicalPath().startsWith(new File(ctx.getCacheDir(), "updates").getCanonicalPath() + File.separator)) { call.reject("wrong file"); return; }
             Uri uri = FileProvider.getUriForFile(ctx, ctx.getPackageName() + ".fileprovider", f);
             Intent i = new Intent(Intent.ACTION_VIEW);
             i.setDataAndType(uri, "application/vnd.android.package-archive");

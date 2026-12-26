@@ -5,10 +5,13 @@
    even if the phone is lost. On a new phone: "Wapas laayein" → pick the file.
    ===================================================================== */
 const CLOUD_KEYS = ['cloudUri', 'cloudName', 'cloudWhere', 'cloudAt', 'cloudErr', 'cloudCount'];
+/* shop name, UPI, messages …: part of a backup, so a new phone is ready at once */
+const KH_SET_KEYS = ['khataShop', 'khataShopPhone', 'khataUpi', 'khataMsg', 'khataLang', 'khataChannel', 'khataWaApp', 'khataReason', 'khataLink', 'khataLinkSms', 'khataLive', 'khataCard', 'khataBulk', 'smsShort', 'smsLimit'];
 async function backupData(auto) {
   removeEmptyPendingDate(); await flushSave(); await khLoad(); await khSaving;
   const files = []; for (const m of state.files) { const r = await Store.get(m.id); if (r) files.push(Object.assign({}, r, { folder: m.folder, pinned: m.pinned })); }
-  return { app: 'CalcNote', edition: 'Freedom', version: 35, exportedAt: new Date().toISOString(), auto: !!auto, folders: state.folders, files, trash: state.trash.length, khata: KH.data };
+  const set = {}; for (const k of KH_SET_KEYS) if (settings[k] !== undefined && settings[k] !== DEFAULTS[k]) set[k] = settings[k];
+  return { app: 'CalcNote', edition: 'Freedom', version: 50, set, exportedAt: new Date().toISOString(), auto: !!auto, folders: state.folders, files, trash: state.trash.length, khata: KH.data };
 }
 const backupCount = d => (d.files || []).filter(f => (f.rows || []).some(r => String(r.text || '').trim()) || (f.sheets || []).some(sh => (sh.rows || []).some(r => String(r.text || '').trim()))).length + ((d.khata && d.khata.parties) || []).length;
 function setQuiet(k, v) { settings[k] = v; persistSettings(); }
@@ -40,7 +43,7 @@ const Cloud = {
     return ok;
   },
   async run(manual) {
-    const p = this.plugin(); if (!p || !settings.cloudUri) return false;
+    const p = this.plugin(); if (!p || !settings.cloudUri || (typeof teamWorker === 'function' && teamWorker())) return false;      // a worker's phone never copies the shop's data anywhere
     if (this.busy) return this.busy;
     this.busy = (async () => {
       try {
@@ -89,6 +92,7 @@ function docSheetOnce(done, cancel) {
 /* first start with no data: offer to bring the old data back */
 function welcomeRestore() {
   if (!Native.on || LS.get('cnf_welcome', '')) return;
+  if (Sheet.isOpen || pageStack.length) { setTimeout(welcomeRestore, 5000); return; }          // never over something the user is doing
   LS.set('cnf_welcome', '1');
   const empty = !state.files.some(f => f.lines > 0) && !(KH.data && KH.data.parties.length);
   if (empty) {

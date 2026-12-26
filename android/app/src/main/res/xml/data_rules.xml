@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- never copied to another phone: messages waiting to be sent, and the encrypted WhatsApp token -->
+<data-extraction-rules>
+    <cloud-backup>
+        <exclude domain="file" path="sendq.json" />
+        <exclude domain="sharedpref" path="cnf_secure.xml" />
+    </cloud-backup>
+    <device-transfer>
+        <exclude domain="file" path="sendq.json" />
+        <exclude domain="sharedpref" path="cnf_secure.xml" />
+    </device-transfer>
+</data-extraction-rules>

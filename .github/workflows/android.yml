@@ -149,11 +149,7 @@ jobs:
           name: CalcNote Freedom ${{ steps.ver.outputs.name }} (build ${{ github.run_number }})
           files: ${{ steps.apk.outputs.file }}
           make_latest: true
-          body: |
-            📱 **Install on Android:** download the `.apk` below → open it → allow "Install unknown apps" if asked.
-            New builds install **over** the old app – your files are kept.
-
-            Commit: ${{ github.sha }}
+          body_path: RELEASE_NOTES.md
 
       - name: Build report
         if: always()
