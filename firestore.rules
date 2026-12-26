@@ -58,7 +58,7 @@ service cloud.firestore {
           (get(/databases/$(db)/documents/shops/$(shop)).data.creator == uid && request.resource.data.role == 'owner')
           || codeOk());
         allow update: if isOwner(shop)
-          || (signed() && me() == uid && resource.data.active == true && onlyChanged(['lastSeen', 'device', 'ver']))
+          || (signed() && me() == uid && resource.data.active == true && onlyChanged(['lastSeen', 'device', 'ver', 'srv']))
           || (signed() && me() == uid && onlyChanged(['active', 'leftAt']) && request.resource.data.active == false)
           || (signed() && me() == uid && resource.data.active == false && codeOk());      // a removed phone comes back only with a new code
         allow delete: if false;
@@ -75,7 +75,8 @@ service cloud.firestore {
       }
       // notes: every note belongs to the phone that wrote it ("own").  Owner phones see all; a worker only his own.
       match /notes/{doc} {
-        allow read: if isOwner(shop) || (isMember(shop) && resource.data.own == me());
+        allow get: if isOwner(shop) || (isMember(shop) && (resource == null || resource.data.own == me()));
+        allow list: if isOwner(shop) || (isMember(shop) && resource.data.own == me());
         allow create: if isOwner(shop) || (isMember(shop) && request.resource.data.own == me());
         allow update: if isOwner(shop) || (isMember(shop) && resource.data.own == me() && request.resource.data.own == me());
         allow delete: if isOwner(shop) || (isMember(shop) && resource.data.own == me());

@@ -48,6 +48,7 @@ function khNormalize(d) {
     ignore: Array.isArray(d.ignore) ? d.ignore.filter(Boolean) : [], ignoreAt: +d.ignoreAt || 0,
     pub: d.pub && typeof d.pub === 'object' ? d.pub : {},
     lastPub: d.lastPub && Array.isArray(d.lastPub.ops) ? d.lastPub : null,
+    bin: Array.isArray(d.bin) ? d.bin.filter(b => b && b.p && b.p.id && b.p.name).slice(0, 300) : [],      // deleted khate (can be brought back)
     resetAt: typeof d.resetAt === 'string' ? d.resetAt : ''
   };
 }
@@ -66,9 +67,18 @@ function khSave() {
     if (was >= 20 && n < was / 2) { try { const old = await Store.get('khata'); if (old) await KhSnap.put(old, 'bahut si entry ek saath hati'); } catch (e) { console.error(e); } }   // a big drop: keep the state from before
     await Store.set('khata', snap);
   }).catch(e => { console.error(e); toast('Khata save nahi hua – dobara koshish karein'); });
-  khAfterChange();
+  khAfterChange(); if (typeof teamKhChanged === 'function') teamKhChanged();
   return khSaving;
 }
+/* a deleted khata is kept for a while (name, number, old balance) */
+function khBin(p, at) { const D = KH.data; D.bin = [{ p: JSON.parse(JSON.stringify(p)), at: at || Date.now() }, ...(D.bin || []).filter(b => b.p.id !== p.id)].slice(0, 300); }
+/* money without a name must not exist: entries whose khata is missing get it back (from the bin, or as "Bina naam") */
+function khAdopt() {
+  const D = KH.data, have = new Set(D.parties.map(p => p.id)), lost = new Map(); for (const e of D.entries) if (!e.deleted && !have.has(e.partyId)) { let a = lost.get(e.partyId); if (!a) lost.set(e.partyId, a = []); a.push(e); }
+  for (const [id, list] of lost) { const b = (D.bin || []).find(x => x.p.id === id), now = new Date().toISOString(); const nm = list.map(e => e.delParty).find(Boolean); D.parties.push(b ? Object.assign(JSON.parse(JSON.stringify(b.p)), { updatedAt: now }) : { id, name: nm || `Bina naam ${id.slice(-3).toUpperCase()}`, phone: '', type: 'customer', aliases: [], opening: 0, channel: '', note: 'Is khate ka naam nahi mila – sahi naam likhein', createdAt: now, updatedAt: now }); if (b) D.bin = D.bin.filter(x => x !== b); }
+  if (lost.size) KH.ver++; return lost.size;
+}
+function khSetIgnore(list) { KH.data.ignore = [...new Set(list)]; KH.data.ignoreAt = Date.now(); }
 /* copies of the whole khata inside this phone: one for each of the last 7 days + before every risky step.
    (Khata ⋮ → "Purani copy se wapas") – never on a worker's phone. */
 const KhSnap = {
@@ -180,7 +190,7 @@ function khKnownWords() {
   if (KH.words && KH.words.ver === KH.ver) return KH.words;
   const by = new Map(), pair = new Set();
   for (const e of KH.data ? KH.data.entries : []) {
-    if (!e.src || !e.src.line) continue; const p = khMaps().byId.get(e.partyId); if (!p) continue;
+    if (e.deleted || !e.src || !e.src.line) continue; const p = khMaps().byId.get(e.partyId); if (!p) continue;      // (taken back = it was wrong, that confirms nothing)
     const head = khNorm(String(e.src.line).replace(/#[^\s#]+/g, ' ').split(/[\d₹=:]/)[0]); if (!head) continue;
     const nm = [p.name, ...(p.aliases || [])].map(khNorm).filter(n => head.startsWith(n + ' ')).sort((a, b) => b.length - a.length)[0]; if (!nm) continue;
     for (const w of head.slice(nm.length + 1).split(' ')) { let set = by.get(w); if (!set) by.set(w, set = new Set()); set.add(p.id); pair.add(p.id + '|' + w); }
@@ -245,7 +255,7 @@ async function khUpsertParty(data, id) {
   const p = Object.assign({ id: newId('kp_'), name: '', phone: '', type: 'customer', aliases: [], opening: 0, channel: '', note: '', createdAt: now, updatedAt: now }, data);
   KH.data.parties.push(p); WLog.add('khata', `Naya khata: ${p.name}`);
   // a new khata name is no longer "ignored"
-  const keys = [p.name, ...(p.aliases || [])].map(khNorm); KH.data.ignore = KH.data.ignore.filter(k => !keys.includes(k));
+  const keys = [p.name, ...(p.aliases || [])].map(khNorm); if (KH.data.ignore.some(k => keys.includes(k))) khSetIgnore(KH.data.ignore.filter(k => !keys.includes(k)));
   await khSave(); return p;
 }
 
@@ -735,7 +745,8 @@ async function khApplyPlan(plan, opt = {}) {
   try { return await khApply(plan, opt); } catch (e) { if (back) back(); throw e; }
 }
 async function khApply(plan, opt) {
-  const now = new Date().toISOString(); const touched = new Map(); const used = new Set(KH.data.entries.map(e => e.id));
+  const now = new Date().toISOString(); const touched = new Map(); const cur = new Map(KH.data.entries.map(e => [e.id, e])), used = new Set(cur.keys());
+  const adds = plan.adds.filter(it => khParty(it.party.id)), changes = plan.changes.map(([it, e]) => [it, cur.get(e.id)]).filter(x => x[1] && !x[1].deleted && khParty(x[0].party.id)), alive = l => (l || []).map(e => cur.get(e.id)).filter(e => e && !e.deleted);
   const left = plan.left !== undefined ? plan.left : (plan.unknown || []).length + (plan.errors || []).length + (plan.guess || []).length;
   const wid = typeof teamNoteUid === 'function' ? teamNoteUid(plan.fileId) : '';
   const mark = (pid, id) => { let a = touched.get(pid); if (!a) touched.set(pid, a = []); a.push(id); };
@@ -745,18 +756,18 @@ async function khApply(plan, opt) {
   if (opt.undo) opt.undo.prevPubs[plan.fileId] = KH.data.pub[plan.fileId] || null;
   const by = opt.by !== undefined ? opt.by : khWhoOf(plan.fileId);
   const snap = e => ({ partyId: e.partyId, date: e.date, amount: e.amount, effect: e.effect, flip: e.flip, reason: e.reason, reasonName: e.reasonName, src: e.src ? Object.assign({}, e.src) : null, updatedAt: e.updatedAt, histLen: (e.hist || []).length });
-  for (const it of plan.adds) {
+  for (const it of adds) {
     const e = { id: khLineId(plan.fileId, it, used), partyId: it.party.id, date: it.date, amount: it.amount, effect: it.effect, flip: !!it.flip, reason: it.reason, reasonName: it.reasonName, mode: it.mode || '', note: '', src: src(it), createdAt: now, updatedAt: now, hist: [], msgs: [], by: by || workerName() || undefined, wid: wid || undefined };
     KH.data.entries.push(e); mark(e.partyId, e.id); undo.ops.push({ t: 'add', id: e.id });
   }
-  for (const [it, e] of plan.changes) {
+  for (const [it, e] of changes) {
     undo.ops.push({ t: 'chg', id: e.id, before: snap(e) });
     (e.hist = e.hist || []).push({ at: now, amount: e.amount, effect: e.effect, reasonName: e.reasonName, date: e.date, partyId: e.partyId });
     Object.assign(e, { partyId: it.party.id, date: it.date, amount: it.amount, effect: it.effect, flip: !!it.flip, reason: it.reason, reasonName: it.reasonName, src: src(it), updatedAt: now }); if (it.mode) e.mode = it.mode;
     mark(e.partyId, e.id);
   }
-  for (const e of plan.removes) { undo.ops.push({ t: 'rem', id: e.id, before: snap(e) }); (e.hist = e.hist || []).push({ at: now, kind: 'removed', amount: e.amount, by: workerName() }); e.deleted = now; e.updatedAt = now; mark(e.partyId, e.id); }
-  for (const e of plan.detach || []) { undo.ops.push({ t: 'det', id: e.id, before: snap(e) }); if (e.src) e.src = Object.assign({}, e.src, { detached: now }); e.updatedAt = now; }
+  for (const e of alive(plan.removes)) { undo.ops.push({ t: 'rem', id: e.id, before: snap(e) }); (e.hist = e.hist || []).push({ at: now, kind: 'removed', amount: e.amount, by: workerName() }); e.deleted = now; e.updatedAt = now; mark(e.partyId, e.id); }
+  for (const e of alive(plan.detach)) { undo.ops.push({ t: 'det', id: e.id, before: snap(e) }); if (e.src) e.src = Object.assign({}, e.src, { detached: now }); e.updatedAt = now; }
   KH.data.pub[plan.fileId] = left ? '' : now;                        // '' = something in this note is still open, keep it on the list
   if (!opt.undo) KH.data.lastPub = undo;
   if (!opt.noSave) await khSave();
@@ -921,7 +932,7 @@ function khPartyMenu(p) {
     can('reports') ? { key: 'report', icon: '📄', label: 'Report / statement' } : null,
     can('khataEdit') && khPartyEntries(p.id).length ? { key: 'select', icon: '☑', label: 'Entry chun kar delete karein', sub: 'Ya kisi entry ko der tak dabayein' } : null,
     can('khataEdit') && khPartyEntries(p.id).length ? { key: 'clear', icon: '🧹', label: 'Is khate ki sab entry hatayein', sub: 'Khata (naam, number) bana rahega', danger: true } : null,
-    can('khataEdit') && KH.data.entries.some(e => e.partyId === p.id && e.deleted && !e.reset) ? { key: 'trash', icon: '♻', label: 'Delete ki gayi entries', sub: 'Galti se hati entry wapas laayein' } : null,
+    can('khataEdit') && KH.data.entries.some(e => e.partyId === p.id && e.deleted && !e.reset && !e.undone) ? { key: 'trash', icon: '♻', label: 'Delete ki gayi entries', sub: 'Galti se hati entry wapas laayein' } : null,
     can('partyDelete') ? { key: 'del', icon: '🗑', label: 'Khata delete karein', danger: true } : null
   ]).then(k => {
     if (k === 'edit') khPartyForm(p);
@@ -940,10 +951,17 @@ async function khDeleteParty(p) {
   const now = new Date().toISOString();
   const removed = KH.data.entries.filter(e => e.partyId === p.id && !e.deleted);
   for (const e of removed) { e.deleted = now; e.delParty = p.name; e.updatedAt = now; }
-  KH.data.parties = KH.data.parties.filter(x => x.id !== p.id);
+  khBin(p); KH.data.parties = KH.data.parties.filter(x => x.id !== p.id);
   await khSave();
   if (pageStack.includes('kparty')) Overlays.remove('page:kparty');
-  toast(`"${p.name}" ka khata delete hua`, 5000, { label: 'Undo', run: async () => { const t2 = new Date().toISOString(); if (!khParty(p.id)) KH.data.parties.push(Object.assign(p, { updatedAt: t2 })); const ids = new Set(removed.map(e => e.id)); for (const e of KH.data.entries) if (ids.has(e.id)) { delete e.deleted; delete e.delParty; e.updatedAt = t2; } await khSave(); toast('Wapas aa gaya ✓'); } });
+  toast(`"${p.name}" ka khata delete hua`, 5000, { label: 'Undo', run: () => khUnbin(p.id) });
+}
+/* bring a deleted khata back, with the entries that were deleted together with it */
+async function khUnbin(id) {
+  const b = (KH.data.bin || []).find(x => x.p.id === id); if (!b) return false; const now = new Date().toISOString();
+  if (!khParty(id)) { const clash = khNameTaken([b.p.name, ...(b.p.aliases || [])], id); KH.data.parties.push(Object.assign(JSON.parse(JSON.stringify(b.p)), { updatedAt: now }, clash ? { name: b.p.name + ' (purana)', aliases: [] } : {})); }
+  KH.data.bin = KH.data.bin.filter(x => x !== b); let n = 0; for (const e of KH.data.entries) if (e.partyId === id && e.deleted && e.delParty) { delete e.deleted; delete e.delParty; e.updatedAt = now; n++; }
+  await khSave(); toast(`"${b.p.name}" wapas aa gaya ✓` + (n ? ` · ${n} entry` : '')); return true;
 }
 /* delete one or many entries (also ones that came from a note – that note line is then never published again) */
 async function khDeleteEntries(list, opts = {}) {
@@ -965,7 +983,7 @@ async function khDeleteEntries(list, opts = {}) {
   return true;
 }
 function khTrashSheet(p) {
-  const list = KH.data.entries.filter(e => e.partyId === p.id && e.deleted && !e.reset).sort((a, b) => String(b.deleted).localeCompare(String(a.deleted))).slice(0, 200);
+  const list = KH.data.entries.filter(e => e.partyId === p.id && e.deleted && !e.reset && !e.undone).sort((a, b) => String(b.deleted).localeCompare(String(a.deleted))).slice(0, 200);
   const box = el('div', { class: 'kb-rlist' });
   const draw = () => box.replaceChildren(...list.filter(e => e.deleted).map(e => el('div', { class: 'kb-rrow' },
     el('span', { class: 'nm' }, `${khShortDate(e.date)} · ${khReasonOf(e).name} · ${khMoney(e.amount)}`, el('small', { style: 'display:block;font-weight:400;color:var(--text-2)', text: `hataya: ${khAgo(e.deleted)}` })),
@@ -1097,7 +1115,7 @@ function khEntryForm({ pid, effect = 'gave', entry = null }) {
     if (!entry && typeof teamWorker === 'function' && teamWorker()) {           // team worker: into his Vasooli note, the owner publishes
       Sheet.onClose = null; Sheet.close(); await teamCollect(p, Object.assign({}, r, { name: r.name }), eff === r.effect ? a : -a, date.value); return;
     }
-    let e = entry;
+    let e = entry; if (e && !KH.data.entries.includes(e)) { err.textContent = 'Ye entry is beech doosre phone se hat gayi – form band karke dobara kholein'; return; }
     if (e) { (e.hist = e.hist || []).push({ at: now, amount: e.amount, effect: e.effect, reasonName: e.reasonName, date: e.date, by: workerName() || undefined }); const src = e.src && !e.src.detached && state.files.some(f => f.id === e.src.fileId) ? Object.assign({}, e.src, { lock: 'edit', date: e.src.date || e.date }) : e.src ? Object.assign({}, e.src, { detached: e.src.detached || now }) : null;
       Object.assign(e, { amount: a, effect: eff, flip: false, reason: r.id, reasonName: r.name, date: date.value, mode, note: note.value.trim(), updatedAt: now, src }); }
     else { e = { id: newId('ke_'), partyId: p.id, date: date.value, amount: a, effect: eff, reason: r.id, reasonName: r.name, mode, note: note.value.trim(), src: null, createdAt: now, updatedAt: now, hist: [], msgs: [], by: workerName() || undefined }; KH.data.entries.push(e); }
@@ -1290,7 +1308,7 @@ function khReasonForm(r) {
       el('button', { class: 'btn ok', id: 'khReasonSave', text: 'Save', onclick: async () => {
         const nm = name.value.trim().slice(0, 30); if (!nm) { err.textContent = 'Naam likhein'; return; }
         if (KH.data.reasons.some(x => x !== r && khNorm(x.name) === khNorm(nm))) { err.textContent = 'Ye reason pehle se hai'; return; }
-        if (r) Object.assign(r, { name: nm, effect, color }); else KH.data.reasons.push({ id: newId('kr_'), name: nm, effect, color });
+        const at = new Date().toISOString(); if (r) Object.assign(r, { name: nm, effect, color, updatedAt: at }); else KH.data.reasons.push({ id: newId('kr_'), name: nm, effect, color, updatedAt: at });
         await khSave(); Sheet.close(); toast('✓ Reason save hua');
       } }))));
 }
@@ -1305,7 +1323,7 @@ function khUnknownSheet(it, after) {
     el('button', { class: 'btn ok kf-wide', id: 'khMakeParty', text: `＋ "${khTitleCase(it.label)}" ka naya khata banayein`, onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khPartyForm(null, () => { render(true); khScheduleCount(); if (after) after(); }, { name: khTitleCase(it.label) }), 260); } }),
     sug.length ? el('label', { class: 'lbl', text: 'Ya kya ye inme se koi hai? (doosra naam jud jaayega)' }) : null,
     ...sug.map(p => el('button', { class: 'menu-item', 'data-pid': p.id, onclick: async () => { p.aliases = [...(p.aliases || []), it.label]; p.updatedAt = new Date().toISOString(); await khSave(); toast(`✓ "${it.label}" ab ${p.name} ka doosra naam hai`); done(); } }, khAvatar(p), el('span', {}, p.name, el('span', { class: 'sub', text: khBalanceLine(khBalance(p.id)) })))),
-    !can('khataEdit') ? null : el('button', { class: 'kp-link', id: 'khIgnore', text: 'Ye naam kisi khate ka nahi hai – chhod dein', onclick: async () => { const k = khNorm(it.label); if (!KH.data.ignore.includes(k)) KH.data.ignore.push(k); await khSave(); toast(`"${it.label}" ko khata mein nahi bheja jaayega`); done(); } }),
+    !can('khataEdit') ? null : el('button', { class: 'kp-link', id: 'khIgnore', text: 'Ye naam kisi khate ka nahi hai – chhod dein', onclick: async () => { const k = khNorm(it.label); if (!KH.data.ignore.includes(k)) khSetIgnore([...KH.data.ignore, k]); await khSave(); toast(`"${it.label}" ko khata mein nahi bheja jaayega`); done(); } }),
     el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Band', onclick: () => Sheet.close() }))));
 }
 function khLineSheet(i) {
@@ -1360,7 +1378,7 @@ function khTabSettings(idx = state.sheetIdx) {
 /* ---- settings page helpers ---- */
 function khIgnoreSheet() {
   const box = el('div', {});
-  const draw = () => box.replaceChildren(...(KH.data.ignore.length ? KH.data.ignore.map(k => el('div', { class: 'menu-item' }, el('span', { class: 'ic', text: '🚫' }), el('span', { style: 'flex:1', text: k }), el('button', { class: 'chip', text: 'Hatayein', onclick: async () => { KH.data.ignore = KH.data.ignore.filter(x => x !== k); await khSave(); draw(); } }))) : [el('p', { class: 'msg', text: 'Koi naam chhoda nahi gaya hai.' })]));
+  const draw = () => box.replaceChildren(...(KH.data.ignore.length ? KH.data.ignore.map(k => el('div', { class: 'menu-item' }, el('span', { class: 'ic', text: '🚫' }), el('span', { style: 'flex:1', text: k }), el('button', { class: 'chip', text: 'Hatayein', onclick: async () => { khSetIgnore(KH.data.ignore.filter(x => x !== k)); await khSave(); draw(); } }))) : [el('p', { class: 'msg', text: 'Koi naam chhoda nahi gaya hai.' })]));
   draw();
   Sheet.show(el('div', {}, el('h3', { text: 'Chhode gaye naam' }), el('p', { class: 'msg', text: 'In naamon ki lines khate mein nahi jaati (jaise rent, total, kiraya).' }), box, el('div', { class: 'sheet-actions' }, el('button', { class: 'btn ok', text: 'Theek hai', onclick: () => Sheet.close() }))));
 }
@@ -1379,7 +1397,7 @@ async function khMergeBackup(k) {
   }
   const have = new Set(D.entries.map(e => e.id));
   for (const e of inc.entries) if (!have.has(e.id)) D.entries.push(Object.assign({}, e, { partyId: idMap.get(e.partyId) || e.partyId, reason: rMap.get(e.reason) || e.reason }));
-  for (const x of inc.ignore) if (!D.ignore.includes(x)) D.ignore.push(x);
+  if (inc.ignore.some(x => !D.ignore.includes(x))) khSetIgnore([...D.ignore, ...inc.ignore]);
   for (const [f, t] of Object.entries(inc.pub)) if (!D.pub[f] || D.pub[f] < t) D.pub[f] = t;
   await khSave(); return n;
 }
@@ -1438,13 +1456,12 @@ async function khUndoPublish() {
   if (!ok) return false;
   try { await KhSnap.put(KH.data, 'publish wapas lene se pehle'); } catch (e) { console.error(e); }
   const byId = new Map(KH.data.entries.map(e => [e.id, e]));
-  const drop = new Set();
+  const at = new Date().toISOString();
   for (const op of u.ops.slice().reverse()) {
     const e = byId.get(op.id); if (!e) continue;
-    if (op.t === 'add') drop.add(e.id);
+    if (op.t === 'add') { if (e.deleted) continue; e.deleted = at; e.undone = 1; e.updatedAt = at; if (e.src) e.src = Object.assign({}, e.src, { detached: at }); }
     else { const b = Object.assign({}, op.before); e.hist = (e.hist || []).slice(0, b.histLen); delete b.histLen; Object.assign(e, b, { updatedAt: new Date().toISOString() }); if (op.t === 'rem') delete e.deleted; }
   }
-  KH.data.entries = KH.data.entries.filter(e => !drop.has(e.id));
   if (u.multi) { for (const [f, v] of Object.entries(u.prevPubs || {})) { if (v) KH.data.pub[f] = v; else delete KH.data.pub[f]; } }
   else if (u.prevPub) KH.data.pub[u.fileId] = u.prevPub; else delete KH.data.pub[u.fileId];
   KH.data.lastPub = null;
@@ -1612,7 +1629,7 @@ async function khResetAll() {
     if (mode === 'zero') for (const p of D.parties) { p.opening = 0; p.updatedAt = now; }
     const tombs = [];
     if (keepNotes) for (const e of D.entries) if (e.src && e.src.fileId && !e.src.detached && (!e.deleted || e.src.lock === 'del'))
-      tombs.push({ id: e.id, partyId: e.partyId, date: e.date, amount: e.amount, effect: e.effect, reason: e.reason, reasonName: e.reasonName, src: Object.assign({}, e.src, { lock: 'del', date: e.src.date || e.date }), createdAt: e.createdAt, deleted: e.deleted || now, reset: now });
+      tombs.push({ id: e.id, partyId: e.partyId, date: e.date, amount: e.amount, effect: e.effect, reason: e.reason, reasonName: e.reasonName, src: Object.assign({}, e.src, { lock: 'del', date: e.src.date || e.date }), createdAt: e.createdAt, updatedAt: now, deleted: e.deleted || now, reset: now });
     D.entries = tombs;
     if (mode === 'all') D.parties = [];
     D.lastPub = null; D.pub = {}; D.resetAt = now;
@@ -1633,7 +1650,7 @@ async function khUndoReset(direct) {
   let snap = KH.resetSnap; if (!snap) { try { snap = await Store.get('khata_prereset'); } catch (e) {} }
   if (!snap) { toast('Reset ki copy nahi mili'); return; }
   if (!direct && !(await dialogConfirm({ title: 'Reset wapas lein?', message: 'Reset se pehle ki poori khata book wapas aa jaayegi. Reset ke baad ki entries hat jaayengi.', okText: 'Wapas lein' }))) return;
-  KH.data = khNormalize(JSON.parse(JSON.stringify(snap))); KH.resetSnap = null;
+  const back = khNormalize(JSON.parse(JSON.stringify(snap))), at = new Date().toISOString(); for (const x of [...back.parties, ...back.entries]) x.updatedAt = at; KH.data = back; KH.resetSnap = null;      // newer than the reset, so every phone takes it back
   try { await Store.set('khata_prereset', null); } catch (e) {}
   await khSave(); toast('✓ Khata wapas aa gayi');
 }

@@ -22,6 +22,7 @@ const DOCS = path.join(__dirname, '..', 'docs');
   const until = async (p, fn, arg, ms = 8000) => { const end = Date.now() + ms; for (;;) { try { if (await p.evaluate(fn, arg)) return true; } catch (e) {} if (Date.now() > end) return false; await new Promise(r => setTimeout(r, 150)); } };   // works with async checks too
   const offline = async (p, off) => { p.online = !off; await p.ctx.setOffline(off); mock.setOnline(p, !off); };
 
+  const go = async p => { await p.click('#khPublishGo'); await wait(150); if (await p.$('.sheet.open #khHot')) await p.click('#khPublishGo'); };
   console.log('\n[Team] owner creates the team with existing data');
   const O = await phone('owner');
   await O.evaluate(async () => {
@@ -31,7 +32,7 @@ const DOCS = path.join(__dirname, '..', 'docs');
   });
   await O.evaluate(() => openPage('team')); await O.waitForSelector('#teamCreate'); await O.click('#teamCreate');
   await O.fill('#teamShopName', 'Sharma Kirana'); await O.click('#teamCreateGo');
-  ok(await until(O, () => teamOn() && Team.status === 'ok' && Team.st.notesSent), 'Team created, owner phone in sync');
+  ok(await until(O, () => teamOn() && Team.status === 'ok' && !Team.dirty.kh && !Team.dirty.notes.size), 'Team created, owner phone in sync');
   const shop = await O.evaluate(() => Team.st.shop);
   ok([...mock.docs.keys()].some(k => k.startsWith(`shops/${shop}/notes/`)) && mock.docs.get(`shops/${shop}/kh/meta`) && Object.keys(mock.docs.get(`shops/${shop}/kh/meta`).p).length === 2, 'Notes, parties and entries uploaded');
 
@@ -72,7 +73,7 @@ const DOCS = path.join(__dirname, '..', 'docs');
   await O.evaluate(() => khPublishAll()); await O.waitForSelector('#khPublishGo');
   const card = await O.evaluate(() => { const c = [...document.querySelectorAll('.sheet.open .kp-card')].find(x => /Gopi/.test(x.textContent)); return { lines: [...c.querySelectorAll('.kp-line')].map(l => l.textContent), tot: c.querySelector('.kp-tot').textContent }; });
   ok(card.lines.length === 2 && card.lines.some(l => /Ramu/.test(l)) && card.lines.some(l => /Subhash/.test(l)) && /80/.test(card.tot), 'Gopi card: Ramu’s ₹30 and Subhash’s ₹50 together, total ₹80', card);
-  await O.click('#khPublishGo'); await wait(800); await O.evaluate(() => { if (Sheet.isOpen) Sheet.close(); });
+  await go(O); await wait(800); await O.evaluate(() => { if (Sheet.isOpen) Sheet.close(); });
   ok(await O.evaluate(() => khBalance(khResolve('gopi').id) === 180 && khBalance(khResolve('suri').id) === 70), 'Published: Gopi 100+30+50 = 180, Suri 50+20 = 70');
   ok(await O.evaluate(() => KH.data.entries.filter(e => e.by === 'Ramu').length === 2 && KH.data.entries.filter(e => e.by === 'Subhash').length === 1), 'Each entry remembers who wrote it');
   ok(await O.evaluate(async () => { await khPublishAll(); return !Sheet.isOpen; }), 'Nothing left to publish');
@@ -91,7 +92,7 @@ const DOCS = path.join(__dirname, '..', 'docs');
   await O.evaluate(() => khPublishAll()); await O.waitForSelector('#khPublishGo');
   const vl = await O.evaluate(() => [...document.querySelectorAll('.sheet.open .kp-line')].map(l => l.textContent));
   ok(vl.length === 1 && /Jama/.test(vl[0]) && /500/.test(vl[0]) && /Ramu/.test(vl[0]), 'Owner’s publish list: Gopi Jama ₹500 by Ramu', vl);
-  await O.click('#khPublishGo'); await wait(600); await O.evaluate(() => { if (Sheet.isOpen) Sheet.close(); });
+  await go(O); await wait(600); await O.evaluate(() => { if (Sheet.isOpen) Sheet.close(); });
   ok(await O.evaluate(() => khBalance(khResolve('gopi').id)) === -320 || await O.evaluate(() => khBalance(khResolve('gopi').id)) === 180 - 500, 'Published by owner: Gopi 180 − 500');
   ok(await until(A, () => khBalance(khResolve('gopi').id) === -320, null, 12000), 'Worker sees the new balance');
   await O.evaluate(async u => { await teamSetMember(u, { perms: Object.assign({}, PERM_DEFAULT, { khataView: false }) }); }, await A.evaluate(() => Team.uid));
@@ -110,7 +111,7 @@ const DOCS = path.join(__dirname, '..', 'docs');
   await O.evaluate(() => khPublishAll()); await O.waitForSelector('#khPublishGo');
   const lines2 = await O.evaluate(() => [...document.querySelectorAll('.sheet.open .kp-line')].map(l => l.className.split(' ')[1] + ':' + l.textContent.slice(0, 40)));
   ok(lines2.length === 1 && /^add/.test(lines2[0]), 'Only the new ₹10 is offered (old ₹30 and ₹20 are not changed or removed)', lines2);
-  await O.click('#khPublishGo'); await wait(600); await O.evaluate(() => { if (Sheet.isOpen) Sheet.close(); });
+  await go(O); await wait(600); await O.evaluate(() => { if (Sheet.isOpen) Sheet.close(); });
   ok(await O.evaluate(() => khBalance(khResolve('gopi').id) === -310 && khBalance(khResolve('suri').id) === 70), 'Gopi −320+10, Suri 70 – nothing lost');
 
   console.log('\n[Team] permissions change live');

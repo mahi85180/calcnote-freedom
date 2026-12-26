@@ -4,37 +4,46 @@
    Owner phone  : "Team banayein" → everything (notes, tabs, khata) goes to the
                   shop in the cloud.  For every worker the owner makes a code
                   with that worker's own on/off permissions.
-   Other phones : "Code se judein" → the phone shows the shop's notes + khata,
-                  works offline, and syncs the moment the internet is back.
+   Other phones : "Code se judein" → works offline too, and syncs the moment
+                  the internet is back.
 
    Cloud layout (shops/{S}/…):
-     members/{uid}   role (owner | worker), name, perms, active, lastSeen
-     kh/meta         p.{partyId}, r.{reasonId}, c (khata settings), x (resetAt)
-     kh/e_YYYY_MM_x  e.{entryId}   (entries in 10-day blocks, max ~1 MB a doc)
-     notes/{fileId}  m (title, folder, pin, tab order, deleted), s.{tabId}
-     app/meta        f.{folderId}
-   invites/{CODE}    shop, role, name, perms, active   (one code = one phone)
+     members/{uid}     role (owner | worker), name, perms, active, lastSeen, ver
+     kh/meta           p.{partyId}, r.{reasonId}, c (khata settings), g (ignored names), x (resetAt)
+     kh/names          n.{partyId} only the names – all a worker gets who may not see the khata
+     kh/e_YYYY_MM_x    e.{entryId}   (10-day blocks; when one is full: …_2, …_3)
+     notes/{fileId}    m (title, folder, pin, tab order, deleted), s.{tabId}, own (who wrote it)
+     app/meta          f.{folderId}
+     work/{uid}, cash/{uid}, log/{id}   → staff.js
+   invites/{CODE}      shop, role, name, perms, active, exp   (one code = one phone)
 
-   Every object carries _t (ms, when it was sent).  The newest wins, but a
-   change made on this phone and not yet sent is never thrown away.
+   How nothing gets lost:
+     · What is sent is first compared with what the server has at that moment (a transaction).  If somebody else
+       changed the same thing meanwhile, that change is fetched and joined first, and only then ours is sent.
+     · A change that has not reached the server stays marked as "to send", also after closing the app.
+     · Every note and the khata are sent on their own: one that cannot be sent does not hold up the others.
    ===================================================================== */
 const FB_CONFIG = /*FB_CONFIG*/null;
-const TEAM_SET_KEYS = ['khataShop', 'khataShopPhone', 'khataUpi', 'khataMsg', 'khataLang', 'khataLink', 'khataCard', 'khataLinkBase', 'khataLinkOk', 'khataLinkSms'];
+const TEAM_VER = 50;                                                     // written into the member record: which app this phone runs
+const TEAM_SET_KEYS = ['khataShop', 'khataShopPhone', 'khataUpi', 'khataMsg', 'khataLang', 'khataLink', 'khataCard', 'khataLinkBase', 'khataLinkSms', 'khataLive', 'smsShort'];
+const T_MAX_DOC = 940000, T_SHARD = 400;                                 // Firestore: 1 MiB a document · entries in one block
 const Team = {
   st: null,               // { shop, role, uid, name, shopName, joinedAt }
-  pushed: null,           // what this phone knows the cloud has: hashes
+  pushed: null,           // what this phone knows the cloud has (hashes)
   api: null, uid: '', status: 'off', err: '', online: navigator.onLine,
   member: null, shop: null, members: [], invites: [],
-  applying: 0, timer: null, dirty: { kh: false, notes: new Set(), folders: false, set: false, purge: new Set() },
+  applying: 0, timer: null, dirty: { kh: true, folders: true, notes: new Set() },
+  bad: {}, solo: new Set(), full: new Set(), has: new Map(), lost: {}, gen: 0, since: 0, skew: 0,
   unsubs: [], firstSync: null, lastSync: 0, pending: 0
 };
 const teamOn = () => !!(Team.st && Team.st.shop);
 // a worker never changes the khata itself – the owner publishes.  He can see it (if allowed) and write a collection,
 // which goes into his own "Vasooli" note and reaches the owner's publish list.
-const TEAM_WORKER_OFF = { publish: false, partyAdd: false, partyEdit: false, partyDelete: false, khataEdit: false, undoPublish: false };
+const TEAM_WORKER_OFF = { publish: false, partyAdd: false, partyEdit: false, partyDelete: false, khataEdit: false, undoPublish: false, backup: false };
 const teamWorkerPerms = mp => { const P = Object.assign({}, PERM_DEFAULT, mp || {}, TEAM_WORKER_OFF); P.khataAdd = !mp || mp.collect !== false; return P; };
 const teamOwner = () => teamOn() && Team.st.role === 'owner';
 const teamWorker = () => teamOn() && Team.st.role === 'worker';
+const teamFull = mp => { const P = teamWorkerPerms(mp); return P.khataView !== false && P.khataBalance !== false; };          // sees khata + balances → gets the khata; otherwise only the names
 function teamConfig() {
   if (settings.fbConfig) { try { const c = typeof settings.fbConfig === 'string' ? JSON.parse(settings.fbConfig) : settings.fbConfig; if (c && c.projectId && c.apiKey) return c; } catch (e) {} }
   return FB_CONFIG && FB_CONFIG.projectId ? FB_CONFIG : null;
@@ -47,10 +56,22 @@ function tStable(v) {
   return '{' + Object.keys(v).filter(k => k !== '_t' && v[k] !== undefined).sort().map(k => JSON.stringify(k) + ':' + tStable(v[k])).join(',') + '}';
 }
 function tHash(v) { const s = tStable(v); let h = 0x811c9dc5; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 0x01000193); } return (h >>> 0).toString(36) + s.length.toString(36); }
+const T_DEL = tHash({ _del: 1 }), tGone = r => !!(r && r._del);
+const tRH = r => tGone(r) ? T_DEL : tHash(r);                             // hash of something from the server ("deleted" always looks the same)
 const tClean = o => JSON.parse(JSON.stringify(o));                         // no undefined, no functions
+const tBytes = v => new TextEncoder().encode(JSON.stringify(v === undefined ? null : v)).length;
 const tShard = date => { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(date || ''); if (!m) return 'e_0000_00_a'; const d = +m[3]; return `e_${m[1]}_${m[2]}_${d <= 10 ? 'a' : d <= 20 ? 'b' : 'c'}`; };
+/* when was it last changed by somebody (not: when was it sent) */
+const tEdit = o => tGone(o) ? (+o.at || +o._t || 0) : (Date.parse((o && (o.updatedAt || o.createdAt)) || '') || (o && +o._t) || 0);
+const tNewer = (a, b) => { const x = tEdit(a), y = tEdit(b); return x !== y ? x > y : (+a._t || 0) > (+b._t || 0); };
+/* same object, new content: a form that is open on it keeps working with the real thing */
+const tPut = (cur, o) => { for (const k of Object.keys(cur)) if (!(k in o)) delete cur[k]; return Object.assign(cur, o); };
+const tLimit = (p, ms) => Promise.race([p, new Promise((_, rej) => setTimeout(() => rej(Object.assign(new Error('timeout'), { code: 'timeout' })), ms))]);
+const tNetErr = e => /unavailable|offline|timeout|network|deadline|cancelled|fetch/i.test(String((e && (e.code || '')) + ' ' + ((e && e.message) || e || '')));
+const tPermErr = e => /permission/i.test(String((e && (e.code || '')) + ' ' + ((e && e.message) || '')));
 
-/* ---------------- Firebase adapter (tests swap this for an in-memory one) ---------------- */
+/* ---------------- Firebase adapter (tests swap this for an in-memory one) ----------------
+   fields: [['e', id], …]  – only these parts of a document are written, everything else in it stays */
 const FBAdapter = {
   async load() {
     if (window.FB) return;
@@ -58,39 +79,60 @@ const FBAdapter = {
   },
   async init(cfg) {
     await this.load();
-    const F = window.FB; const app = F.initializeApp(cfg, 'team');
-    let auth; try { auth = F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence] }); } catch (e) { auth = F.getAuth(app); }
-    let db; try { db = F.initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: F.persistentLocalCache({ tabManager: F.persistentSingleTabManager() }) }); }
-    catch (e) { db = F.initializeFirestore(app, { ignoreUndefinedProperties: true }); }
-    this.F = F; this.db = db; this.auth = auth;
+    const F = this.F = window.FB;
+    if (!this.app) {                                                    // a second try after a failed start goes on with what is there
+      const app = F.initializeApp(cfg, 'team');
+      let auth; try { auth = F.initializeAuth(app, { persistence: [F.indexedDBLocalPersistence, F.browserLocalPersistence] }); } catch (e) { auth = F.getAuth(app); }
+      let db; try { db = F.initializeFirestore(app, { ignoreUndefinedProperties: true, localCache: F.persistentLocalCache({ tabManager: F.persistentSingleTabManager() }) }); }
+      catch (e) { db = F.initializeFirestore(app, { ignoreUndefinedProperties: true }); }
+      if (cfg.emulator) { F.connectAuthEmulator(auth, 'http://' + cfg.emulator + ':9099', { disableWarnings: true }); F.connectFirestoreEmulator(db, cfg.emulator, 8080); }     // only for tests
+      this.app = app; this.db = db; this.auth = auth;
+    }
+    const auth = this.auth;
     const uid = await new Promise((res, rej) => {
-      const off = F.onAuthStateChanged(auth, u => { if (u) { off(); res(u.uid); } }, rej);
-      if (!auth.currentUser) F.signInAnonymously(auth).catch(e => { off(); rej(e); });
+      let tried = false;
+      const off = F.onAuthStateChanged(auth, u => { if (u) { off(); res(u.uid); } else if (!tried) { tried = true; F.signInAnonymously(auth).catch(e => { off(); rej(e); }); } }, rej);     // first look whether this phone already has its login
     });
     return uid;
   },
   r(path) { const p = path.split('/'); return p.length % 2 ? this.F.collection(this.db, path) : this.F.doc(this.db, path); },
-  async get(path) { const s = await this.F.getDoc(this.r(path)); return s.exists() ? s.data() : null; },
-  del: () => ({ __del: 1 }),
-  fix(v) { if (v && v.__del) return this.F.deleteField(); if (v && typeof v === 'object' && !Array.isArray(v)) { const o = {}; for (const k in v) o[k] = this.fix(v[k]); return o; } return v; },
-  async batch(ops) {
-    for (let i = 0; i < ops.length; i += 400) {
-      const b = this.F.writeBatch(this.db);
-      for (const op of ops.slice(i, i + 400)) {
-        if (op.t === 'del') b.delete(this.r(op.path));
-        else if (op.fields) b.set(this.r(op.path), this.fix(op.data), { mergeFields: op.fields });
-        else b.set(this.r(op.path), this.fix(op.data), op.merge ? { merge: true } : undefined);
-      }
-      await b.commit();
-    }
+  data(s) { if (!s.exists()) return null; const d = s.data(); for (const k in d) if (d[k] && typeof d[k].toMillis === 'function') d[k] = d[k].toMillis(); return d; },
+  async get(path) { return this.data(await this.F.getDoc(this.r(path))); },
+  async list(path, o = {}) {
+    const F = this.F, q = []; if (o.where) q.push(F.where(o.where[0], o.where[1], o.where[2])); if (o.order) q.push(F.orderBy(o.order, 'desc')); if (o.limit) q.push(F.limit(o.limit));
+    const s = await F.getDocs(q.length ? F.query(this.r(path), ...q) : this.r(path)); return s.docs.map(d => Object.assign({ id: d.id }, this.data(d)));
+  },
+  del: () => ({ __del: 1 }), now: () => ({ __now: 1 }),
+  fix(v) { if (v && v.__del) return this.F.deleteField(); if (v && v.__now) return this.F.serverTimestamp(); if (v && typeof v === 'object' && !Array.isArray(v)) { const o = {}; for (const k in v) o[k] = this.fix(v[k]); return o; } return v; },
+  put(w, op) {
+    if (op.t === 'del') w.delete(this.r(op.path));
+    else if (op.fields) w.set(this.r(op.path), this.fix(op.data), { mergeFields: op.fields.map(f => Array.isArray(f) ? new this.F.FieldPath(...f) : f) });
+    else if (op.merge) w.set(this.r(op.path), this.fix(op.data), { merge: true });
+    else w.set(this.r(op.path), this.fix(op.data));
+  },
+  /* small independent writes (all or nothing); without internet they wait in the phone */
+  async batch(ops) { for (let i = 0; i < ops.length; i += 400) { const b = this.F.writeBatch(this.db); for (const op of ops.slice(i, i + 400)) this.put(b, op); await b.commit(); } },
+  /* read these documents from the server, decide, write – nobody can come in between.  Needs internet. */
+  async tx(paths, build) {
+    await this.F.runTransaction(this.db, async t => {
+      const got = await Promise.all(paths.map(p => t.get(this.r(p)))); const docs = {}; paths.forEach((p, i) => { docs[p] = this.data(got[i]); });
+      for (const op of build(docs) || []) this.put(t, op);
+    });
   },
   watch(path, cb, err, where) {
     const isCol = path.split('/').length % 2 === 1;
     const ref = where ? this.F.query(this.r(path), this.F.where(where[0], where[1], where[2])) : this.r(path);
     return this.F.onSnapshot(ref, { includeMetadataChanges: true }, snap => {
-      if (isCol) cb(snap.docChanges().map(c => ({ id: c.doc.id, data: c.type === 'removed' ? null : c.doc.data() })), snap.metadata);
-      else cb(snap.exists() ? snap.data() : null, snap.metadata);
+      if (isCol) cb(snap.docChanges().map(c => ({ id: c.doc.id, data: c.type === 'removed' ? null : this.data(c.doc) })), snap.metadata);
+      else cb(this.data(snap), snap.metadata);
     }, err);
+  },
+  /* this phone leaves: nothing of the shop stays in its cache, and its login ends */
+  async stop() {
+    const F = this.F, db = this.db, auth = this.auth, app = this.app; if (!db) return; this.db = this.auth = this.app = null;
+    try { await tLimit(F.terminate(db), 5000); await tLimit(F.clearIndexedDbPersistence(db), 5000); } catch (e) { console.error(e); }
+    try { if (auth.currentUser) { try { await tLimit(F.deleteUser(auth.currentUser), 6000); } catch (e) { await F.signOut(auth); } } } catch (e) { console.error(e); }
+    try { await tLimit(F.deleteApp(app), 5000); } catch (e) { console.error(e); location.reload(); }
   }
 };
 
@@ -98,162 +140,232 @@ const FBAdapter = {
 async function teamLoadState() {
   const s = await Store.get('team_state');
   Team.st = s && s.shop ? s : null;
-  Team.pushed = (await Store.get('team_pushed')) || teamEmptyPushed();
+  Team.pushed = Object.assign(teamEmptyPushed(), (await Store.get('team_pushed')) || {});
 }
-const teamEmptyPushed = () => ({ p: {}, r: {}, e: {}, n: {}, f: {}, c: '', x: '' });
+const teamEmptyPushed = () => ({ p: {}, pb: {}, r: {}, e: {}, n: {}, f: {}, nm: {}, nx: '', c: '', x: '', g: '' });
 let teamPushSave = null;
-function teamSavePushed() { clearTimeout(teamPushSave); teamPushSave = setTimeout(() => Store.set('team_pushed', Team.pushed), 400); }
+function teamSavePushed() { clearTimeout(teamPushSave); teamPushSave = setTimeout(() => { if (Team.pushed) Store.set('team_pushed', Team.pushed); }, 400); }
 const teamSaveState = () => Store.set('team_state', Team.st);
-function teamSetStatus(s, err) { Team.status = s; Team.err = err || ''; const b = $('#teamDot'); if (b) b.className = 'team-dot ' + s; teamRefreshPage(); }
-function teamRefreshPage() { $$('#pages .page[data-page="team"]').forEach(pg => renderPage(pg, 'team', true)); }
+function teamSetStatus(s, err) { const ch = Team.status !== s || Team.err !== (err || ''); Team.status = s; Team.err = err || ''; if (!ch) return; const b = $('#teamDot'); if (b) b.className = 'team-dot ' + s; teamRefreshPage(); }
+function teamRefreshPage() { clearTimeout(teamRefreshPage.t); teamRefreshPage.t = setTimeout(() => $$('#pages .page[data-page="team"], #pages .page[data-page="staff"]').forEach(pg => renderPage(pg, pg.dataset.page, true)), 60); }
+/* everything that touches the synced data runs one after the other: what comes in and what goes out never mix */
+function teamDo(fn) { return Team.q = (Team.q || Promise.resolve()).then(fn).catch(e => console.error(e)); }
 
 /* ---------------- start / connect ---------------- */
-async function teamStart() {
-  await teamLoadState();
-  if (!teamOn()) return;
-  teamApplyLocalRole();
-  teamConnect();
-}
+async function teamStart() { await teamLoadState(); if (!teamOn()) return; teamApplyLocalRole(); teamConnect(); }
 async function teamConnect() {
   const cfg = teamConfig(); if (!cfg) { teamSetStatus('err', 'Server set nahi hai'); return false; }
   if (Team.api && Team.uid) return true;
+  if (Team.connecting) return Team.connecting;
   teamSetStatus('connecting');
-  try {
-    Team.api = Team.api || (window.TeamTestAdapter || FBAdapter);
-    Team.uid = await Team.api.init(cfg);
-  } catch (e) { console.error(e); Team.api = null; teamSetStatus('offline', navigator.onLine ? 'Server se jud nahi paaye' : 'Internet nahi hai'); setTimeout(() => { if (teamOn()) teamConnect(); }, 30000); return false; }
-  if (teamOn()) {
-    if (Team.st.uid && Team.st.uid !== Team.uid) { teamSetStatus('err', 'Login badal gaya – dobara code se judein'); return false; }
-    teamListen();
-  }
-  return true;
+  Team.connecting = (async () => {
+    try { const api = window.TeamTestAdapter || FBAdapter; Team.uid = await tLimit(api.init(cfg), 25000); Team.api = api; }
+    catch (e) { console.error(e); Team.api = null; Team.uid = ''; teamSetStatus('offline', navigator.onLine ? 'Server se jud nahi paaye' : 'Internet nahi hai'); setTimeout(() => { if (teamOn()) teamConnect(); }, 30000); return false; }
+    if (teamOn()) {
+      if (Team.st.uid && Team.st.uid !== Team.uid) { teamSetStatus('err', 'Is phone ka login badal gaya – owner se naya code lekar dobara judein'); return false; }
+      teamListen();
+    }
+    return true;
+  })().finally(() => { Team.connecting = null; });
+  return Team.connecting;
 }
-function teamStop() { Team.unsubs.forEach(u => { try { u(); } catch (e) {} }); Team.unsubs = []; }
+function teamStop() { Team.gen++; clearTimeout(Team.relisten); Team.unsubs.forEach(u => { try { u(); } catch (e) {} }); Team.unsubs = []; }
 function teamListen() {
-  teamStop();
-  const S = 'shops/' + Team.st.shop; const api = Team.api;
-  let got = 0; const need = 4; const firstDone = () => { if (++got === need) { Team.lastSync = Date.now(); teamSetStatus('ok'); if (Team.firstSync) { Team.firstSync(); Team.firstSync = null; } teamPushSoon(50); } };
-  const once = () => { let d = false; return () => { if (!d) { d = true; firstDone(); } }; };
-  const meErr = e => { console.error(e); teamSetStatus('err', 'Permission nahi – shayad owner ne hata diya'); };
+  teamStop(); if (!teamOn() || !Team.api) return;
+  const S = 'shops/' + Team.st.shop, api = Team.api, gen = Team.gen, mine = () => gen === Team.gen && teamOn();
+  let got = 0; const need = 4;
+  const once = () => { let d = false; return () => { if (d || !mine()) return; d = true; if (++got !== need) return; Team.lastSync = Date.now(); teamSetStatus('ok'); if (Team.firstSync) { Team.firstSync(); Team.firstSync = null; } teamDo(teamCheckAll).then(() => teamPushSoon(50)); }; };
+  // a listener that breaks off is started again (not: silently dead until the next app start)
+  const broke = (what, hard) => e => { if (!mine()) return; console.error('listen ' + what, e); if (hard) teamSetStatus('err', tPermErr(e) ? 'Permission nahi – shayad owner ne hata diya' : 'Server se data nahi aa raha'); clearTimeout(Team.relisten); Team.relisten = setTimeout(() => { if (mine()) teamListen(); }, hard ? 60000 : 25000); };
+  const on = (path, cb, what, hard, where) => Team.unsubs.push(api.watch(path, (d, meta) => { if (mine()) cb(d, meta); }, broke(what, hard), where));
   const o1 = once(), o2 = once(), o3 = once(), o4 = once();
-  Team.unsubs.push(api.watch(`${S}/members/${Team.uid}`, d => { teamOnMember(d); o1(); }, meErr));
-  Team.unsubs.push(api.watch(S, d => { Team.shop = d; if (d && d.name && Team.st.shopName !== d.name) { Team.st.shopName = d.name; teamSaveState(); } teamApplyLocalRole(); if (Team.notesIn) q(() => teamWorkerCleanup()); o2(); }, meErr));
-  const q = fn => { Team.q = (Team.q || Promise.resolve()).then(fn).catch(e => console.error(e)); };   // one change at a time, in order
+  on(`${S}/members/${Team.uid}`, (d, meta) => { teamOnMember(d, meta); o1(); }, 'member', true);
+  on(S, d => { if (!d) { o2(); return; } Team.shop = d; if (d.name && Team.st.shopName !== d.name) { Team.st.shopName = d.name; teamSaveState(); } teamApplyLocalRole(); if (Team.notesIn) teamDo(teamWorkerCleanup); teamOwnerDuties(); o2(); }, 'shop', true);
+  const khata = (ch, meta) => teamDo(async () => { if (!mine()) return; await teamOnKhata(ch, meta); teamMeta(meta); o3(); });
+  let first = true;
+  const notes = (ch, meta) => teamDo(async () => { if (!mine()) return; await teamOnNotes(ch); if (first && (!meta || !meta.fromCache)) { first = false; Team.notesIn = true; if (teamOwner()) teamOwnerMigrate(ch); else await teamWorkerCleanup(); } teamMeta(meta); o4(); });
   if (teamWorker()) {
-    // a worker phone gets only: its OWN notes, and the list of khata names (for suggestions) – nothing of the owner or other workers
-    let firstNotes = true;
-    Team.khataLive = teamWorkerPerms((Team.member || Team.st.member || {}).perms).khataView !== false;
-    if (Team.khataLive) Team.unsubs.push(api.watch(`${S}/kh`, (ch, meta) => q(async () => { await teamOnKhata(ch); teamMeta(meta); o3(); }), meErr));
-    else Team.unsubs.push(api.watch(`${S}/kh/meta`, (d, meta) => q(async () => { await teamOnKhata([{ id: 'meta', data: d }]); teamMeta(meta); o3(); }), meErr));
-    Team.unsubs.push(api.watch(`${S}/notes`, (ch, meta) => q(async () => { await teamOnNotes(ch); if (firstNotes && (!meta || !meta.fromCache)) { firstNotes = false; Team.notesIn = true; await teamWorkerCleanup(); } teamMeta(meta); o4(); }), meErr, ['own', '==', Team.uid]));
+    // a worker phone gets only: its OWN notes, and the khata only when the owner lets him see it – otherwise just the names
+    Team.khMode = teamFull((Team.member || Team.st.member || {}).perms) ? 'all' : 'names';
+    if (Team.khMode === 'all') on(`${S}/kh`, khata, 'khata', false);
+    else {
+      let old = false;
+      on(`${S}/kh/names`, (d, meta) => { if (d) khata([{ id: 'names', data: d }], meta); else if (!meta || !meta.fromCache) { if (!old && (!Team.shop || (Team.shop.minVer || 0) < TEAM_VER)) { old = true; on(`${S}/kh/meta`, (m, mt) => khata([{ id: 'meta', data: m }], mt), 'names', false); } else o3(); } }, 'names', false);
+    }
+    on(`${S}/notes`, notes, 'notes', false, ['own', '==', Team.uid]);
   } else {
-    let firstNotes = true;
-    Team.unsubs.push(api.watch(`${S}/app`, ch => q(() => teamOnApp(ch)), () => {}));
-    Team.unsubs.push(api.watch(`${S}/kh`, (ch, meta) => q(async () => { await teamOnKhata(ch); teamMeta(meta); o3(); }), meErr));
-    Team.unsubs.push(api.watch(`${S}/notes`, (ch, meta) => q(async () => { await teamOnNotes(ch); if (firstNotes && (!meta || !meta.fromCache)) { firstNotes = false; teamOwnerMigrate(ch); } teamMeta(meta); o4(); }), meErr));
+    Team.khMode = 'all';
+    on(`${S}/app`, ch => teamDo(() => teamOnApp(ch)), 'app', false);
+    on(`${S}/kh`, khata, 'khata', false);
+    on(`${S}/notes`, notes, 'notes', false);
+    Team.members = []; Team.invites = [];
+    on(`${S}/members`, ch => { for (const c of ch) { Team.members = Team.members.filter(m => m.uid !== c.id); if (c.data) Team.members.push(Object.assign({ uid: c.id }, c.data)); } teamOwnerDuties(); teamRefreshPage(); }, 'members', false);
+    on(`${S}/codes`, ch => { for (const c of ch) { Team.invites = Team.invites.filter(m => m.code !== c.id); if (c.data) Team.invites.push(Object.assign({ code: c.id }, c.data)); } teamRefreshPage(); }, 'codes', false);
   }
-  if (teamOwner()) {
-    Team.unsubs.push(api.watch(`${S}/members`, ch => { for (const c of ch) { Team.members = Team.members.filter(m => m.uid !== c.id); if (c.data) Team.members.push(Object.assign({ uid: c.id }, c.data)); } teamRefreshPage(); }, () => {}));
-    Team.unsubs.push(api.watch('shops/' + Team.st.shop + '/codes', ch => { for (const c of ch) { Team.invites = Team.invites.filter(m => m.code !== c.id); if (c.data) Team.invites.push(Object.assign({ code: c.id }, c.data)); } teamRefreshPage(); }, () => {}));
-  }
-  teamSeen();
+  if (typeof staffListen === 'function') staffListen(S, on);
+  teamSeen(true);
 }
-function teamMeta(meta) { if (!meta) return; Team.pending = meta.hasPendingWrites ? 1 : 0; if (!meta.fromCache) Team.lastSync = Date.now(); const s = Team.status; if (s === 'ok' || s === 'offline') teamSetStatus(meta.fromCache && !navigator.onLine ? 'offline' : 'ok'); }
-async function teamSeen() {
-  if (!Team.api || !teamOn()) return; const last = +LS.get('cnf_tseen', '0') || 0; if (Date.now() - last < 10 * 60000) return; LS.set('cnf_tseen', String(Date.now()));
-  try { await Team.api.batch([{ path: `shops/${Team.st.shop}/members/${Team.uid}`, data: { lastSeen: Date.now(), device: navigator.userAgent.slice(0, 80) }, fields: ['lastSeen', 'device'] }]); } catch (e) {}
+function teamMeta(meta) { if (!meta) return; if (!meta.fromCache) Team.lastSync = Date.now(); const s = Team.status; if (s === 'ok' || s === 'offline') teamSetStatus(meta.fromCache && !navigator.onLine ? 'offline' : 'ok', meta.fromCache && !navigator.onLine ? Team.err : ''); }
+/* "this phone was here", its app version, and how far its clock is off */
+async function teamSeen(force) {
+  if (!Team.api || !teamOn() || !navigator.onLine) return; const last = +LS.get('cnf_tseen', '0') || 0; if (!force && Date.now() - last < 10 * 60000) return; LS.set('cnf_tseen', String(Date.now()));
+  const at = Date.now(), base = { lastSeen: at, device: navigator.userAgent.slice(0, 80), ver: TEAM_VER }, path = `shops/${Team.st.shop}/members/${Team.uid}`;
+  try { Team.seen = { at }; await tLimit(Team.api.batch([{ path, data: Object.assign({ srv: Team.api.now() }, base), fields: ['lastSeen', 'device', 'ver', 'srv'] }]), 20000); if (Team.seen && Team.seen.at === at) { Team.seen.took = Date.now() - at; teamClock(Team.member); } }
+  catch (e) { if (tPermErr(e)) { try { await Team.api.batch([{ path, data: base, fields: ['lastSeen', 'device'] }]); } catch (x) {} } }
 }
+function teamClock(d) { const s = Team.seen; if (!d || !s || s.took === undefined || s.took > 15000 || d.lastSeen !== s.at || !d.srv) return; const off = d.srv - s.at - s.took / 2; Team.skew = Math.abs(off) > 90000 ? Math.round(off) : 0; if (Team.skew) teamRefreshPage(); }
 
 /* the role decides what this phone may do: a worker phone is always in worker mode with the owner's switches */
 function teamApplyLocalRole() {
-  if (!teamOn()) return;
-  if (teamWorker()) {
-    const m = Team.member || Team.st.member || {};
-    const perms = teamWorkerPerms(m.perms);
-    const sh = Team.shop || {};
-    const ch = settings.workerOn !== true || JSON.stringify(settings.workerPerms) !== JSON.stringify(perms) || settings.workerName !== (m.name || Team.st.name) || (sh.ownerHash && settings.ownerHash !== sh.ownerHash);
-    if (ch) {
-      settings.workerOn = true; settings.workerPerms = perms; settings.khataMarks = false; settings.workerName = m.name || Team.st.name || 'Worker';
-      if (sh.ownerHash) { settings.ownerHash = sh.ownerHash; settings.ownerSalt = sh.ownerSalt || ''; settings.ownerRec = sh.ownerRec || ''; }
-      const sawKhata = Team.khataLive; Team.khataLive = perms.khataView !== false;
-      if (!Team.khataLive && KH.data) { KH.data.entries = []; Team.pushed.e = {}; teamSavePushed(); khSave(); }   // not allowed any more → gone from this phone
-      persistSettings(); try { applyWorker(); snapshotProtected(); } catch (e) {}   // new switches apply to the open note at once
-      if (sawKhata !== undefined && sawKhata !== Team.khataLive && Team.uid) setTimeout(teamListen, 50);
-    }
+  if (!teamWorker()) return;
+  const m = Team.member || Team.st.member || {}; const perms = teamWorkerPerms(m.perms), nm = m.name || Team.st.name || 'Worker';
+  if (settings.workerOn !== true || JSON.stringify(settings.workerPerms) !== JSON.stringify(perms) || settings.workerName !== nm || settings.ownerHash) {
+    settings.workerOn = true; settings.workerPerms = perms; settings.khataMarks = false; settings.workerName = nm;
+    settings.ownerHash = settings.ownerSalt = settings.ownerRec = ''; W.owner = false;       // the owner's PIN is never kept on a worker's phone (it could be worked out there)
+    persistSettings(); try { applyWorker(); snapshotProtected(); Guard.secure(); } catch (e) { console.error(e); }   // new switches apply to the open note at once
+  }
+  const mode = teamFull(m.perms) ? 'all' : 'names';
+  if (Team.khMode && Team.khMode !== mode) {                          // khata switched on / off by the owner
+    Team.khMode = mode;
+    teamDo(async () => { if (mode === 'names') await teamForgetKhata(); if (Team.uid) teamListen(); });
   }
 }
-function teamOnMember(d) {
-  Team.member = d;
+/* not allowed (any more) → gone from this phone, not just hidden */
+async function teamForgetKhata() { await khLoad(); Team.nameSig = ''; KH.data.entries = []; KH.data.parties = []; KH.data.bin = []; KH.data.lastPub = null; Object.assign(Team.pushed, { p: {}, pb: {}, e: {}, r: {} }); teamSavePushed(); Team.applying++; const s = khSave(); Team.applying--; await s; }
+function teamOnMember(d, meta) {
+  if (!d && (!meta || meta.fromCache)) return;                        // not known yet (started without internet) is not "removed"
   if (!d || d.active === false) {
-    if (teamOn() && Team.status !== 'connecting') { toast('Is phone ko team se hata diya gaya hai', 6000); teamLeaveLocal(true); }
+    if (meta && meta.fromCache) return;
+    if (teamOn() && !Team.leaving) { toast('Is phone ko team se hata diya gaya hai', 6000); teamLeaveLocal(true); }
     return;
   }
+  Team.member = d; teamClock(d);
   Team.st.member = { name: d.name, perms: d.perms, role: d.role }; teamSaveState();
-  if (d.role && d.role !== Team.st.role) { Team.st.role = d.role; teamSaveState(); }
+  if (d.role && d.role !== Team.st.role) { Team.st.role = d.role; teamSaveState(); setTimeout(teamListen, 50); }
   teamApplyLocalRole(); teamRefreshPage();
+}
+/* owner phone, when every phone runs the new app: the server gets stricter, and the owner PIN is taken off it */
+function teamOwnerDuties() {
+  if (!teamOwner() || !Team.shop || !Team.members.length || !navigator.onLine) return; const act = Team.members.filter(m => m.active !== false); const path = 'shops/' + Team.st.shop, sh = Team.shop;
+  if (!act.length || !act.every(m => (m.ver || 0) >= TEAM_VER)) return; const D = {}, f = [];
+  if ((sh.minVer || 0) < TEAM_VER) { D.minVer = TEAM_VER; f.push('minVer'); }
+  for (const k of ['ownerHash', 'ownerSalt', 'ownerRec']) if (sh[k] !== undefined) { D[k] = Team.api.del(); f.push(k); }
+  if (!f.length || (Team.dutyAt && Date.now() - Team.dutyAt < 60000)) return; Team.dutyAt = Date.now();
+  Team.api.batch([{ path, data: D, fields: f }]).catch(e => console.error(e));
 }
 
 /* ---------------- incoming: khata ---------------- */
-function teamTakeRemote(remote, loc, pushedHash) {
-  // newest wins; a local change not yet sent wins only when it is newer
-  if (!loc) return true;
-  const locDirty = tHash(loc) !== pushedHash;
-  if (!locDirty) return true;
-  const lt = loc._t || Date.parse(loc.updatedAt || loc.createdAt || 0) || 0;
-  return (remote._t || 0) >= lt;
+/* two phones changed the same customer: field by field, each keeps what it changed */
+function teamJoinParty(base, mine, theirs) {
+  const late = tNewer(mine, theirs); if (!base) return tClean(late ? mine : theirs);
+  const out = tClean(theirs);
+  for (const k of new Set([...Object.keys(mine), ...Object.keys(theirs)])) {
+    if (k === '_t' || k === 'updatedAt') continue; const b = tStable(base[k]), m = tStable(mine[k]), t = tStable(theirs[k]); if (m === b || m === t) continue;
+    if (k === 'aliases') { const B = base.aliases || [], M = mine.aliases || []; const list = (theirs.aliases || []).filter(a => M.includes(a) || !B.includes(a)); for (const a of M) if (!B.includes(a) && !list.includes(a)) list.push(a); out.aliases = list; continue; }
+    if (t === b || late) { if (mine[k] === undefined) delete out[k]; else out[k] = tClean(mine[k]); }
+  }
+  if (late) out.updatedAt = mine.updatedAt; return out;
 }
-async function teamOnKhata(changes) {
-  await khLoad(); const D = KH.data; const P = Team.pushed; let touched = false;
+/* "message sent" marks of both phones are kept */
+function teamJoinMsgs(a, b) { const A = (a && a.msgs) || [], B = (b && b.msgs) || []; if (!A.length || tStable(A) === tStable(B)) return B; const seen = new Set(), out = []; for (const m of [...B, ...A]) { const k = m.at + '|' + m.ch; if (!seen.has(k)) { seen.add(k); out.push(m); } } return out.sort((x, y) => String(x.at).localeCompare(String(y.at))).slice(-20); }
+function teamTakeSettings(c) {
+  let ch = false; for (const k of TEAM_SET_KEYS) if (k in c && settings[k] !== c[k] && typeof c[k] === typeof DEFAULTS[k]) { settings[k] = c[k]; ch = true; }
+  if (ch) { persistSettings(); refreshOpenPage(); } return ch;
+}
+async function teamOnKhata(changes, info) {
+  await khLoad(); const D = KH.data, P = Team.pushed, owner = teamOwner(); let touched = false, again = false;
+  const pi = new Map(D.parties.map(p => [p.id, p])), goneP = [], goneE = new Set(), newP = [], newE = []; let ei = null;
+  for (const c of changes) if (c.data && /^e_/.test(c.id)) Team.has.set(c.id, new Set(Object.keys(c.data.e || {}))); else if (!c.data) Team.has.delete(c.id);
   for (const c of changes) {
     const d = c.data; if (!d) continue;
+    if (Team.khMode === 'names') { if (c.id === 'names' || c.id === 'meta') touched = teamTakeNames(c.id, d) || touched; continue; }
     if (c.id === 'meta') {
       for (const [id, r] of Object.entries(d.p || {})) {
-        const h = tHash(r); if (P.p[id] === h) continue;
-        const i = D.parties.findIndex(x => x.id === id); const loc = i >= 0 ? D.parties[i] : null;
-        if (!teamTakeRemote(r, loc, P.p[id])) { P.p[id] = h; continue; }
-        if (r._del) { if (i >= 0) D.parties.splice(i, 1); } else { const o = tClean(r); if (i >= 0) D.parties[i] = o; else D.parties.push(o); }
-        P.p[id] = h; touched = true;
+        const h = tRH(r); if (P.p[id] === h) { if (!P.pb[id] && !tGone(r)) { P.pb[id] = tClean(r); delete P.pb[id]._t; } continue; } const loc = pi.get(id), known = P.p[id]; P.p[id] = h;
+        if (tGone(r)) { delete P.pb[id]; if (!loc) continue; if (known !== undefined && tHash(loc) !== known && tNewer(loc, r)) { again = true; continue; } goneP.push([id, r, loc]); continue; }
+        const base = P.pb[id]; P.pb[id] = tClean(r); delete P.pb[id]._t;
+        if (!loc) { const o = tClean(r); pi.set(id, o); newP.push(o); touched = true; continue; }
+        const lh = tHash(loc); if (lh === h) { loc._t = r._t; continue; }
+        if (!owner || lh === known) { tPut(loc, tClean(r)); touched = true; continue; }
+        const j = teamJoinParty(base, loc, r); tPut(loc, j); touched = true; if (tHash(loc) !== h) again = true;
       }
       for (const [id, r] of Object.entries(d.r || {})) {
-        const h = tHash(r); if (P.r[id] === h) continue;
-        const i = D.reasons.findIndex(x => x.id === id); const loc = i >= 0 ? D.reasons[i] : null;
-        if (!teamTakeRemote(r, loc, P.r[id])) { P.r[id] = h; continue; }
-        if (r._del) { if (i >= 0) D.reasons.splice(i, 1); } else { const o = tClean(r); if (i >= 0) D.reasons[i] = o; else D.reasons.push(o); }
-        P.r[id] = h; touched = true;
+        const h = tRH(r); if (P.r[id] === h) continue; const known = P.r[id]; P.r[id] = h; const i = D.reasons.findIndex(x => x.id === id), loc = i >= 0 ? D.reasons[i] : null;
+        if (tGone(r)) { if (loc) { if (known !== undefined && tHash(loc) !== known && tNewer(loc, r)) again = true; else if (D.reasons.length > 1) { D.reasons.splice(i, 1); touched = true; } } continue; }
+        if (!loc) { D.reasons.push(tClean(r)); touched = true; continue; }
+        const lh = tHash(loc); if (lh === h) continue; if (owner && known !== undefined && lh !== known && tNewer(loc, r)) { again = true; continue; }
+        tPut(loc, tClean(r)); touched = true;
       }
-      if (d.c && tHash(d.c) !== P.c) {
-        P.c = tHash(d.c);
-        if (!teamOwner()) { let ch = false; for (const k of TEAM_SET_KEYS) if (k in d.c && settings[k] !== d.c[k]) { settings[k] = d.c[k]; ch = true; } if (ch) persistSettings(); }
-      }
-      if (d.x && tHash(d.x) !== P.x) { P.x = tHash(d.x); if (d.x.resetAt && d.x.resetAt !== D.resetAt) { D.resetAt = d.x.resetAt; D.lastPub = null; touched = true; } }
+      if (d.c) teamOnSettings(d.c) && (again = true);
+      if (d.g && tHash(d.g) !== P.g) { P.g = tHash(d.g); const rt = +d.g._at || 0; if (!owner || rt > (D.ignoreAt || 0)) { D.ignore = (d.g.l || []).slice(); D.ignoreAt = rt; touched = true; } else if (rt < (D.ignoreAt || 0)) again = true; else { const all = [...new Set([...(d.g.l || []), ...D.ignore])]; if (all.length !== D.ignore.length) { D.ignore = all; touched = true; } if (all.length !== (d.g.l || []).length) again = true; } }
+      if (d.x && tHash(d.x) !== P.x) { P.x = tHash(d.x); if (d.x.resetAt && d.x.resetAt > (D.resetAt || '')) { D.resetAt = d.x.resetAt; D.lastPub = null; touched = true; } }
       continue;
     }
     if (!/^e_/.test(c.id)) continue;
-    const byId = new Map(D.entries.map((e, i) => [e.id, i]));
+    if (!ei) ei = new Map(D.entries.map(e => [e.id, e]));
     for (const [id, r] of Object.entries(d.e || {})) {
-      const h = tHash(r); const pe = P.e[id]; if (pe && pe[0] === h) continue;
-      const i = byId.has(id) ? byId.get(id) : -1; const loc = i >= 0 ? D.entries[i] : null;
-      if (!teamTakeRemote(r, loc, pe && pe[0])) { P.e[id] = [h, c.id]; continue; }
-      if (r._del) { if (i >= 0) { D.entries.splice(i, 1); byId.clear(); D.entries.forEach((e, j) => byId.set(e.id, j)); } }
-      else { const o = tClean(r); if (i >= 0) D.entries[i] = o; else { byId.set(id, D.entries.length); D.entries.push(o); } }
-      P.e[id] = [h, c.id]; touched = true;
+      const h = tRH(r), pe = P.e[id]; if (pe && pe[0] === h) { if (pe[1] === c.id) continue; if (h === T_DEL) continue; }
+      const loc = ei.get(id), t = tEdit(r);
+      if (!loc) {
+        if (tGone(r)) { if (!pe || pe[1] === c.id) P.e[id] = [h, c.id, t]; continue; }
+        if (pe && pe[1] !== c.id && t <= (pe[2] || 0)) continue;      // an old copy left behind in another block: it was deleted / moved since
+        const o = tClean(r); ei.set(id, o); newE.push(o); P.e[id] = [h, c.id, t]; touched = true; continue;
+      }
+      const lh = tHash(loc), clean = !owner || (pe && lh === pe[0]);
+      const twice = pe && pe[1] !== c.id && Team.has.has(pe[1]) && Team.has.get(pe[1]).has(id);       // the same entry stands in two blocks (moved by a phone that was offline): the later one counts
+      if (lh === h) { if (!twice || !pe) P.e[id] = [h, c.id, t]; loc._t = r._t; continue; }
+      if (twice && !tNewer(r, loc)) continue;
+      if (!clean && !twice && tNewer(loc, r)) { P.e[id] = [h, c.id, t]; again = true; continue; }       // changed here later than there: ours goes out next
+      P.e[id] = [h, c.id, t]; touched = true;
+      if (tGone(r)) { goneE.add(id); continue; }
+      const o = tClean(r), msgs = owner ? teamJoinMsgs(loc, r) : o.msgs; tPut(loc, o); if (msgs && msgs.length) loc.msgs = msgs; if (tHash(loc) !== h) again = true;
     }
   }
+  if (newP.length) D.parties.push(...newP); if (newE.length) for (const e of newE) D.entries.push(e);
+  if (goneE.size) D.entries = D.entries.filter(e => !goneE.has(e.id));
+  if (goneP.length) {
+    const live = new Set(D.entries.filter(e => !e.deleted).map(e => e.partyId)); const drop = new Set();
+    for (const [id, r, loc] of goneP) {
+      if (owner && live.has(id)) { loc.updatedAt = new Date().toISOString(); again = true; continue; }      // deleted there, but an entry was added here meanwhile: the khata stays, money is never left without a name
+      drop.add(id); khBin(loc, tEdit(r));
+    }
+    if (drop.size) { D.parties = D.parties.filter(p => !drop.has(p.id)); touched = true; }
+  }
+  if (owner && touched && !(info && info.fromCache) && khAdopt()) again = true;
   teamSavePushed();
-  if (touched) { Team.applying++; try { await khSave(); } finally { Team.applying--; } }
+  if (touched) { Team.applying++; const sv = khSave(); Team.applying--; await sv; }
+  if (again) { Team.dirty.kh = true; teamPushSoon(); }
+}
+/* shop name, UPI, message format …: the same on every phone of the owner; the last change counts.  true = ours is newer */
+function teamOnSettings(c) {
+  const P = Team.pushed, h = tHash(c); if (h === P.c) return false; P.c = h;
+  if (!teamOwner()) { teamTakeSettings(c); return false; }
+  const rt = +c._at || 0, lt = teamSettings()._at;
+  if (rt > lt || (rt === lt && rt && h > tHash(teamSettings()))) { teamTakeSettings(c); settings.teamSetAt = rt; persistSettings(); return tHash(teamSettings()) !== h; }
+  if (!rt) { let ch = false; for (const k of TEAM_SET_KEYS) if (!settings[k] && c[k] && typeof c[k] === typeof DEFAULTS[k]) { settings[k] = c[k]; ch = true; } if (ch) persistSettings(); }       // written by the older app: only fill what is empty here
+  return true;
+}
+const teamSettings = () => { const c = { _at: +settings.teamSetAt || (Team.shop && Team.shop.creator === Team.uid ? 2 : 1) }; for (const k of TEAM_SET_KEYS) if (settings[k] !== undefined) c[k] = settings[k]; return c; };
+/* a worker without khata permission: names (for writing), reasons – no phone numbers, no amounts */
+const teamNameOf = p => ({ n: p.name, a: (p.aliases || []).slice(0, 20), t: p.type === 'supplier' ? 's' : 'c' });
+function teamTakeNames(doc, d) {
+  const D = KH.data; const src = doc === 'names' ? Object.entries(d.n || {}).map(([id, x]) => [id, x]) : Object.entries(d.p || {}).filter(x => !tGone(x[1])).map(([id, p]) => [id, teamNameOf(p)]);
+  const old = new Map(D.parties.map(p => [p.id, p])); const sig = tHash([src, d.r || 0]); if (d.c) { const h = tHash(d.c); if (h !== Team.pushed.c) { Team.pushed.c = h; teamTakeSettings(d.c); } }
+  if (Team.nameSig === sig && !D.entries.length) return false; Team.nameSig = sig;
+  D.parties = src.map(([id, x]) => { const p = old.get(id) || { id }; return tPut(p, { id, name: x.n, aliases: x.a || [], type: x.t === 's' ? 'supplier' : 'customer', phone: '', opening: 0 }); });
+  D.entries = []; const rs = Object.values(d.r || {}).filter(r => r && r.id && r.name && !tGone(r)); if (rs.length) D.reasons = tClean(rs); return true;
 }
 function teamOnApp(changes) {
   for (const c of changes) {
     if (c.id !== 'meta' || !c.data) continue; let touched = false; const P = Team.pushed;
     for (const [id, r] of Object.entries(c.data.f || {})) {
-      const h = tHash(r); if (P.f[id] === h) continue;
-      const i = state.folders.findIndex(x => x.id === id); const loc = i >= 0 ? state.folders[i] : null;
-      if (!teamTakeRemote(r, loc, P.f[id])) { P.f[id] = h; continue; }
-      if (r._del) { if (i >= 0) state.folders.splice(i, 1); } else { const o = tClean(r); if (i >= 0) state.folders[i] = o; else state.folders.push(o); }
-      P.f[id] = h; touched = true;
+      const h = tRH(r); if (P.f[id] === h) continue; const known = P.f[id]; P.f[id] = h;
+      const i = state.folders.findIndex(x => x.id === id), loc = i >= 0 ? state.folders[i] : null;
+      if (loc && known !== undefined && tHash(loc) !== known && tNewer(loc, r)) { Team.dirty.folders = true; continue; }
+      if (tGone(r)) { if (i >= 0) { state.folders.splice(i, 1); touched = true; } } else if (loc) { if (tHash(loc) !== h) { tPut(loc, tClean(r)); touched = true; } } else { state.folders.push(tClean(r)); touched = true; }
     }
     teamSavePushed();
-    if (touched) { Team.applying++; saveFolders().finally(() => Team.applying--); renderFileList(); }
+    if (touched) { Team.applying++; const s = saveFolders(); Team.applying--; s.catch(() => {}); renderFileList(); }
   }
 }
 
@@ -261,77 +373,105 @@ function teamOnApp(changes) {
 const teamSheetObj = sh => ({ name: sh.name, color: sh.color || '', text: (sh.rows || []).map(r => (r && r.text) || '').join('\n'), total: sh.totalSettings || null, khata: sh.khata || null });
 const teamSheetNorm = r => r._del ? { _del: 1 } : { name: r.name || '', color: r.color || '', text: String(r.text || ''), total: r.total || null, khata: r.khata || null };   // what the hash is taken of (not who / when)
 const teamNoteMeta = (rec, m) => ({ title: rec.title || '', folder: rec.folder || '', pinned: !!(m ? m.pinned : rec.pinned), createdAt: rec.createdAt || '', order: (rec.sheets || []).map(s => s.id), deletedAt: (m && m.deletedAt) || null });
-function teamTyping(id) { return id === state.fileId && (state.dirty || saveTimer || (document.activeElement === ED && Date.now() - (state.lastInput || 0) < 4000)); }
+const teamSheetsOf = rec => Array.isArray(rec.sheets) && rec.sheets.length ? rec.sheets : [{ id: 'sh_1', name: 'Sheet 1', rows: rec.rows || [], totalSettings: rec.totalSettings }];
+function teamTyping(id) { return id === state.fileId && (state.dirty || !!saveTimer || (document.activeElement === ED && Date.now() - (state.lastInput || 0) < 4000)); }
+/* the state both phones started from – kept per note, needed to join two changes */
+const teamBases = new Map();
+async function teamBase(id) {
+  if (teamBases.has(id)) return teamBases.get(id);
+  let b = await Store.get('tb_' + id); const pn = Team.pushed.n[id];
+  if (!b) { b = { s: {}, m: null }; if (pn && pn.b) for (const [sid, t] of Object.entries(pn.b)) b.s[sid] = { text: String(t || '') }; }      // from the older app: only the texts
+  if (pn && pn.b) { delete pn.b; await Store.set('tb_' + id, b); teamSavePushed(); }
+  if (teamBases.size > 60) teamBases.delete(teamBases.keys().next().value); teamBases.set(id, b); return b;
+}
+const teamSaveBase = (id, b) => { teamBases.set(id, b); return Store.set('tb_' + id, b); };
+/* has this phone something in the note that the server does not have yet? */
+function teamNoteUnsent(rec, pn) { return teamSheetsOf(rec).some(s => { const o = teamSheetObj(s); return o.text.trim() && tHash(teamSheetNorm(o)) !== (pn.s || {})[s.id]; }); }
+/* reading, joining and writing a note is one step: saving, opening or renaming waits until it is done */
+function noteLock(fn) { let out; const p = saveChain.then(async () => { for (let i = 0; openFile.busy && i < 300; i++) await new Promise(r => setTimeout(r, 15)); out = await fn(); }); saveChain = p.catch(e => console.error(e)); return p.then(() => out); }
 async function teamOnNotes(changes) {
-  if (teamOwner()) await khLoad();
-  const P = Team.pushed; let listChanged = false;
+  if (teamOwner()) await khLoad(); let listCh = false, reopen = false;
   for (const c of changes) {
-    const id = c.id; const pn = P.n[id] || (P.n[id] = { m: '', s: {} });
-    if (!c.data) {                                                    // deleted for good on another phone
-      if (pn.gone) continue; pn.gone = 1;
-      state.files = state.files.filter(f => f.id !== id); state.trash = state.trash.filter(f => f.id !== id);
-      Team.applying++; try { await Store.remove(id); await saveTrash(); await saveFileList(); } finally { Team.applying--; }
-      if (state.fileId === id) await teamOpenSomething();
-      continue;
-    }
-    const d = c.data; const m = d.m || {}; const sheets = d.s || {};
-    let rec = await Store.get(id); const meta = state.files.find(f => f.id === id) || state.trash.find(f => f.id === id);
-    const isNew = !rec;
-    rec = rec || { id, title: m.title || '', folder: m.folder || '', createdAt: m.createdAt || '', sheets: [] };   // never invent a date here: every phone must compute the same
-    let changed = isNew, deferred = false, rewrote = 0, maxT = 0; const merged = [];
-    // tabs
-    const locSheets = Array.isArray(rec.sheets) && rec.sheets.length ? rec.sheets : (rec.rows ? [{ id: 'sh_1', name: 'Sheet 1', rows: rec.rows, totalSettings: rec.totalSettings }] : []);
-    const byId = new Map(locSheets.map(s => [s.id, s]));
-    for (const [sid, r] of Object.entries(sheets)) {
-      const h = tHash(teamSheetNorm(r)); if (pn.s[sid] === h) continue;
-      const loc = byId.get(sid); const locObj = loc ? teamSheetObj(loc) : null;
-      const locDirty = loc && tHash(teamSheetNorm(locObj)) !== pn.s[sid];
-      let text = String(r.text || '');
-      if (locDirty && !r._del) {
-        // both phones changed this tab: keep every line of both (3-way merge on lines), never throw one side away
-        if (teamTyping(id)) { teamDefer(c); deferred = true; break; }
-        const base = (pn.b || {})[sid]; text = teamMerge3(base == null ? '' : base, locObj.text, text);
-        if (text !== locObj.text && text !== String(r.text || '')) merged.push(r.by || 'Doosre phone');
-      } else if (locDirty && r._del) { pn.s[sid] = h; continue; }          // tab deleted there, changed here → keep it here
-      // the other phone cleared this tab and wrote a new one → the old published entries stay as they are (owner phone)
-      if (loc && !r._del && teamOwner()) { const det = khDetectRewrite(id, sid, locObj.text, text); if (det) { rewrote += det.list.length; } }
-      if (r._del) byId.delete(sid);
-      else byId.set(sid, { id: sid, name: r.name || 'Sheet', color: r.color || '', rows: text.split('\n').map((t, i) => ({ id: 'row_' + (i + 1), text: t })), totalSettings: r.total || null, khata: r.khata || undefined });
-      pn.s[sid] = h; (pn.b = pn.b || {})[sid] = String(r.text || ''); changed = true; maxT = Math.max(maxT, r._t || Date.now());
-    }
-    if (deferred) continue;
-    if (rewrote) { await khSave(); }
-    if (merged.length) toast(`${merged[0]} ne bhi isi tab mein likha tha – dono ki saari lines rakh li gayi hain`, 6000);
-    if (d.own && (rec.own !== d.own || rec.ownName !== d.ownName)) { rec.own = d.own; rec.ownName = d.ownName || ''; pn.o = d.own; changed = true; }
-    const mh = tHash(m); let metaCh = false;
-    if (pn.m !== mh) {
-      const locM = teamNoteMeta(rec, meta);
-      if (isNew || tHash(locM) === pn.m || (m._t || 0) >= (Date.parse(rec.updatedAt) || 0)) { metaCh = true; changed = true; }
-      pn.m = mh;
-    }
-    if (!changed) continue;
-    const order = metaCh && Array.isArray(m.order) ? m.order : locSheets.map(s => s.id);
-    const out = order.filter(s => byId.has(s)).map(s => byId.get(s)); for (const [s, v] of byId) if (!order.includes(s)) out.push(v);
-    if (!out.length) continue;
-    rec.sheets = out; rec.rows = out[0].rows; rec.totalSettings = out[0].totalSettings;
-    if (metaCh) { rec.title = m.title || ''; rec.folder = m.folder || ''; rec.pinned = !!m.pinned; if (m.createdAt) rec.createdAt = m.createdAt; }
-    rec.updatedAt = new Date(Math.max(maxT, metaCh ? (m._t || 0) : 0) || Date.now()).toISOString();
-    Team.applying++;
-    try {
-      await Store.set(id, rec);
-      const mm = metaOf(Object.assign({}, rec, { lines: out.reduce((a, s) => a + s.rows.filter(r => r.text.trim()).length, 0), tabs: out.length }));
-      state.files = state.files.filter(f => f.id !== id); state.trash = state.trash.filter(f => f.id !== id);
-      if (metaCh && m.deletedAt) { mm.deletedAt = m.deletedAt; state.trash.unshift(mm); } else state.files.unshift(mm);
-      listChanged = true;
-    } finally { Team.applying--; }
-    if (id === state.fileId) {
-      if (metaCh && m.deletedAt) await teamOpenSomething();
-      else teamReloadOpen(rec);
-    }
+    if (c.id === state.fileId) { if (teamTyping(c.id)) { teamDefer(c); continue; } await flushSave(); }
+    const r = await noteLock(() => teamApplyNote(c));
+    if (r === 'later') teamDefer(c); else if (r) { listCh = true; if (r === 'reopen') reopen = true; }
   }
   teamSavePushed();
-  if (listChanged) { Team.applying++; try { await saveTrash(); await saveFileList(); } finally { Team.applying--; } }
-  if (!state.fileId && state.files.length) await teamOpenSomething();
+  if (listCh) { await saveTrash(); await saveFileList(); }
+  if (reopen || (!state.fileId && state.files.length)) await teamOpenSomething();
+}
+async function teamApplyNote(c) {
+  const id = c.id, P = Team.pushed, open = () => id === state.fileId; if (open() && teamTyping(id)) return 'later';
+  const pn0 = P.n[id] || { m: '', s: {} }, pn = Object.assign({}, pn0, { s: Object.assign({}, pn0.s) }); let rec = await Store.get(id); const meta = state.files.find(f => f.id === id) || state.trash.find(f => f.id === id);
+  if (!c.data) {                                                       // deleted for good on another phone
+    if (pn.gone && !rec) return false;
+    if (rec && meta && teamNoteUnsent(rec, pn) && (teamOwner() || rec.own === Team.uid)) { P.n[id] = { m: '', s: {} }; Team.dirty.notes.add(id); teamPushSoon(); return false; }     // something was written here meanwhile: the note stays and is sent again as a whole
+    P.n[id] = { m: '', s: {}, gone: 1 }; teamBases.delete(id);
+    state.files = state.files.filter(f => f.id !== id); state.trash = state.trash.filter(f => f.id !== id);
+    Team.applying++; const rm = Store.remove(id); Team.applying--; await rm; await Store.remove('tb_' + id);
+    return open() ? 'reopen' : true;
+  }
+  const d = c.data, m = d.m || {}, sheets = d.s || {}, isNew = !rec, B0 = await teamBase(id), B = { s: Object.assign({}, B0.s), m: B0.m };
+  rec = rec || { id, title: m.title || '', folder: m.folder || '', createdAt: m.createdAt || '', sheets: [] };       // never invent a creation date here: every phone must compute the same
+  delete pn.gone;
+  let changed = isNew, textCh = false, maxT = 0, joined = '', again = false; const swaps = [];
+  // tabs
+  const locSheets = Array.isArray(rec.sheets) && rec.sheets.length ? rec.sheets : (rec.rows ? teamSheetsOf(rec) : []);
+  const byId = new Map(locSheets.map(s => [s.id, s]));
+  for (const [sid, r] of Object.entries(sheets)) {
+    const n = teamSheetNorm(r), h = tHash(n); if (pn.s[sid] === h) continue;
+    const loc = byId.get(sid), lo = loc ? teamSheetNorm(teamSheetObj(loc)) : null, lh = lo ? tHash(lo) : '', known = pn.s[sid], base = B.s[sid]; pn.s[sid] = h;
+    if (tGone(r)) {
+      if (loc && known !== undefined && lh !== known && lo.text.trim()) { delete B.s[sid]; again = true; continue; }                      // tab deleted there, changed here → it stays, and goes back up
+      delete B.s[sid]; if (loc) { byId.delete(sid); changed = textCh = true; } continue;
+    }
+    B.s[sid] = tClean(n); if (lh === h) continue;
+    let out = n;
+    if (loc && lh !== known) {                                         // both phones changed this tab: every line of both is kept
+      out = Object.assign({}, n, { text: teamMerge3(base ? base.text : '', lo.text, n.text) });
+      for (const k of ['name', 'color', 'total', 'khata']) if (base && k in base && tStable(lo[k]) !== tStable(base[k]) && tStable(n[k]) === tStable(base[k])) out[k] = lo[k];
+      if (out.text !== lo.text && out.text !== n.text) joined = r.by || 'Doosre phone';
+      if (tHash(teamSheetNorm(out)) !== h) again = true;
+    }
+    if (loc) swaps.push([sid, lo.text, out.text]);
+    byId.set(sid, { id: sid, name: out.name || 'Sheet', color: out.color || '', rows: out.text.split('\n').map((t, i) => ({ id: 'row_' + (i + 1), text: t })), totalSettings: out.total || null, khata: out.khata || undefined });
+    changed = textCh = true; maxT = Math.max(maxT, +r._t || 0);
+  }
+  if (d.own && (rec.own !== d.own || rec.ownName !== d.ownName)) { rec.own = d.own; rec.ownName = d.ownName || ''; pn.o = d.own; changed = true; }
+  // title, folder, pin, order of the tabs, recycle bin
+  let mm = null; const mc = Object.assign({ title: '', folder: '', pinned: false, createdAt: '', order: [], deletedAt: null }, tClean(m)); delete mc._t; const mh = tHash(m);
+  if (d.m && pn.m !== mh) {
+    const lm = teamNoteMeta(rec, meta), known = pn.m, bm = B.m; pn.m = mh; B.m = tClean(mc);
+    if (isNew || !known || tHash(lm) === known) mm = mc;
+    else {                                                             // both changed: each field from the phone that changed it
+      mm = Object.assign({}, mc); if (bm) for (const k of ['title', 'folder', 'pinned', 'order', 'deletedAt']) if (tStable(lm[k]) !== tStable(bm[k]) && tStable(mc[k]) === tStable(bm[k])) mm[k] = lm[k];
+      if (tHash(Object.assign({}, mm)) !== mh) again = true;
+    }
+    if (tHash(teamNoteMeta(rec, meta)) !== tHash(mm)) changed = true;
+  }
+  const order = mm && Array.isArray(mm.order) ? mm.order : locSheets.map(s => s.id);
+  const out = order.filter(s => byId.has(s)).map(s => byId.get(s)); for (const [s, v] of byId) if (!order.includes(s)) out.push(v);
+  const finish = async () => { P.n[id] = pn; await teamSaveBase(id, B); if (again) { Team.dirty.notes.add(id); teamPushSoon(); } };
+  if (!changed || !out.length) { await finish(); return false; }
+  if (open() && teamTyping(id)) return 'later';                        // a key was pressed in this very moment: look at it again in a second
+  if (joined) toast(`${joined} ne bhi isi tab mein likha tha – dono ki saari lines rakh li gayi hain`, 6000);
+  rec.sheets = out; rec.rows = out[0].rows; rec.totalSettings = out[0].totalSettings;
+  if (mm) { rec.title = mm.title || ''; rec.folder = mm.folder || ''; rec.pinned = !!mm.pinned; if (mm.createdAt) rec.createdAt = mm.createdAt; }
+  const now = Date.now(); rec.updatedAt = new Date(isNew ? Math.min(now, maxT || +m._t || now) : textCh ? now : (Date.parse(rec.updatedAt) || now)).toISOString();      // this phone's own clock: "publish baaki" compares with it
+  const mt = metaOf(Object.assign({}, rec, { lines: out.reduce((a, s) => a + s.rows.filter(r => r.text.trim()).length, 0), tabs: out.length }));
+  const bin = mm ? mm.deletedAt : meta && meta.deletedAt, was = !!(meta && meta.deletedAt);
+  state.files = state.files.filter(f => f.id !== id); state.trash = state.trash.filter(f => f.id !== id);
+  if (bin) { mt.deletedAt = bin; state.trash.unshift(mt); } else state.files.unshift(mt);
+  pn.del = bin || null;
+  const isOpen = open(); if (isOpen && !bin) teamReloadOpen(rec);        // the editor first (nobody can type in between), then the store
+  await Store.set(id, rec); await finish();
+  if (textCh && teamOwner()) {
+    delete KH.data.pub[id]; KH.pendingNotes = null; khScheduleCount();
+    // the other phone cleared a tab and wrote a new one → the old published entries stay as they are
+    let n = 0; for (const [sid, a, b] of swaps) { const det = khDetectRewrite(id, sid, a, b); if (det) n += det.list.length; } if (n) await khSave();
+  }
+  if (isOpen && bin) { if (!was) toast('Ye note doosre phone se Recycle bin mein daala gaya', 6000); return 'reopen'; }
+  return true;
 }
 /* line merge: start from this phone's text, drop the lines the other phone deleted, add the lines it wrote
    (after the same line they followed there).  A line both phones wrote the same way is kept once. */
@@ -357,197 +497,289 @@ function teamMerge3(base, mine, theirs) {
   return out.join('\n');
 }
 const teamLater = new Map();
-function teamDefer(c) {                                              // typing right now – merge a moment later
+function teamDefer(c) {                                              // typing right now – join a moment later
   teamLater.set(c.id, c);
   clearTimeout(teamDefer.t); teamDefer.t = setTimeout(function again() {
     if ([...teamLater.keys()].some(teamTyping)) { teamDefer.t = setTimeout(again, 1500); return; }
-    const list = [...teamLater.values()]; teamLater.clear();
-    Team.q = (Team.q || Promise.resolve()).then(() => teamOnNotes(list)).catch(e => console.error(e));
+    const list = [...teamLater.values()]; teamLater.clear(); teamDo(() => teamOnNotes(list)).then(() => teamPushSoon(200));
   }, 1500);
 }
 function teamReloadOpen(rec) {
-  if (teamTyping(rec.id)) return;                                   // typing right now – this phone's text is sent next
-  const cur = state.sheets[state.sheetIdx]; const curId = cur && cur.id;
-  const sel = [ED.selectionStart, ED.selectionEnd];
+  const cur = state.sheets[state.sheetIdx], curId = cur && cur.id, old = ED.value, sel = [ED.selectionStart, ED.selectionEnd], top = ws.scrollTop, focus = document.activeElement === ED;
   state.loading = true;
   state.title = rec.title || ''; state.folder = rec.folder || ''; setTitle(state.title);
   state.sheets = sheetsFromRecord(rec);
-  let idx = state.sheets.findIndex(s => s.id === curId); if (idx < 0) idx = Math.min(state.sheetIdx, state.sheets.length - 1);
-  showSheet(Math.max(0, idx));
-  try { if (document.activeElement === ED) ED.setSelectionRange(Math.min(sel[0], ED.value.length), Math.min(sel[1], ED.value.length)); } catch (e) {}
+  let idx = state.sheets.findIndex(s => s.id === curId); const same = idx >= 0; if (idx < 0) idx = Math.min(state.sheetIdx, state.sheets.length - 1);
+  if (same) {                                                        // stay at the same place in the text
+    const t = state.sheets[idx].text; const at = p => { if (p >= old.length) return Infinity; const ln = old.slice(0, p).split('\n'), line = old.split('\n')[ln.length - 1], L = t.split('\n'); let best = -1; L.forEach((x, i) => { if (x === line && (best < 0 || Math.abs(i - ln.length + 1) < Math.abs(best - ln.length + 1))) best = i; }); if (best < 0) return Math.min(p, t.length); return L.slice(0, best).join('\n').length + (best ? 1 : 0) + ln[ln.length - 1].length; };
+    const a = at(sel[0]); if (Number.isFinite(a)) state.sheets[idx].sel = [a, a]; state.sheets[idx].scroll = top;
+  }
+  showSheet(Math.max(0, idx)); if (focus) { try { ED.focus({ preventScroll: true }); } catch (e) {} }
   state.loading = false; state.dirty = false;
   if (typeof renderTabs === 'function') renderTabs();
 }
-async function teamOpenSomething() {
-  const f = state.files[0];
-  if (f) { await openFile(f.id); } else { await createFile(''); }
-}
+async function teamOpenSomething() { const f = sortedFiles()[0]; if (f) { state.fileId = null; await openFile(f.id); } else { state.fileId = null; await createFile(''); } }
 
 /* ---------------- outgoing ---------------- */
-function teamPushSoon(ms = 1200) { if (!teamOn()) return; clearTimeout(Team.timer); Team.timer = setTimeout(teamPush, ms); }
-function teamNoteChanged(id) { if (!teamOn()) return; Team.dirty.notes.add(id); teamPushSoon(); }
-let teamPushing = null;
-async function teamPush() {
-  if (!teamOn() || !Team.api || !Team.uid || Team.status === 'err') return;
-  if (teamPushing) { teamPushSoon(800); return; }
-  teamPushing = (async () => {
-    const ops = []; const now = Date.now(); const S = 'shops/' + Team.st.shop; let P = Team.pushed; const later = [];
-    const W = teamWorker();
-    // khata (owner phones only – a worker never writes the khata)
-    await khLoad(); const D = W ? { parties: [], reasons: [], entries: [] } : KH.data;
-    const P0 = P; if (W) P = { p: {}, r: {}, e: {}, f: {}, n: P0.n, c: P0.c, x: P0.x };
-    const meta = { p: {}, r: {} }; const mf = [];
-    const seenP = new Set();
-    for (const p of D.parties) { seenP.add(p.id); const h = tHash(p); if (P.p[p.id] !== h) { p._t = now; meta.p[p.id] = tClean(p); mf.push('p.' + p.id); later.push(() => { P.p[p.id] = h; }); } }
-    for (const id of Object.keys(P.p)) if (!seenP.has(id) && P.p[id] !== 'del') { meta.p[id] = { _del: 1, _t: now }; mf.push('p.' + id); later.push(() => { P.p[id] = tHash({ _del: 1 }); }); }
-    const seenR = new Set();
-    for (const r of D.reasons) { seenR.add(r.id); const h = tHash(r); if (P.r[r.id] !== h) { r._t = now; meta.r[r.id] = tClean(r); mf.push('r.' + r.id); later.push(() => { P.r[r.id] = h; }); } }
-    for (const id of Object.keys(P.r)) if (!seenR.has(id)) { const dh = tHash({ _del: 1 }); if (P.r[id] === dh) continue; meta.r[id] = { _del: 1, _t: now }; mf.push('r.' + id); later.push(() => { P.r[id] = dh; }); }
-    if (teamOwner()) { const c = {}; for (const k of TEAM_SET_KEYS) if (settings[k] !== undefined) c[k] = settings[k]; const h = tHash(c); if (h !== P.c) { meta.c = c; mf.push('c'); later.push(() => { P.c = h; }); } }
-    if (D.resetAt) { const x = { resetAt: D.resetAt }; const h = tHash(x); if (h !== P.x) { meta.x = x; mf.push('x'); later.push(() => { P.x = h; }); } }
-    if (mf.length) ops.push({ path: `${S}/kh/meta`, data: meta, fields: mf });
-    if (teamOwner() && Team.shop && (Team.shop.ownerHash || '') !== (settings.ownerHash || '')) ops.push({ path: S, data: { ownerHash: settings.ownerHash || '', ownerSalt: settings.ownerSalt || '', ownerRec: settings.ownerRec || '' }, fields: ['ownerHash', 'ownerSalt', 'ownerRec'] });   // owner PIN works on every worker phone
-    const shards = new Map(); const sh = k => { let o = shards.get(k); if (!o) shards.set(k, o = { data: { e: {} }, fields: [] }); return o; };
-    const seenE = new Set();
-    for (const e of D.entries) {
-      seenE.add(e.id); const h = tHash(e); const pe = P.e[e.id]; if (pe && pe[0] === h) continue;
-      const k = tShard(e.date); e._t = now; const o = sh(k); o.data.e[e.id] = tClean(e); o.fields.push('e.' + e.id);
-      if (pe && pe[1] && pe[1] !== k) { const q = sh(pe[1]); q.data.e[e.id] = Team.api.del(); q.fields.push('e.' + e.id); }
-      later.push(() => { P.e[e.id] = [h, k]; });
-    }
-    const dh = tHash({ _del: 1 });
-    for (const [id, pe] of Object.entries(P.e)) if (!seenE.has(id) && pe[0] !== dh) { const o = sh(pe[1] || 'e_0000_00_a'); o.data.e[id] = { _del: 1, _t: now }; o.fields.push('e.' + id); later.push(() => { P.e[id] = [dh, pe[1]]; }); }
-    for (const [k, o] of shards) ops.push({ path: `${S}/kh/${k}`, data: o.data, fields: o.fields });
-    // folders
-    const fm = { f: {} }, ff = []; const seenF = new Set();
-    for (const f of (W ? [] : state.folders)) { seenF.add(f.id); const h = tHash(f); if (P.f[f.id] !== h) { f._t = now; fm.f[f.id] = tClean(f); ff.push('f.' + f.id); later.push(() => { P.f[f.id] = h; }); } }
-    for (const id of (W ? [] : Object.keys(P.f))) if (!seenF.has(id) && P.f[id] !== dh) { fm.f[id] = { _del: 1, _t: now }; ff.push('f.' + id); later.push(() => { P.f[id] = dh; }); }
-    if (ff.length) ops.push({ path: `${S}/app/meta`, data: fm, fields: ff });
-    // notes: the changed ones (or all of them the first time)
-    const ids = Team.dirty.notes.size ? [...Team.dirty.notes] : [];
-    Team.dirty.notes.clear();
-    if (!Team.st.notesSent) { for (const f of state.files) ids.push(f.id); for (const f of state.trash) ids.push(f.id); }
-    for (const id of new Set(ids)) {
-      const rec = await Store.get(id);
-      const pn = P.n[id] || { m: '', s: {} };
-      if (!rec) { if (pn.m && !pn.gone) { ops.push({ t: 'del', path: `${S}/notes/${id}` }); later.push(() => { P.n[id] = { m: '', s: {}, gone: 1 }; }); } continue; }
-      const metaF = state.files.find(f => f.id === id) || state.trash.find(f => f.id === id);
-      if (!rec.own) { rec.own = Team.uid; rec.ownName = Team.st.name || (teamOwner() ? 'Owner' : 'Worker'); Team.applying++; try { await Store.set(id, rec); } finally { Team.applying--; } if (metaF) { metaF.own = rec.own; metaF.ownName = rec.ownName; } }
-      if (W && rec.own !== Team.uid) continue;                       // never send someone else's note from a worker phone
-      if (!pn.m && !((rec.sheets && rec.sheets.length) ? rec.sheets : [{ rows: rec.rows || [] }]).some(sh => (sh.rows || []).some(r => r && String(r.text || '').trim()))) { Team.dirty.notes.add(id); continue; }   // empty new note: sent once something is written
-      const m = teamNoteMeta(rec, metaF); const data = { s: {} }; const fields = [];
-      if (pn.o !== rec.own) { data.own = rec.own; data.ownName = rec.ownName || ''; fields.push('own', 'ownName'); }
-      const mh = tHash(m); if (pn.m !== mh) { m._t = now; data.m = m; fields.push('m'); }
-      const locSheets = Array.isArray(rec.sheets) && rec.sheets.length ? rec.sheets : [{ id: 'sh_1', name: 'Sheet 1', rows: rec.rows || [], totalSettings: rec.totalSettings }];
-      const hs = {}; const bs = {};
-      for (const s of locSheets) {
-        const o = teamSheetObj(s); const h = tHash(teamSheetNorm(o)); hs[s.id] = h; bs[s.id] = o.text;
-        if (pn.s[s.id] === h) continue;
-        if (o.text.length > 700000) { toast('⚠ Note "' + (rec.title || 'Untitled') + '" bahut bada hai – team mein nahi gaya'); continue; }
-        o._t = now; o.by = Team.st.name || ''; data.s[s.id] = tClean(o); fields.push('s.' + s.id);
-      }
-      for (const sid of Object.keys(pn.s)) if (!hs[sid]) { if (pn.s[sid] !== dh) { data.s[sid] = { _del: 1, _t: now }; fields.push('s.' + sid); } hs[sid] = dh; }
-      if (!fields.length) continue;
-      ops.push({ path: `${S}/notes/${id}`, data, fields });
-      later.push(() => { P.n[id] = { m: mh, s: Object.assign({}, pn.s, hs), b: Object.assign({}, pn.b || {}, bs), del: pn.del, o: rec.own }; });
-    }
-    if (!ops.length) { if (!Team.st.notesSent) { Team.st.notesSent = true; teamSaveState(); } return; }
-    teamSetStatus(Team.status === 'ok' ? 'sync' : Team.status);
+function teamPushSoon(ms = 1500) { if (!teamOn()) return; const at = Date.now() + ms; if (Team.timer && Team.timerAt <= at) return; clearTimeout(Team.timer); Team.timerAt = at; Team.timer = setTimeout(() => { Team.timer = null; teamPush(); }, ms); }
+function teamNoteChanged(id) { if (!teamOn()) return; Team.dirty.notes.add(id); delete Team.bad['note ' + id]; if (!Team.since) Team.since = Date.now(); teamPushSoon(); }
+/* called by khSave: a change made on this phone (not one that just came in) */
+function teamKhChanged() { if (!teamOn() || Team.applying || teamWorker()) return; Team.dirty.kh = true; delete Team.bad.khata; if (!Team.since) Team.since = Date.now(); teamPushSoon(); }
+const teamReady = () => teamOn() && !!Team.api && !!Team.uid && Team.status !== 'err' && Team.status !== 'connecting' && !Team.leaving;
+function teamPush() { if (Team.pushing) { Team.pushMore = true; return Team.pushing; } return Team.pushing = teamDo(teamPushNow).finally(() => { Team.pushing = null; if (Team.pushMore) { Team.pushMore = false; teamPushSoon(300); } }); }
+async function teamPushNow() {
+  if (!teamReady()) return; if (!navigator.onLine) { teamSetStatus('offline', 'Internet nahi hai – kaam chalta rahega, net aate hi sync'); return; }
+  const units = [];
+  if (teamOwner()) { if (Team.dirty.kh) units.push(...(await teamKhataUnits())); if (Team.dirty.folders) units.push(...teamFolderUnits()); }
+  units.push(...(await teamNoteUnits()));
+  if (!units.length) { if (!Object.keys(Team.bad).length) Team.since = 0; if (Team.status === 'sync') teamSetStatus('ok'); return; }
+  if (Team.status === 'ok') teamSetStatus('sync');
+  let net = false, wait = 0; const fresh = { kh: [], notes: [], app: [] };
+  for (const u of units) {
+    const b = Team.bad[u.key]; if (net || Team.leaving || (b && b.next > Date.now())) { u.back(); if (b) wait = Math.min(wait || 1e12, b.next - Date.now()); continue; }
+    u.marks = []; u.fresh = [];
     try {
-      await Team.api.batch(ops);
-      later.forEach(f => f());
-      if (!Team.st.notesSent) { Team.st.notesSent = true; teamSaveState(); }
-      teamSavePushed(); Team.lastSync = Date.now(); teamSetStatus('ok');
+      await tLimit(Team.api.tx(u.paths, docs => { u.marks = []; u.fresh = []; return u.build(docs, u); }), 30000);
+      for (const f of u.marks) f(); if (u.done) await u.done(); delete Team.bad[u.key]; Team.lastSync = Date.now(); for (const [k, x] of u.fresh) fresh[k].push(x);
     } catch (e) {
-      console.error(e);
-      ids.forEach(id => Team.dirty.notes.add(id));
-      const perm = /permission|PERMISSION/.test(String(e && (e.code || e.message)));
-      teamSetStatus(perm ? 'err' : 'offline', perm ? 'Server ne mana kiya (permission)' : 'Sync nahi hua – thodi der mein phir');
-      if (!perm) teamPushSoon(20000);
+      u.back(); if (tNetErr(e) || !navigator.onLine) { net = true; continue; }
+      console.error('send ' + u.key, e); const n = (b ? b.n : 0) + 1; Team.bad[u.key] = { n, code: e.code || '', msg: String(e.message || e).slice(0, 160), what: u.what, at: (b && b.at) || Date.now(), next: Date.now() + Math.min(15 * 60000, 4000 * 2 ** n) }; if (u.split) u.split(); if (e.block && /^e_/.test(e.block) && !Team.full.has(e.block)) { Team.full.add(e.block); delete Team.bad[u.key]; } wait = Math.min(wait || 1e12, 5000);
     }
-  })();
-  try { await teamPushing; } finally { teamPushing = null; }
+  }
+  teamSavePushed();
+  // somebody else had changed the same thing: take that in now, then ours goes out joined with it
+  if (fresh.kh.length) await teamOnKhata(fresh.kh); if (fresh.app.length) teamOnApp(fresh.app); if (fresh.notes.length) await teamOnNotes(fresh.notes);
+  const open = Team.dirty.kh || Team.dirty.notes.size; if (!open && !Object.keys(Team.bad).length) Team.since = 0;
+  if (net) { teamSetStatus('offline', navigator.onLine ? 'Sync nahi hua – thodi der mein phir' : 'Internet nahi hai – kaam chalta rahega, net aate hi sync'); Team.netN = (Team.netN || 0) + 1; teamPushSoon(Math.min(120000, 8000 * Team.netN)); }
+  else { Team.netN = 0; teamSetStatus('ok'); if (wait) teamPushSoon(Math.max(1500, wait)); else if (open || fresh.kh.length || fresh.notes.length) teamPushSoon(1500); }
 }
 
-/* hooks: every local save of a note / folders / trash / khata tells the team */
+/* ---- khata → one transaction (or several, when it is a lot: the first time) ---- */
+async function teamKhataUnits() {
+  await khLoad(); const D = KH.data, P = Team.pushed; Team.dirty.kh = false; let n = 0; const rest = async () => { if (++n % 500 === 0) await new Promise(r => setTimeout(r, 0)); };
+  const W = { p: [], pd: [], r: [], rd: [], nm: [], e: [], ed: [], c: null, g: null, x: null, nx: null }; const seen = new Set();
+  for (const p of D.parties.slice()) { await rest(); seen.add(p.id); const h = tHash(p); if (P.p[p.id] !== h) W.p.push({ id: p.id, o: tClean(p), h }); const v = teamNameOf(p), nh = tHash(v); if (P.nm[p.id] !== nh) W.nm.push({ id: p.id, v, h: nh }); }
+  const bin = new Map((D.bin || []).map(b => [b.p.id, b]));
+  for (const id of Object.keys(P.p)) if (!seen.has(id) && P.p[id] !== T_DEL) { const b = bin.get(id); W.pd.push({ id, at: (b && b.at) || Date.now(), o: b ? tClean(b.p) : null }); }
+  for (const id of Object.keys(P.nm)) if (!seen.has(id)) W.nm.push({ id, v: null });
+  const rs = new Set(); for (const r of D.reasons) { rs.add(r.id); const h = tHash(r); if (P.r[r.id] !== h) W.r.push({ id: r.id, o: tClean(r), h }); }
+  for (const id of Object.keys(P.r)) if (!rs.has(id) && P.r[id] !== T_DEL) W.rd.push(id);
+  const c = tClean(teamSettings()), ch = tHash(c); if (ch !== P.c) W.c = { o: c, h: ch };
+  const g = { l: D.ignore.slice(), _at: D.ignoreAt || 0 }, gh = tHash(g); if (gh !== P.g && (D.ignoreAt || g.l.length)) W.g = { o: g, h: gh };
+  if (D.resetAt) { const x = { resetAt: D.resetAt }, xh = tHash(x); if (xh !== P.x) W.x = { o: x, h: xh }; }
+  const nx = { r: tClean(Object.fromEntries(D.reasons.map(r => [r.id, { id: r.id, name: r.name, effect: r.effect, color: r.color }]))), c }, nxh = tHash(nx); if (nxh !== P.nx) W.nx = { o: nx, h: nxh };
+  const cnt = new Map(); for (const v of Object.values(P.e)) cnt.set(v[1], (cnt.get(v[1]) || 0) + 1);
+  const place = (e, pe) => { const base = tShard(e.date); if (pe && pe[1] && (pe[1] === base || pe[1].startsWith(base + '_')) && !Team.full.has(pe[1])) return pe[1]; let k = base, i = 1; while ((cnt.get(k) || 0) >= T_SHARD || Team.full.has(k)) k = base + '_' + (++i); cnt.set(k, (cnt.get(k) || 0) + 1); return k; };
+  const es = new Set();
+  for (const e of D.entries.slice()) { await rest(); es.add(e.id); const h = tHash(e), pe = P.e[e.id]; if (pe && pe[0] === h) continue; const k = place(e, pe); W.e.push({ id: e.id, o: tClean(e), h, k, from: pe && pe[1] && pe[1] !== k ? pe[1] : '' }); }
+  for (const id of Object.keys(P.e)) if (!es.has(id) && P.e[id][0] !== T_DEL) W.ed.push({ id, k: P.e[id][1] || 'e_0000_00_a' });
+  const size = W.e.length + W.ed.length, any = W.p.length + W.pd.length + W.r.length + W.rd.length + W.nm.length + size || W.c || W.g || W.x || W.nx; if (!any) return [];
+  if (size <= 800) return [teamKhataUnit(W, 'khata')];
+  const none = { p: [], pd: [], r: [], rd: [], nm: [], e: [], ed: [], c: null, g: null, x: null, nx: null }, out = [teamKhataUnit(Object.assign({}, W, { e: [], ed: [] }), 'khata')];
+  const by = new Map(); const at = k => { let a = by.get(k); if (!a) by.set(k, a = { e: [], ed: [] }); return a; }; for (const x of W.e) at(x.k).e.push(x); for (const x of W.ed) at(x.k).ed.push(x);
+  let cur = Object.assign({}, none, { e: [], ed: [] }), i = 0; for (const a of by.values()) { if (cur.e.length + cur.ed.length + a.e.length + a.ed.length > 800 && cur.e.length + cur.ed.length) { out.push(teamKhataUnit(cur, 'khata ' + (++i))); cur = Object.assign({}, none, { e: [], ed: [] }); } cur.e.push(...a.e); cur.ed.push(...a.ed); }
+  if (cur.e.length + cur.ed.length) out.push(teamKhataUnit(cur, 'khata ' + (++i))); return out;
+}
+function teamKhataUnit(W, key) {
+  const S = `shops/${Team.st.shop}/kh/`, P = Team.pushed; const meta = W.p.length || W.pd.length || W.r.length || W.rd.length || W.c || W.g || W.x, names = W.nm.length || W.nx;
+  const shards = new Set(); for (const x of W.e) { shards.add(x.k); if (x.from) shards.add(x.from); } for (const x of W.ed) shards.add(x.k);
+  const paths = [...(meta ? [S + 'meta'] : []), ...(names ? [S + 'names'] : []), ...[...shards].map(k => S + k)];
+  return { key, what: 'Khata', paths, back: () => { Team.dirty.kh = true; }, build(docs, u) {
+    const now = Date.now(), ops = [], seen = new Set(); const news = k => { if (!seen.has(k)) { seen.add(k); u.fresh.push(['kh', { id: k, data: docs[S + k] }]); } };
+    const send = (k, data, fields) => { if (!fields.length) return; if (tBytes(docs[S + k]) + tBytes(data) > T_MAX_DOC) throw Object.assign(new Error(k + ' bhar gaya'), { code: 'too-big', block: k }); ops.push({ path: S + k, data, fields }); };
+    if (meta) {
+      const s = docs[S + 'meta'] || {}, d = { p: {}, r: {} }, f = [];
+      for (const x of W.p) { const r = (s.p || {})[x.id], h = r && tRH(r); if (h === x.h) { u.marks.push(() => { P.p[x.id] = x.h; P.pb[x.id] = x.o; }); continue; } if (r && h !== P.p[x.id] && !(tGone(r) && tNewer(x.o, r))) { news('meta'); continue; } d.p[x.id] = Object.assign({}, x.o, { _t: now }); f.push(['p', x.id]); u.marks.push(() => { P.p[x.id] = x.h; P.pb[x.id] = x.o; }); }
+      for (const x of W.pd) { const r = (s.p || {})[x.id], h = r && tRH(r); if (r && h !== T_DEL && h !== P.p[x.id]) { news('meta'); continue; } if (h !== T_DEL) { d.p[x.id] = Object.assign({ _del: 1, _t: now, at: x.at }, x.o ? { o: x.o } : {}); f.push(['p', x.id]); } u.marks.push(() => { P.p[x.id] = T_DEL; delete P.pb[x.id]; }); }
+      for (const x of W.r) { const r = (s.r || {})[x.id], h = r && tRH(r); if (h !== x.h) { if (r && P.r[x.id] !== undefined && h !== P.r[x.id] && !tNewer(x.o, r)) { news('meta'); continue; } if (r && P.r[x.id] === undefined && !tGone(r)) { news('meta'); continue; } d.r[x.id] = Object.assign({}, x.o, { _t: now }); f.push(['r', x.id]); } u.marks.push(() => { P.r[x.id] = x.h; }); }
+      for (const id of W.rd) { const r = (s.r || {})[id], h = r && tRH(r); if (r && h !== T_DEL && h !== P.r[id]) { news('meta'); continue; } if (h !== T_DEL) { d.r[id] = { _del: 1, _t: now, at: now }; f.push(['r', id]); } u.marks.push(() => { P.r[id] = T_DEL; }); }
+      if (W.c) { if (s.c && tHash(s.c) !== P.c && tHash(s.c) !== W.c.h && (+s.c._at || 0) >= (W.c.o._at || 0)) news('meta'); else { d.c = W.c.o; f.push(['c']); u.marks.push(() => { P.c = W.c.h; }); } }
+      if (W.g) { if (s.g && (+s.g._at || 0) > W.g.o._at) news('meta'); else { d.g = W.g.o; f.push(['g']); u.marks.push(() => { P.g = W.g.h; }); } }
+      if (W.x) { if (s.x && s.x.resetAt > W.x.o.resetAt) news('meta'); else { d.x = W.x.o; f.push(['x']); u.marks.push(() => { P.x = W.x.h; }); } }
+      send('meta', d, f);
+    }
+    if (names) {
+      const s = docs[S + 'names'] || {}, d = { n: {} }, f = [];
+      for (const x of W.nm) { const r = (s.n || {})[x.id]; if (x.v ? !r || tHash(r) !== x.h : r) { d.n[x.id] = x.v || Team.api.del(); f.push(['n', x.id]); } u.marks.push(() => { if (x.v) P.nm[x.id] = x.h; else delete P.nm[x.id]; }); }
+      if (W.nx) { d.r = W.nx.o.r; d.c = W.nx.o.c; f.push(['r'], ['c']); u.marks.push(() => { P.nx = W.nx.h; }); }
+      send('names', d, f);
+    }
+    const D = new Map(); const sh = k => { let x = D.get(k); if (!x) D.set(k, x = { d: { e: {} }, f: [] }); return x; }; const old = (k, id) => ((docs[S + k] || {}).e || {})[id];
+    for (const x of W.e) {
+      const r = old(x.k, x.id), q = x.from && old(x.from, x.id), pe = P.e[x.id], known = pe && pe[0], cur = r || q, h = cur && tRH(cur);
+      if (cur && h !== x.h && h !== known && !tNewer(x.o, cur)) { news(r ? x.k : x.from); continue; }       // changed on another phone later than here
+      if (!(r && tRH(r) === x.h)) { sh(x.k).d.e[x.id] = Object.assign({}, x.o, { _t: now }); sh(x.k).f.push(['e', x.id]); }
+      if (q) { sh(x.from).d.e[x.id] = Team.api.del(); sh(x.from).f.push(['e', x.id]); }
+      u.marks.push(() => { P.e[x.id] = [x.h, x.k, tEdit(x.o)]; });
+    }
+    const reset = Date.parse(KH.data.resetAt || '') || 0;
+    for (const x of W.ed) { const r = old(x.k, x.id), pe = P.e[x.id], h = r && tRH(r); if (r && h !== T_DEL && pe && h !== pe[0] && tEdit(r) > reset) { news(x.k); continue; } if (h !== T_DEL) { sh(x.k).d.e[x.id] = { _del: 1, _t: now, at: now }; sh(x.k).f.push(['e', x.id]); } u.marks.push(() => { P.e[x.id] = [T_DEL, x.k, now]; }); }
+    for (const [k, x] of D) send(k, x.d, x.f);
+    return ops;
+  } };
+}
+function teamFolderUnits() {
+  const P = Team.pushed, path = `shops/${Team.st.shop}/app/meta`; Team.dirty.folders = false; const up = [], del = [], seen = new Set();
+  for (const f of state.folders) { seen.add(f.id); const h = tHash(f); if (P.f[f.id] !== h) up.push({ id: f.id, o: tClean(f), h }); } for (const id of Object.keys(P.f)) if (!seen.has(id) && P.f[id] !== T_DEL) del.push(id);
+  if (!up.length && !del.length) return [];
+  return [{ key: 'folders', what: 'Folder', paths: [path], back: () => { Team.dirty.folders = true; }, build(docs, u) {
+    const s = (docs[path] || {}).f || {}, d = { f: {} }, f = [], now = Date.now();
+    for (const x of up) { const r = s[x.id], h = r && tRH(r); if (r && h !== x.h && h !== P.f[x.id] && !tNewer(x.o, r)) { u.fresh.push(['app', { id: 'meta', data: docs[path] }]); continue; } if (h !== x.h) { d.f[x.id] = Object.assign({}, x.o, { _t: now }); f.push(['f', x.id]); } u.marks.push(() => { P.f[x.id] = x.h; }); }
+    for (const id of del) { if (!s[id] || !tGone(s[id])) { d.f[id] = { _del: 1, _t: now, at: now }; f.push(['f', id]); } u.marks.push(() => { P.f[id] = T_DEL; }); }
+    return f.length ? [{ path, data: d, fields: f }] : [];
+  } }];
+}
+
+/* ---- notes: each on its own; new ones (the first time) in groups ---- */
+async function teamNoteUnits() {
+  const ids = [...Team.dirty.notes]; Team.dirty.notes.clear(); const out = []; let grp = null;
+  for (const id of ids) {
+    if (teamLater.has(id)) { Team.dirty.notes.add(id); continue; }      // something for it is waiting until the typing stops: join first
+    let w; try { w = await teamNoteWork(id); } catch (e) { console.error(e); Team.dirty.notes.add(id); continue; } if (!w) continue;
+    if (w.fresh && !Team.solo.has(id)) { if (!grp || grp.length >= 15 || grp.bytes + w.bytes > 1500000) { grp = []; grp.bytes = 0; out.push(grp); } grp.push(w); grp.bytes += w.bytes; } else out.push([w]);
+  }
+  return out.map(g => teamNoteUnit(g));
+}
+/* what of this note has not been sent yet (null = everything is there) */
+async function teamNoteWork(id) {
+  const P = Team.pushed, pn = P.n[id] || { m: '', s: {} }; let rec = await Store.get(id);
+  if (!rec) { if (!pn.m || pn.gone || state.files.some(f => f.id === id) || state.trash.some(f => f.id === id)) return null; return { id, pn, del: true, bytes: 0 }; }
+  const meta = state.files.find(f => f.id === id) || state.trash.find(f => f.id === id);
+  if (!rec.own) { await noteLock(async () => { rec = await Store.get(id); if (!rec || rec.own) return; rec.own = Team.uid; rec.ownName = Team.st.name || (teamOwner() ? 'Owner' : 'Worker'); Team.applying++; const s = Store.set(id, rec); Team.applying--; await s; if (meta) { meta.own = rec.own; meta.ownName = rec.ownName; } }); if (!rec) return null; }
+  if (teamWorker() && rec.own !== Team.uid) return null;             // never send someone else's note from a worker phone
+  const tabs = teamSheetsOf(rec).map(s => { const o = teamSheetNorm(teamSheetObj(s)); return { sid: s.id, o: tClean(o), h: tHash(o) }; });
+  if (!pn.m && !tabs.some(t => t.o.text.split('\n').some(l => l.trim() && !isDateLine(l)))) return null;       // new and still empty: sent once something is written
+  const m = tClean(teamNoteMeta(rec, meta)), mh = tHash(m), have = new Set(tabs.map(t => t.sid)), gone = Object.keys(pn.s).filter(sid => !have.has(sid) && pn.s[sid] !== T_DEL);
+  const diff = pn.m !== mh || pn.o !== rec.own || gone.length || tabs.some(t => pn.s[t.sid] !== t.h); if (!diff) return null;
+  return { id, pn, own: rec.own, ownName: rec.ownName || '', m, mh, tabs, gone, fresh: !pn.m, bytes: tBytes(tabs.map(t => t.o)), title: rec.title };
+}
+function teamNoteUnit(list) {
+  const S = `shops/${Team.st.shop}/notes/`, P = Team.pushed; const save = new Map();
+  return { key: 'note ' + list[0].id, what: 'Note "' + (list[0].title || 'Untitled') + '"' + (list.length > 1 ? ` + ${list.length - 1}` : ''), paths: list.map(w => S + w.id),
+    back: () => list.forEach(w => Team.dirty.notes.add(w.id)), split: list.length > 1 ? () => list.forEach(w => Team.solo.add(w.id)) : null,
+    done: async () => { for (const [id, s] of save) { const B = await teamBase(id); for (const [sid, o] of Object.entries(s.s)) { if (o) B.s[sid] = o; else delete B.s[sid]; } if (s.m) B.m = s.m; await teamSaveBase(id, B); } },
+    build(docs, u) {
+      const ops = [], now = Date.now(); save.clear();
+      for (const w of list) {
+        const path = S + w.id, d = docs[path], pn = w.pn, sv = { s: {}, m: null };
+        if (w.del) { if (d) ops.push({ t: 'del', path }); u.marks.push(() => { P.n[w.id] = { m: '', s: {}, gone: 1 }; Store.remove('tb_' + w.id); }); continue; }
+        const all = !d, S0 = (d && d.s) || {}, data = { s: {} }, f = [], hs = {}; let clash = false;                      // all: not on the server (any more) → send the whole note
+        for (const t of w.tabs) {
+          const r = S0[t.sid], rh = r ? tHash(teamSheetNorm(r)) : ''; if (!all && pn.s[t.sid] === t.h) continue;
+          if (r && rh !== t.h && rh !== pn.s[t.sid] && !(tGone(r) && pn.s[t.sid] === T_DEL)) { clash = true; break; }     // somebody else wrote in this tab: join first
+          if (rh !== t.h) { data.s[t.sid] = Object.assign({}, t.o, { _t: now, by: Team.st.name || '' }); f.push(['s', t.sid]); } hs[t.sid] = t.h; sv.s[t.sid] = t.o;
+        }
+        if (!clash) for (const sid of w.gone) { const r = S0[sid]; if (r && !tGone(r) && tHash(teamSheetNorm(r)) !== pn.s[sid]) { clash = true; break; } if (r && !tGone(r)) { data.s[sid] = { _del: 1, _t: now }; f.push(['s', sid]); } hs[sid] = T_DEL; sv.s[sid] = null; }
+        const dmh = d && d.m ? tHash(d.m) : ''; if (!clash && (all || !dmh || pn.m !== w.mh)) { if (dmh && dmh !== w.mh && pn.m && dmh !== pn.m) clash = true; else { if (dmh !== w.mh) { data.m = Object.assign({}, w.m, { _t: now }); f.push(['m']); } sv.m = w.m; } }
+        if (clash) { u.fresh.push(['notes', { id: w.id, data: d }]); u.marks.push(() => Team.dirty.notes.add(w.id)); continue; }
+        if (!d || !d.own) { data.own = w.own; data.ownName = w.ownName; f.push(['own'], ['ownName']); }
+        if (f.length) {
+          const keep = d ? Object.entries(S0).filter(([sid]) => !(sid in data.s)).map(x => x[1]) : []; if (tBytes(keep) + tBytes(data) > T_MAX_DOC) throw Object.assign(new Error('Note bahut bada hai'), { code: 'too-big' });
+          ops.push({ path, data, fields: f });
+        }
+        save.set(w.id, sv); u.marks.push(() => { const cur = P.n[w.id] || {}; const s = Object.assign({}, cur.s || {}, hs); P.n[w.id] = Object.assign({}, cur, { m: sv.m ? w.mh : cur.m || dmh, s, o: (d && d.own) || w.own }); delete P.n[w.id].gone; });
+      }
+      return ops;
+    } };
+}
+/* once after every start: is there anything on this phone that never reached the server?  (app closed, no internet …) */
+async function teamCheckAll() {
+  if (!teamOn()) return; if (teamOwner()) Team.dirty.kh = Team.dirty.folders = true; let i = 0;
+  for (const f of [...state.files, ...state.trash]) { if (++i % 20 === 0) await new Promise(r => setTimeout(r, 0)); try { if (await teamNoteWork(f.id)) Team.dirty.notes.add(f.id); } catch (e) { console.error(e); } }
+}
+
+/* hooks: every local save of a note / folders / recycle bin tells the team (the khata: khSave → teamKhChanged) */
 (function teamHooks() {
   const set = Store.set.bind(Store), rem = Store.remove.bind(Store);
   Store.set = async (k, v) => {
-    const r = await set(k, v);
-    if (teamOn()) {                     // what came from the cloud is already marked as sent, so this finds nothing new for it
-      if (k === 'khata') teamPushSoon();
-      else if (k === 'folders') teamPushSoon();
-      else if (k === 'trash' || k === 'filesList') { for (const f of [...state.trash, ...state.files]) { const pn = Team.pushed.n[f.id]; const m = f.deletedAt || null; if (!pn || pn.del !== m) { (Team.pushed.n[f.id] = pn || { m: '', s: {} }).del = m; Team.dirty.notes.add(f.id); } } teamPushSoon(); }
-      else if (v && typeof v === 'object' && v.id === k && (v.sheets || v.rows)) teamNoteChanged(k);
+    const quiet = Team.applying > 0; const r = await set(k, v);
+    if (teamOn() && !quiet) {
+      if (k === 'folders') { Team.dirty.folders = true; teamPushSoon(); }
+      else if (k === 'trash' || k === 'filesList') { for (const f of [...state.trash, ...state.files]) { const pn = Team.pushed.n[f.id], m = f.deletedAt || null; if (!pn || (pn.del || null) !== m) { (Team.pushed.n[f.id] = pn || { m: '', s: {} }).del = m; teamNoteChanged(f.id); } } }
+      else if (v && typeof v === 'object' && v.id === k && (v.sheets || v.rows)) teamNoteChanged(k);          // what came from the cloud is already marked as sent, so nothing is found for it
     }
     return r;
   };
-  Store.remove = async k => { const r = await rem(k); if (teamOn() && /^file_/.test(k)) teamNoteChanged(k); return r; };
+  Store.remove = async k => { const quiet = Team.applying > 0; const r = await rem(k); if (teamOn() && !quiet && /^file_/.test(k)) teamNoteChanged(k); return r; };
+  const ss = window.setSetting; window.setSetting = function (k, v) { const r = ss.apply(this, arguments); if (teamOwner() && TEAM_SET_KEYS.includes(k)) { settings.teamSetAt = Date.now(); persistSettings(); teamKhChanged(); } return r; };
 })();
-window.addEventListener('online', () => { Team.online = true; if (teamOn()) { if (!Team.uid) teamConnect(); else teamPushSoon(300); } });
-window.addEventListener('offline', () => { Team.online = false; if (teamOn()) teamSetStatus('offline', 'Internet nahi hai – kaam chalta rahega, net aate hi sync'); });
-document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && teamOn()) { clearTimeout(Team.timer); teamPush(); } else if (teamOn()) teamSeen(); });
+window.addEventListener('online', () => { Team.online = true; if (teamOn()) { if (!Team.uid) teamConnect(); else { Team.netN = 0; teamPushSoon(300); } } });
+window.addEventListener('offline', () => { Team.online = false; if (teamOn() && Team.status !== 'err') teamSetStatus('offline', 'Internet nahi hai – kaam chalta rahega, net aate hi sync'); });
+document.addEventListener('visibilitychange', () => { if (!teamOn()) return; if (document.visibilityState === 'hidden') { flushSave().then(() => { clearTimeout(Team.timer); Team.timer = null; teamPush(); }); } else { teamSeen(); if (Team.uid) teamPushSoon(400); else teamConnect(); } });
+setInterval(() => { if (teamOn() && (Team.dirty.kh || Team.dirty.notes.size) && !Team.timer) teamPushSoon(100); }, 60000);
+
+/* what is wrong right now, in words (empty = everything fine) */
+function teamTroubles() {
+  const out = []; if (!teamOn()) return out; const add = (t, sub, bad) => out.push({ t, sub: sub || '', bad: bad !== false });
+  if (Team.status === 'err') add('Team se connection nahi hai', Team.err);
+  for (const b of Object.values(Team.bad)) add(`${b.what} server par nahi jaa raha`, b.code === 'too-big' ? 'Bahut bada ho gaya hai – purani lines naye note mein daalein' : /permission/.test(b.code) ? 'Server ne mana kiya' : b.msg);
+  if (Team.since && Date.now() - Team.since > 10 * 60000 && navigator.onLine && !out.length) add('Sync ruka hua hai', `${Math.round((Date.now() - Team.since) / 60000)} minute se kuch badlav server par nahi pahunche – internet dekhein`);
+  if (Team.skew) add(`Phone ki ghadi ${Math.abs(Math.round(Team.skew / 60000))} minute ${Team.skew > 0 ? 'peeche' : 'aage'} hai`, 'Phone ki Settings → Date & time → "Automatic" chalu karein');
+  if (teamOwner()) { const old = Team.members.filter(m => m.active !== false && m.uid !== Team.uid && (m.ver || 0) < TEAM_VER); if (old.length) add(`Purana app: ${old.map(m => m.name || 'phone').join(', ')}`, 'In phones mein app update karein – tab naye suraksha niyam poori tarah laagu honge', false); }
+  return out;
+}
 
 /* ---------------- codes ---------------- */
 const TEAM_ABC = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
-function teamNewCode() { const a = new Uint8Array(8); crypto.getRandomValues(a); const s = [...a].map(x => TEAM_ABC[x % TEAM_ABC.length]).join(''); return s.slice(0, 4) + '-' + s.slice(4); }
-const teamNormCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').replace(/^(.{4})(.{4}).*$/, '$1-$2');
+function teamNewCode(n = 8) { const a = new Uint8Array(n); crypto.getRandomValues(a); return [...a].map(x => TEAM_ABC[x % TEAM_ABC.length]).join('').replace(/(.{4})(?=.)/g, '$1-'); }
+const teamNormCode = s => String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 12).replace(/(.{4})(?=.)/g, '$1-');
 
 /* owner: start the team with everything on this phone */
 async function teamCreate(shopName) {
   if (!teamConfig()) { toast('Server (Firebase) set nahi hai'); return false; }
-  Team.api = Team.api || (window.TeamTestAdapter || FBAdapter);
   if (!(await teamConnect())) { toast('Internet chahiye – pehli baar server se judna zaroori hai'); return false; }
   const shop = 'S' + Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
   const name = (shopName || settings.khataShop || 'Meri dukaan').trim();
   try {
-    await Team.api.batch([{ path: `shops/${shop}`, data: { name, creator: Team.uid, createdAt: Date.now(), ownV: 2, ownerHash: settings.ownerHash || '', ownerSalt: settings.ownerSalt || '', ownerRec: settings.ownerRec || '' } }]);
-    await Team.api.batch([{ path: `shops/${shop}/members/${Team.uid}`, data: { role: 'owner', name: 'Owner', active: true, joinedAt: Date.now(), perms: {} } }]);
+    await tLimit(Team.api.batch([{ path: `shops/${shop}`, data: { name, creator: Team.uid, createdAt: Date.now(), ownV: 2, minVer: TEAM_VER } }]), 20000);
+    await tLimit(Team.api.batch([{ path: `shops/${shop}/members/${Team.uid}`, data: { role: 'owner', name: 'Owner', active: true, joinedAt: Date.now(), perms: {}, ver: TEAM_VER } }]), 20000);
   } catch (e) { console.error(e); toast('Team nahi bani: ' + (e.code || e.message || e)); return false; }
-  Team.st = { shop, role: 'owner', uid: Team.uid, name: 'Owner', shopName: name, joinedAt: Date.now(), notesSent: false };
+  Team.st = { shop, role: 'owner', uid: Team.uid, name: 'Owner', shopName: name, joinedAt: Date.now() };
   Team.pushed = teamEmptyPushed(); await Store.set('team_pushed', Team.pushed); await teamSaveState();
-  settings.workerOn = false; persistSettings();
-  teamListen(); await teamPush();
+  settings.workerOn = false; settings.teamSetAt = Date.now(); persistSettings(); Team.bad = {}; Team.dirty.kh = true; Team.dirty.folders = true;
+  teamListen(); await teamDo(teamCheckAll); await teamPush();
   toast('✓ Team ban gayi – ab workers ke liye code banayein');
   return true;
 }
-/* owner: a code for one phone (worker, or the owner's own second phone) */
+/* owner: a code for one phone (worker, or the owner's own second phone).  Works once, for 48 hours. */
 async function teamMakeCode(o) {
-  const code = teamNewCode();
-  const data = { shop: Team.st.shop, role: o.role || 'worker', name: o.name || 'Worker', perms: o.perms || {}, active: true, createdAt: Date.now(), by: Team.uid };
-  await Team.api.batch([{ path: `invites/${code}`, data }, { path: `shops/${Team.st.shop}/codes/${code}`, data }]);
+  const code = teamNewCode(o.emergency ? 12 : 8);
+  const data = { shop: Team.st.shop, role: o.role || 'worker', name: o.name || 'Worker', perms: o.perms || {}, active: true, createdAt: Date.now(), by: Team.uid }; if (o.emergency) data.emg = true; else data.exp = Date.now() + 48 * 3600e3;
+  await tLimit(Team.api.batch([{ path: `invites/${code}`, data }, { path: `shops/${Team.st.shop}/codes/${code}`, data }]), 20000);
   return code;
 }
-async function teamCancelCode(code) { await Team.api.batch([{ t: 'del', path: `invites/${code}` }, { t: 'del', path: `shops/${Team.st.shop}/codes/${code}` }]); }
-async function teamSetMember(uid, patch) { const f = Object.keys(patch); await Team.api.batch([{ path: `shops/${Team.st.shop}/members/${uid}`, data: patch, fields: f }]); }
+async function teamCancelCode(code) { await tLimit(Team.api.batch([{ t: 'del', path: `invites/${code}` }, { t: 'del', path: `shops/${Team.st.shop}/codes/${code}` }]), 20000); }
+async function teamSetMember(uid, patch) { const f = Object.keys(patch); if (!navigator.onLine) throw new Error('Internet nahi hai'); await tLimit(Team.api.batch([{ path: `shops/${Team.st.shop}/members/${uid}`, data: patch, fields: f }]), 20000); }
 
 /* any phone: join with a code.  This phone's own notes / khata are kept aside (can come back on leaving). */
 async function teamJoin(codeIn) {
-  const code = teamNormCode(codeIn); if (!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(code)) { toast('Code galat hai – 8 akshar, jaise K7M2-QX9P'); return false; }
+  const code = teamNormCode(codeIn); if (!/^[A-Z0-9]{4}(-[A-Z0-9]{4}){1,2}$/.test(code)) { toast('Code galat hai – 8 akshar, jaise K7M2-QX9P'); return false; }
   if (!teamConfig()) { toast('Server (Firebase) set nahi hai'); return false; }
-  Team.api = Team.api || (window.TeamTestAdapter || FBAdapter);
-  if (!(await teamConnect())) { toast('Internet chahiye – judne ke liye'); return false; }
-  let inv; try { inv = await Team.api.get('invites/' + code); } catch (e) { console.error(e); }
+  if (teamOn()) { toast('Ye phone pehle se ek team mein hai'); return false; }
+  if (!navigator.onLine || !(await teamConnect())) { toast('Internet chahiye – judne ke liye'); return false; }
+  let inv; try { inv = await tLimit(Team.api.get('invites/' + code), 15000); } catch (e) { console.error(e); if (tNetErr(e)) { toast('Internet dheema hai – dobara try karein'); return false; } }
   if (!inv || !inv.active) { toast('Ye code kaam nahi kar raha – owner se naya code lein'); return false; }
-  try {
-    await Team.api.batch([{ path: `shops/${inv.shop}/members/${Team.uid}`, data: { role: inv.role, name: inv.name, perms: inv.perms || {}, code, active: true, joinedAt: Date.now() } }]);
-    await Team.api.batch([{ path: `invites/${code}`, data: { active: false, usedBy: Team.uid, usedAt: Date.now() }, fields: ['active', 'usedBy', 'usedAt'] }]);
-  } catch (e) { console.error(e); toast('Jud nahi paaye: ' + (e.code || e.message || e)); return false; }
+  if (inv.exp && Date.now() > inv.exp) { toast('Ye code purana ho gaya (48 ghante) – owner se naya code lein'); return false; }
+  try {                                                               // joining and using up the code is one step: a code can never work on two phones
+    await tLimit(Team.api.batch([{ path: `shops/${inv.shop}/members/${Team.uid}`, data: { role: inv.role, name: inv.name, perms: inv.perms || {}, code, active: true, joinedAt: Date.now(), ver: TEAM_VER } },
+      { path: `invites/${code}`, data: { active: false, usedBy: Team.uid, usedAt: Date.now() }, fields: ['active', 'usedBy', 'usedAt'] }]), 20000);
+  } catch (e) { console.error(e); toast('Jud nahi paaye: ' + (tPermErr(e) ? 'code purana ya use ho chuka hai' : e.code || e.message || e)); return false; }
   // keep this phone's own data aside, start empty, then the shop's data comes in
-  await flushSave();
-  const keep = { files: [], folders: state.folders, trash: state.trash, khata: KH.data || (await Store.get('khata')), at: Date.now(), settings: { workerOn: settings.workerOn, workerPerms: settings.workerPerms, workerName: settings.workerName } };
+  await flushSave(); await khLoad(); await khSaving;
+  const keep = { files: [], folders: state.folders, trash: state.trash, khata: KH.data || (await Store.get('khata')), at: Date.now(), settings: {} };
+  for (const k of ['workerOn', 'workerPerms', 'workerName', 'ownerHash', 'ownerSalt', 'ownerRec', 'khataMarks', ...TEAM_SET_KEYS]) keep.settings[k] = settings[k];
   for (const f of [...state.files, ...state.trash]) { const r = await Store.get(f.id); if (r) keep.files.push(r); }
   await Store.set('team_own_backup', keep);
   Team.applying++;
   try {
     for (const f of [...state.files, ...state.trash]) await Store.remove(f.id);
     state.files = []; state.trash = []; state.folders = []; await saveFileList(); await saveTrash(); await saveFolders();
-    KH.data = khNormalize(null); await Store.set('khata', KH.data);
+    KH.data = khNormalize(null); KH.saved = 0; KH.ver++; await Store.set('khata', KH.data);
   } finally { Team.applying--; }
-  Team.st = { shop: inv.shop, role: inv.role, uid: Team.uid, name: inv.name, joinedAt: Date.now(), notesSent: true, member: { name: inv.name, perms: inv.perms, role: inv.role } };
-  Team.pushed = teamEmptyPushed(); await Store.set('team_pushed', Team.pushed); await teamSaveState();
-  state.fileId = null;
-  const first = new Promise(res => { Team.firstSync = res; setTimeout(res, 15000); });
+  Team.st = { shop: inv.shop, role: inv.role, uid: Team.uid, name: inv.name, joinedAt: Date.now(), member: { name: inv.name, perms: inv.perms, role: inv.role } };
+  Team.pushed = teamEmptyPushed(); await Store.set('team_pushed', Team.pushed); await teamSaveState(); Team.bad = {}; Team.has.clear(); Team.nameSig = ''; Team.dirty.notes.clear(); Team.dirty.kh = false; Team.dirty.folders = false; Team.cleaned = false; settings.teamSetAt = 0; persistSettings();
+  state.fileId = null; Team.khMode = ''; await khAutoOff();
+  const first = new Promise(res => { Team.firstSync = res; setTimeout(res, 20000); });
   teamApplyLocalRole(); teamListen();
   await first;
   if (!state.fileId) await teamOpenSomething();
@@ -555,24 +787,31 @@ async function teamJoin(codeIn) {
   toast(`✓ "${Team.st.shopName || 'Team'}" se jud gaye`);
   return true;
 }
+/* a copy of this phone's own files made before joining must not be overwritten by the shop's data */
+async function khAutoOff() { if (teamWorker() && Cloud.on) { const u = settings.cloudUri; for (const k of CLOUD_KEYS) settings[k] = k === 'cloudCount' ? 0 : ''; persistSettings(); const p = Cloud.plugin(); if (p) { try { await p.release({ uri: u }); } catch (e) {} } } }
 /* this phone leaves (owner: the team stays in the cloud for the other phones) */
 async function teamLeaveLocal(removed) {
-  teamStop(); const wasWorker = teamWorker();
-  Team.st = null; Team.member = null; Team.members = []; Team.invites = []; await Store.set('team_state', null); await Store.set('team_pushed', null);
-  if (wasWorker) {
-    const keep = await Store.get('team_own_backup');
-    Team.applying++;
-    try {
+  if (Team.leaving) return; Team.leaving = true;
+  try {
+    teamStop(); await flushSave(); const wasWorker = teamWorker(), api = Team.api, me = Team.uid, P = Team.pushed;
+    try { await tLimit(Team.q || Promise.resolve(), 8000); } catch (e) {}
+    const own = []; if (wasWorker) for (const f of state.files) { const r = await Store.get(f.id); if (r && (!r.own || r.own === me) && teamNoteUnsent(r, P.n[f.id] || {})) own.push(r); }       // written here, never reached the server: stays on this phone
+    Team.st = null; Team.member = null; Team.shop = null; Team.members = []; Team.invites = []; Team.bad = {}; Team.since = 0; Team.khMode = ''; Team.has.clear(); await Store.set('team_state', null); await Store.set('team_pushed', null);
+    for (const k of await Store.keys()) if (/^tb_/.test(k)) await Store.remove(k); teamBases.clear(); await Store.remove('live_sent'); Live.sent = null; if (typeof staffForget === 'function') await staffForget();
+    if (wasWorker) {
+      const keep = await Store.get('team_own_backup');
       for (const f of [...state.files, ...state.trash]) await Store.remove(f.id);
-      state.files = []; state.trash = []; state.folders = [];
+      state.files = []; state.trash = []; state.folders = []; await KhSnap.wipe();
       if (keep) { for (const r of keep.files || []) await Store.set(r.id, r); state.files = (keep.files || []).filter(r => !(keep.trash || []).some(t => t.id === r.id)).map(metaOf); state.trash = keep.trash || []; state.folders = keep.folders || []; KH.data = khNormalize(keep.khata); }
       else KH.data = khNormalize(null);
-      await saveFileList(); await saveTrash(); await saveFolders(); await Store.set('khata', KH.data);
-      Object.assign(settings, keep && keep.settings ? keep.settings : { workerOn: false }); if (!keep || !keep.settings) settings.workerOn = false; persistSettings(); try { applyWorker(); } catch (e) {}
-    } finally { Team.applying--; }
-    state.fileId = null; await teamOpenSomething(); khAfterChange();
-  }
-  teamSetStatus('off'); if (!removed) toast('Ye phone team se hat gaya');
+      for (const r of own) { delete r.own; delete r.ownName; r.title = '⚠ Bheja nahi gaya – ' + (r.title || 'note'); await Store.set(r.id, r); state.files.unshift(metaOf(r)); }
+      KH.saved = 0; KH.ver++; await saveFileList(); await saveTrash(); await saveFolders(); await Store.set('khata', KH.data);
+      Object.assign(settings, { workerOn: false, workerPerms: {}, workerName: '' }, (keep && keep.settings) || {}); persistSettings(); Guard.last = null; try { applyWorker(); Guard.secure(); } catch (e) {}
+      state.fileId = null; await teamOpenSomething(); khAfterChange();
+    }
+    Team.api = null; Team.uid = ''; if (api && api.stop) { try { await api.stop(); } catch (e) { console.error(e); } }
+    teamSetStatus('off'); if (!removed) toast('Ye phone team se hat gaya');
+  } finally { Team.leaving = false; }
 }
 
 /* =====================================================================

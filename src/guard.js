@@ -9,7 +9,7 @@ const Guard = {
   async auth(title, sub) { const p = this.p(); if (!p) return false; Lock.trip(60000); try { const r = await p.auth({ title: title || APP.name, sub: sub || '' }); return !!(r && r.ok); } catch (e) { return false; } },
   last: null,
   secure() {
-    const on = !!settings.secureScreen || (typeof teamWorker === 'function' && teamWorker() && !can('screenshot')); if (on === this.last) return; this.last = on;
+    const on = !!settings.secureScreen || (workerActive() && !can('screenshot')); if (on === this.last) return; this.last = on;
     const p = this.p(); if (p) { try { const r = p.setSecure({ on }); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
   }
 };
