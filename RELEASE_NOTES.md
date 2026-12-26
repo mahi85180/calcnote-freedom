@@ -3,7 +3,7 @@
 ## CalcNote Freedom 5
 
 **Ek click mein sabko message**
-- Publish → "Sabko SMS": phone khud 50-100 logon ko bhejta hai, app band ho tab bhi. Kisko gaya, kisko nahi – sab dikhta hai. Fail wale ek tap mein dobara. Kisi ko do baar nahi jaata.
+- Publish → "Sabko SMS": phone khud 50-100 logon ko bhejta hai, aap doosra kaam karte rahein. Kisko gaya, kisko nahi – sab dikhta hai. Fail wale ek tap mein dobara. Kisi ko do baar nahi jaata.
 - Har SMS mein chhota link: grahak apna taaza hisaab dekhe aur wahin se UPI pay kare.
 - WhatsApp ek ke baad ek chat khud kholta hai; poora apne aap bhejna ho to Meta ka official WhatsApp jod sakte hain (Settings → Khata book).
 
