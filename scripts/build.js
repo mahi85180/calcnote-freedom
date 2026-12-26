@@ -25,6 +25,7 @@ fs.copyFileSync(path.join(root, 'vendor/firebase.bundle.js'), path.join(out, 'fb
 const icon96 = path.join(root, 'assets/icon-96.png');
 html = html.replace("'/*APP_ICON*/'", () => fs.existsSync(icon96) ? `'data:image/png;base64,${fs.readFileSync(icon96).toString('base64')}'` : "''");
 html = oldCss(html);
+for (const m of html.matchAll(/<script>([\s\S]*?)<\/script>/g)) { try { new Function(m[1]); } catch (e) { console.error('Syntax error in the app: ' + e.message); process.exit(1); } }      // never publish a page that cannot start
 fs.writeFileSync(path.join(out, 'index.html'), html);
 // the page a customer opens from the khata link (data travels inside the link after #)
 fs.mkdirSync(path.join(out, 'k'), { recursive: true });
