@@ -5,10 +5,13 @@
    even if the phone is lost. On a new phone: "Wapas laayein" → pick the file.
    ===================================================================== */
 const CLOUD_KEYS = ['cloudUri', 'cloudName', 'cloudWhere', 'cloudAt', 'cloudErr', 'cloudCount'];
+/* shop name, UPI, messages …: part of a backup, so a new phone is ready at once */
+const KH_SET_KEYS = ['khataShop', 'khataShopPhone', 'khataUpi', 'khataMsg', 'khataLang', 'khataChannel', 'khataWaApp', 'khataReason', 'khataLink', 'khataLinkSms', 'khataLive', 'khataCard', 'khataBulk', 'smsShort', 'smsLimit'];
 async function backupData(auto) {
   removeEmptyPendingDate(); await flushSave(); await khLoad(); await khSaving;
   const files = []; for (const m of state.files) { const r = await Store.get(m.id); if (r) files.push(Object.assign({}, r, { folder: m.folder, pinned: m.pinned })); }
-  return { app: 'CalcNote', edition: 'Freedom', version: 35, exportedAt: new Date().toISOString(), auto: !!auto, folders: state.folders, files, trash: state.trash.length, khata: KH.data };
+  const set = {}; for (const k of KH_SET_KEYS) if (settings[k] !== undefined && settings[k] !== DEFAULTS[k]) set[k] = settings[k];
+  return { app: 'CalcNote', edition: 'Freedom', version: 50, set, exportedAt: new Date().toISOString(), auto: !!auto, folders: state.folders, files, trash: state.trash.length, khata: KH.data };
 }
 const backupCount = d => (d.files || []).filter(f => (f.rows || []).some(r => String(r.text || '').trim()) || (f.sheets || []).some(sh => (sh.rows || []).some(r => String(r.text || '').trim()))).length + ((d.khata && d.khata.parties) || []).length;
 function setQuiet(k, v) { settings[k] = v; persistSettings(); }

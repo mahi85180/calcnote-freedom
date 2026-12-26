@@ -641,7 +641,7 @@ p.kp-how{margin:0 0 8px}
 .kk-info .chip,.kv-d{font-weight:700}
 .chip.late,.kv-d.late{color:#C2410C;border-color:#F59E0B}
 .chip.today,.kv-d.today{color:var(--kk-give);border-color:var(--kk-give)}
-button.kk-today{width:100%;font-family:inherit;cursor:pointer;border:none}
+button.kk-today{width:calc(100% - 8px);font-family:inherit;cursor:pointer;border:none;background:none;text-align:left;padding:2px 0}
 .kk-bad{border-color:#C62828;background:var(--kk-get-soft)}.kk-bad small{color:var(--kk-get)!important}
 .kv-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 2px 12px}
 .kv-top>div{display:flex;flex-direction:column;gap:2px;font-size:13.5px;font-weight:700;color:var(--kk-soft)}
@@ -686,6 +686,12 @@ button.kk-today{width:100%;font-family:inherit;cursor:pointer;border:none}
 .st-r .mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.st-r .mid b{font-size:14.5px;overflow-wrap:anywhere}.st-r small{font-size:12px;color:var(--kk-soft)}.st-r>b{font-size:16px;font-variant-numeric:tabular-nums}
 .st-r.ask{border-color:#F59E0B}.st-r.log .mid b{font-weight:600;font-size:13.5px}
 .st-c{color:var(--kk-give)!important;font-weight:800}
+.kn-n{display:flex;gap:12px;align-items:flex-start;padding:9px 2px}.kn-n .ic{width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--primary) 14%,transparent);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px}
+.kn-n b{display:block;font-size:15.5px}.kn-n small{display:block;font-size:13px;color:var(--text-2);line-height:1.4;margin-top:1px}
+html[data-theme="dark"] .kk-off,html[data-theme="black"] .kk-off{background:#2A1E0B;color:#FCD38D}
+html[data-theme="dark"] .kp-guess .kp-gr,html[data-theme="black"] .kp-guess .kp-gr{border-top-color:rgba(255,255,255,.12)}
+html[data-theme="dark"] .kp-line .kp-dup.ask,html[data-theme="black"] .kp-line .kp-dup.ask,html[data-theme="dark"] .kp-line.hot>.kp-dup,html[data-theme="black"] .kp-line.hot>.kp-dup,html[data-theme="dark"] .kp-hot b,html[data-theme="black"] .kp-hot b,html[data-theme="dark"] .kp-lim,html[data-theme="black"] .kp-lim,html[data-theme="dark"] .chip.late,html[data-theme="black"] .chip.late,html[data-theme="dark"] .kv-main .mid .kv-d.late,html[data-theme="black"] .kv-main .mid .kv-d.late{color:#FDBA74}
+html[data-theme="dark"] .kh-a,html[data-theme="black"] .kh-a{color:#93B4FF}
 
 /* =====================================================================
    DESIGN 4.0 – one calm, professional look for the whole app.
@@ -712,7 +718,7 @@ html[data-theme="dark"] .header,html[data-theme="black"] .header{background:var(
 .icon-btn{width:44px;height:44px}
 .icon-btn svg{width:24px;height:24px}
 .tb-count{box-shadow:0 0 0 2px var(--primary);background:#F59E0B;color:#1F2937}
-html[data-theme="dark"] .tb-count{box-shadow:0 0 0 2px var(--surface)}
+html[data-theme="dark"] .tb-count,html[data-theme="black"] .tb-count{box-shadow:0 0 0 2px var(--surface)}
 
 /* editor */
 .workspace{background:var(--surface)}
@@ -737,7 +743,7 @@ html[data-theme="dark"] .dmark:not(.none),html[data-theme="black"] .dmark:not(.n
 .total-bar{background:var(--surface);color:var(--text);border-top:1px solid var(--divider)}
 .total-label{font-size:16px;color:var(--text-2);font-weight:500}
 .total-value{font-size:23px;color:var(--strong);font-weight:700}
-html[data-theme="dark"] .total-value{color:#9DB8FF}
+html[data-theme="dark"] .total-value,html[data-theme="black"] .total-value{color:#9DB8FF}
 .kb-switch button{font-size:17px;font-weight:600;color:var(--text-2);opacity:1;padding:7px 10px;border-radius:10px}
 .kb-switch button.active{background:var(--surface-2);color:var(--strong);font-weight:700}
 html[data-theme="dark"] .kb-switch button,html[data-theme="black"] .kb-switch button{color:var(--text-2)}
@@ -856,7 +862,7 @@ html[data-theme="dark"],html[data-theme="black"]{--kk-get:#FF8A80;--kk-get-soft:
 .page.kpage .page-header{background:var(--primary);color:#fff;border-bottom:none}
 .page.kpage .page-header .icon-btn svg,.page.kpage .page-header .page-act svg{fill:#fff}
 html[data-theme="dark"] .page.kpage .page-header,html[data-theme="black"] .page.kpage .page-header{background:var(--surface);color:var(--text);border-bottom:1px solid var(--divider)}
-html[data-theme="dark"] .page.kpage .page-header .icon-btn svg,html[data-theme="dark"] .page.kpage .page-header .page-act svg{fill:var(--text)}
+html[data-theme="dark"] .page.kpage .page-header .icon-btn svg,html[data-theme="dark"] .page.kpage .page-header .page-act svg,html[data-theme="black"] .page.kpage .page-header .icon-btn svg,html[data-theme="black"] .page.kpage .page-header .page-act svg{fill:var(--text)}
 .kk{padding:12px 12px 96px}
 .kk-sum{border-radius:16px;box-shadow:0 1px 2px rgba(15,23,42,.05)}
 .kk-sum-top{padding:14px 6px 12px}
@@ -875,7 +881,7 @@ html[data-theme="dark"] .page.kpage .page-header .icon-btn svg,html[data-theme="
 .kk-row .mid b{font-weight:600;font-size:15.5px}
 .kk-av{background:color-mix(in srgb,var(--primary) 12%,var(--surface));color:var(--strong);font-weight:700}
 .kk-av.sup{background:#F3E8FF;color:#7E22CE}
-html[data-theme="dark"] .kk-av.sup{background:#2E1F45;color:#D8B4FE}
+html[data-theme="dark"] .kk-av.sup,html[data-theme="black"] .kk-av.sup{background:#2E1F45;color:#D8B4FE}
 .kk-amt b{font-weight:700}
 .kk-amt .kk-rem{color:var(--strong);font-weight:700;letter-spacing:.02em}
 .kk-fab{background:var(--primary);border-radius:16px;font-weight:650;box-shadow:0 8px 20px color-mix(in srgb,var(--primary) 35%,transparent);display:flex;align-items:center;gap:8px;padding:14px 20px}
@@ -928,7 +934,7 @@ html[data-theme="dark"] .kk-av.sup{background:#2E1F45;color:#D8B4FE}
 .kp-link{color:var(--strong)}
 .kp-card{border-radius:16px}
 .kp-warn{background:#FFF7E6;color:#7C4A03}
-html[data-theme="dark"] .kp-warn{background:#3A2A14;color:#FCD38D}
+html[data-theme="dark"] .kp-warn,html[data-theme="black"] .kp-warn{background:#3A2A14;color:#FCD38D}
 .kp-line.add .ic{color:#D97706}.kp-line.change .ic{color:var(--strong)}
 .kq-btn{border-radius:10px}
 .kk-off{background:#FFF7E6;color:#7C4A03;border-radius:14px}
@@ -939,11 +945,11 @@ html[data-theme="dark"] .kp-warn{background:#3A2A14;color:#FCD38D}
 .sg .sgi{width:16px;height:16px;fill:var(--strong);margin-right:4px;vertical-align:-3px}
 html[data-theme="dark"] .btn.kk-gave,html[data-theme="black"] .btn.kk-gave{background:#C0392B}
 html[data-theme="dark"] .btn.kk-got,html[data-theme="black"] .btn.kk-got{background:#0E7A50}
-html[data-theme="dark"] .kk-e .c.gave{background:color-mix(in srgb,#F87171 14%,var(--surface))}
-html[data-theme="dark"] .kk-e .c.got{background:color-mix(in srgb,#34D399 12%,var(--surface))}
+html[data-theme="dark"] .kk-e .c.gave,html[data-theme="black"] .kk-e .c.gave{background:color-mix(in srgb,#F87171 14%,var(--surface))}
+html[data-theme="dark"] .kk-e .c.got,html[data-theme="black"] .kk-e .c.got{background:color-mix(in srgb,#34D399 12%,var(--surface))}
 /* dark = pitch black (AMOLED: black pixels are off → less battery); cards are told apart by thin borders */
 html[data-theme="dark"] .sheet,html[data-theme="black"] .sheet{background:#0B0B0B;border-top:1px solid #262626}
-html[data-theme="dark"] .kk-e,html[data-theme="dark"] .kk-list,html[data-theme="dark"] .kk-sum,html[data-theme="dark"] .kk-phead,html[data-theme="dark"] .kk-acts,html[data-theme="dark"] .kp-card{border-color:#262626}
+html[data-theme="dark"] .kk-e,html[data-theme="dark"] .kk-list,html[data-theme="dark"] .kk-sum,html[data-theme="dark"] .kk-phead,html[data-theme="dark"] .kk-acts,html[data-theme="dark"] .kp-card,html[data-theme="black"] .kk-e,html[data-theme="black"] .kk-list,html[data-theme="black"] .kk-sum,html[data-theme="black"] .kk-phead,html[data-theme="black"] .kk-acts,html[data-theme="black"] .kp-card{border-color:#262626}
 html[data-theme="dark"] .toast,html[data-theme="black"] .toast{background:#1A1A1A;border:1px solid #2A2A2A}
 html[data-theme="dark"] .lock,html[data-theme="black"] .lock{background:#000}
 /* team */
@@ -955,7 +961,7 @@ html[data-theme="dark"] .lock,html[data-theme="black"] .lock{background:#000}
 .tm-head span{font-size:13px;color:var(--text-2)}
 .tm-st{font-size:12.5px!important;font-weight:700;padding:6px 10px;border-radius:999px;white-space:nowrap;background:var(--surface-2)}
 .tm-st.ok{background:#E6F6EE;color:#067647!important}.tm-st.wait{background:#FFF4E5;color:#B45309!important}.tm-st.bad{background:#FDECEC;color:#B91C1C!important}
-html[data-theme="dark"] .tm-st.ok{background:#0F2A1E}html[data-theme="dark"] .tm-st.wait{background:#2A1E0E}html[data-theme="dark"] .tm-st.bad{background:#2E1416}
+html[data-theme="dark"] .tm-st.ok,html[data-theme="black"] .tm-st.ok{background:#0F2A1E}html[data-theme="dark"] .tm-st.wait,html[data-theme="black"] .tm-st.wait{background:#2A1E0E}html[data-theme="dark"] .tm-st.bad,html[data-theme="black"] .tm-st.bad{background:#2E1416}
 .tm-m.off{opacity:.5}
 .tm-inv .chip{margin-left:4px}
 .tm-big{font-size:34px;font-weight:800;letter-spacing:.14em;text-align:center;padding:18px;margin:10px 0;border-radius:16px;background:var(--surface-2);color:var(--strong);user-select:all;font-family:ui-monospace,Menlo,monospace}
@@ -5322,6 +5328,7 @@ async function importBackupText(text) {
   }
   await saveFileList();
   const kn = kh ? await khMergeBackup(kh) : 0;
+  if (data && data.set && typeof data.set === 'object') { let ch = false; for (const k of KH_SET_KEYS) if (k in data.set && settings[k] === DEFAULTS[k] && typeof data.set[k] === typeof DEFAULTS[k]) { settings[k] = data.set[k]; ch = true; } if (ch) { persistSettings(); refreshOpenPage(); } }      // only what is not set on this phone yet
   toast(`Restored ${added} file${added === 1 ? '' : 's'}${kn ? ` · ${kn} khata` : ''}${skipped ? ` · ${skipped} already present` : ''} ✓`, 2800);
   return added;
 }
@@ -6879,7 +6886,7 @@ function khPartyForm(p, after, prefill = {}) {
   const note = el('input', { type: 'text', placeholder: 'Pata / note (zaroori nahi)', autocomplete: 'off', value: v.note || '' });
   const limit = el('input', { type: 'text', inputmode: 'decimal', placeholder: 'Koi seema nahi', autocomplete: 'off', value: +v.limit > 0 ? String(v.limit) : '', id: 'khLimit' });
   const err = el('p', { class: 'kf-err' });
-  const pick = khPlugin() ? el('button', { class: 'kf-pick', type: 'button', text: '📇 Contacts se', onclick: async () => { try { const r = await khPlugin().pickContact(); if (r && !r.cancelled) { if (r.phone) phone.value = r.phone; if (r.name && !name.value.trim()) name.value = r.name; } } catch (e) { toast('Contacts nahi khule'); } } }) : null;
+  const pick = khPlugin() ? el('button', { class: 'kf-pick', type: 'button', text: '📇 Contacts se', onclick: async () => { Lock.trip(); try { const r = await khPlugin().pickContact(); if (r && !r.cancelled) { if (r.phone) phone.value = r.phone; if (r.name && !name.value.trim()) name.value = r.name; } } catch (e) { toast('Contacts nahi khule'); } } }) : null;
   const save = async () => {
     const n = name.value.trim().replace(/\s+/g, ' ').slice(0, 60);
     if (!n) { err.textContent = 'Naam likhein'; name.focus(); return; }
@@ -7397,8 +7404,10 @@ function khHelp() {
   docSheet('📒 Khata book – kaise use karein', [
     '1. Note mein naam ke saath likhein:  gopi 12+7',
     '2. Answer ke aage nishan:  ⚠ naya naam · ↑ publish baaki · ✎ badla · ✓ khate mein · ⊘ khate se hataya',
-    '3. ⚠ pe tap → khata banayein (ya "Sab naam ke khate" ek saath)',
+    '3. ⚠ pe tap → khata banayein (ya "Sab naam ke khate" ek saath).  ? = naam poora match nahi hua, publish mein batayein kaun hai',
     '4. 📤 Publish → sab khate ek saath + SMS / WhatsApp',
+    '   ⚡ "Sabko SMS – ek click": 50-100 logon ko phone khud bhejta hai, app band ho tab bhi.',
+    '   WhatsApp mein Send aapko dabana padta hai (WhatsApp ka niyam) – chat ek ke baad ek khud khulti hai.',
     '5. Galti ho gayi? Khata book → ⋮ → "Pichhla publish wapas lein"',
     '',
     'Entry badalna / hatana:  khate mein entry pe tap → Badlein / Delete',
@@ -7412,9 +7421,22 @@ function khHelp() {
     'Ek line ka reason:  gopi 500 #jama',
     'Paisa mila:  khate mein "AAPKO MILE ₹"  ya note mein  gopi -500',
     '',
+    'Vasooli:  Khata book → 🏃 Vasooli – kis par kitne din se baaki, kisne kab ka wada kiya',
+    'Din ka hisaab:  Khata book → 📅 – cash, UPI, kisne kitna likha',
+    'Khata jaanch:  Khata book → 🛡 – do baar entry, ek naam ke do khate, number, backup',
+    'Galti se sab bigad gaya?  Khata book → ⋮ → "Purani copy se wapas"',
+    'Cash / UPI likhna:  gopi jama 500 // upi',
+    '',
     'Yaad dilana:  khate mein "YAAD DILAYEIN" ya ⋮ → "Sabko yaad dilayein"',
     'UPI ID Settings → Khata book mein daalein – message mein apne aap judegi.'
   ].join('\n'));
+}
+/* once after the update: what is new */
+function khNews() {
+  if (!Native.on || LS.get('cnf_news', '') === '5' || !KH.data || (!KH.data.parties.length && !teamOn())) return; if (Sheet.isOpen || pageStack.length || $('#lock').classList.contains('open') || $('#trouble')) { setTimeout(khNews, 4000); return; } LS.set('cnf_news', '5');
+  const W = teamWorker(); const L = W ? [['👷', 'Mera kaam', 'Upar apne naam par tap karein – aaj kitna liya, kitna cash aapke paas'], ['⬇', 'Paisa mila', 'Grahak chunein, rakam likhein, cash ya UPI – raseed bhi bhej sakte hain'], ['📅', 'Wada', 'Grahak ne kab dene ko kaha – likh dein, owner ko bhi dikhega']]
+    : [['⚡', 'Ek click mein sabko message', 'Publish mein "Sabko SMS" – phone khud 50-100 logon ko bhejta hai, app band ho tab bhi. Kisko gaya, kisko nahi – sab dikhta hai.'], ['🏃', 'Vasooli', 'Kis par kitne din se baaki hai, kisne kab dene ka wada kiya'], ['🛡', 'Khata jaanch', 'Do baar entry, ek naam ke do khate, bina number wale – ek jagah'], ['❓', 'Naam pakka karna', '"ram kumar" likha ho aur khata sirf "Ram" ka ho – ab app pehle poochta hai'], ['👷', 'Staff', 'Aaj kisne kitna liya, kitna cash uske paas hai (Settings → Team)'], ['🔒', 'Suraksha', 'Fingerprint se kholna, screenshot band, emergency code – Settings mein']];
+  Sheet.show(el('div', { class: 'kn-news' }, el('h3', { text: '✨ Naya version 5' }), ...L.map(([i, t, s]) => el('div', { class: 'kn-n' }, el('span', { class: 'ic', text: i }), el('span', {}, el('b', { text: t }), el('small', { text: s })))), el('div', { class: 'sheet-actions' }, el('button', { class: 'btn ok', id: 'khNewsOk', text: 'Theek hai', onclick: () => Sheet.close() }))));
 }
 function khMoreMenu() {
   const u = KH.data && KH.data.lastPub;
@@ -7626,7 +7648,7 @@ async function khAskCopy(what) {
 const SQ_FINAL = new Set(['sent', 'done', 'open', 'fail', 'skip']);
 const SendQ = {
   items: [], paused: '', today: 0, running: false, timer: null, waOn: null, loaded: null,
-  wa: () => !!settings.waOn && !!khPlugin(),
+  wa: () => !!settings.waOn && !!khPlugin() && Live.can(),                                    // the button in the message opens the customer's own page
   load() { return this.loaded = this.loaded || Store.get('sendq').then(d => { this.items = Array.isArray(d) ? d.filter(x => x && x.id) : []; }).catch(e => { console.error(e); this.items = []; }); },
   save() { const cut = Date.now() - 45 * 864e5; this.items = this.items.filter(x => x.t > cut || !SQ_FINAL.has(x.st)).slice(-1500); return Store.set('sendq', this.items); },
   /* on app start and on coming back: what happened meanwhile? */
@@ -7770,7 +7792,7 @@ function khJobsFor(party, text, ids, ch = khChannel(party), extra = {}) {
 }
 async function khSmsAllowed() {
   const p = khPlugin(); if (!p || !p.qAdd) return false; if (khSmsAsk.denied) return false;
-  try { const i = await p.apps(); if (i.sms === false) return false; if (i.smsPermission) return true; const r = await p.requestSms(); if (r && r.granted) return true; khSmsAsk.denied = true; setTimeout(() => { khSmsAsk.denied = false; }, 60000); toast('SMS ki permission nahi mili – ek-ek karke SMS app khulegi', 4000); } catch (e) { console.error(e); }
+  try { const i = await p.apps(); if (i.sms === false) return false; if (i.smsPermission) return true; Lock.trip(); const r = await p.requestSms(); if (r && r.granted) return true; khSmsAsk.denied = true; setTimeout(() => { khSmsAsk.denied = false; }, 60000); toast('SMS ki permission nahi mili – ek-ek karke SMS app khulegi', 4000); } catch (e) { console.error(e); }
   return false;
 }
 async function khSendJobs(jobs, title = '📨 Messages', auto = false) {
@@ -7791,7 +7813,7 @@ async function khSendJobs(jobs, title = '📨 Messages', auto = false) {
     if (isAuto && j.ch === 'wa') { x.body = waBody(khParty(p.id) || p, j.lines); if (settings.waSms !== false && KH.data && khParty(p.id)) x.sms = khSmsText(khParty(p.id), j.lines, await linkOf(p, true)); }
     list.push(x);
   }
-  if (list.some(x => x.auto)) { const p = khPlugin(); if (p && p.askNotify) { try { await p.askNotify(); } catch (e) {} } }
+  if (list.some(x => x.auto)) { const p = khPlugin(); if (p && p.askNotify) { Lock.trip(); try { await p.askNotify(); } catch (e) {} } }
   await SendQ.add(list);
   khSendSheet({ batch: b, title, auto });
 }
@@ -7889,8 +7911,9 @@ function waWhy(code, msg) {
 function renderWaPage(body) {
   const wrap = el('div', { class: 'w-page' }); const act = (ic, label, sub, run, id, cls) => el('button', { class: 'p-item' + (cls ? ' ' + cls : ''), id, onclick: run }, pIcon(ic), el('span', { class: 'p-txt' }, label, sub ? el('span', { class: 'p-sub', text: sub }) : null));
   const inp = (label, sub, ph, id, type) => { const i = el('input', { type: type || 'text', class: 'p-input', placeholder: ph, id, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }); wrap.append(el('div', { class: 'p-item col', style: 'cursor:default' }, el('div', { class: 'p-row' }, pIcon('settings'), el('span', { class: 'p-txt' }, label, el('span', { class: 'p-sub', text: sub }))), i)); return i; };
-  wrap.append(el('div', { class: 'p-note', text: settings.waOn ? '✓ Chalu hai – publish aur reminder ke WhatsApp ab ek click mein sabko apne aap jaate hain.' : 'WhatsApp aam app se apne aap message bhejna mana karta hai (number band ho sakta hai). Ek click mein sabko bhejne ka sahi raasta Meta ka official "WhatsApp Business Platform" hai:\n\n• Ek alag number chahiye jo WhatsApp par na ho (nayi SIM)\n• Meta (Facebook) business account aur payment method\n• India mein ek hisaab wale message ka kharcha lagbhag 12-14 paise\n• Shuru mein roz kai sau logon tak – aapke liye kaafi\n\nTab tak: SMS ek click mein sabko jaata hai, WhatsApp mein har chat apne aap khulti hai aur aap Send dabate hain.' }));
+  wrap.append(el('div', { class: 'p-note', text: settings.waOn ? '✓ Chalu hai – publish aur reminder ke WhatsApp ab ek click mein sabko apne aap jaate hain.' : 'WhatsApp aam app se apne aap message bhejna mana karta hai (number band ho sakta hai). Ek click mein sabko bhejne ka sahi raasta Meta ka official "WhatsApp Business Platform" hai:\n\n• Ek alag number chahiye jo WhatsApp par na ho (nayi SIM)\n• Meta (Facebook) business account aur payment method\n• India mein ek hisaab wale message ka kharcha lagbhag 12-14 paise\n• Shuru mein roz kai sau logon tak – aapke liye kaafi\n\nJis number par WhatsApp nahi hai wahan message nahi pahunchta – aise grahak ko SMS chunein.\n\nTab tak: SMS ek click mein sabko jaata hai, WhatsApp mein har chat apne aap khulti hai aur aap Send dabate hain.' }));
   if (!khPlugin()) wrap.append(el('div', { class: 'p-note err', text: 'Ye sirf phone app mein set hota hai.' }));
+  if (!Live.can()) wrap.append(el('div', { class: 'p-note err', text: 'Pehle Settings → Team mein team banayein (akele hon tab bhi) – message ka "Hisaab / Pay karein" button grahak ka taaza hisaab wahin se kholta hai.' }));
   wrap.append(el('div', { class: 'p-section', text: 'Meta se mili jaankari' }));
   const a = inp('Phone number ID', 'Meta → WhatsApp → API Setup mein', 'jaise 1065432…', 'waPhone'), c = inp('WhatsApp Business Account ID', 'Wahin par', 'jaise 1023456…', 'waAcc'), t = inp('Access token', 'System user ka permanent token – phone mein tala laga kar rakha jaata hai, dobara dikhaya nahi jaata', settings.waOn ? '•••••••• (badalna ho to naya daalein)' : 'EAAG…', 'waTok', 'password');
   const p = khPlugin(); if (p && p.waInfo) p.waInfo().then(i => { if (i) { a.value = i.phoneId || ''; c.value = i.wabaId || ''; } }).catch(() => {});
@@ -8106,10 +8129,13 @@ Object.assign(SETTINGS_PAGES, {
    even if the phone is lost. On a new phone: "Wapas laayein" → pick the file.
    ===================================================================== */
 const CLOUD_KEYS = ['cloudUri', 'cloudName', 'cloudWhere', 'cloudAt', 'cloudErr', 'cloudCount'];
+/* shop name, UPI, messages …: part of a backup, so a new phone is ready at once */
+const KH_SET_KEYS = ['khataShop', 'khataShopPhone', 'khataUpi', 'khataMsg', 'khataLang', 'khataChannel', 'khataWaApp', 'khataReason', 'khataLink', 'khataLinkSms', 'khataLive', 'khataCard', 'khataBulk', 'smsShort', 'smsLimit'];
 async function backupData(auto) {
   removeEmptyPendingDate(); await flushSave(); await khLoad(); await khSaving;
   const files = []; for (const m of state.files) { const r = await Store.get(m.id); if (r) files.push(Object.assign({}, r, { folder: m.folder, pinned: m.pinned })); }
-  return { app: 'CalcNote', edition: 'Freedom', version: 35, exportedAt: new Date().toISOString(), auto: !!auto, folders: state.folders, files, trash: state.trash.length, khata: KH.data };
+  const set = {}; for (const k of KH_SET_KEYS) if (settings[k] !== undefined && settings[k] !== DEFAULTS[k]) set[k] = settings[k];
+  return { app: 'CalcNote', edition: 'Freedom', version: 50, set, exportedAt: new Date().toISOString(), auto: !!auto, folders: state.folders, files, trash: state.trash.length, khata: KH.data };
 }
 const backupCount = d => (d.files || []).filter(f => (f.rows || []).some(r => String(r.text || '').trim()) || (f.sheets || []).some(sh => (sh.rows || []).some(r => String(r.text || '').trim()))).length + ((d.khata && d.khata.parties) || []).length;
 function setQuiet(k, v) { settings[k] = v; persistSettings(); }
@@ -10002,9 +10028,24 @@ function staffListen(S, on) {
     on(`${S}/cash`, ch => { for (const c of ch) if (c.data) Staff.cash.set(c.id, c.data); else Staff.cash.delete(c.id); staffSoon(); }, 'cash', false);
     setTimeout(staffTidy, 20000);
   } else {
+    setTimeout(staffCleanBackups, 6000);
     on(`${S}/work/${Team.uid}`, d => { if (d) { Staff.work.set(Team.uid, d); staffSoon(); } }, 'work', false);
     on(`${S}/cash/${Team.uid}`, d => { if (d) { Staff.cash.set(Team.uid, d); staffSoon(); } }, 'cash', false);
   }
+}
+/* older versions also made the daily backup on worker phones – copies of the shop's khata in a public folder: they go */
+async function staffCleanBackups() {
+  if (!teamWorker() || !Native.on || LS.get('cnf_wbk', '') === Team.st.shop) return; const fs = Native.p('Filesystem'); if (!fs) return;
+  const t = Team.st.joinedAt; if (!t) return;                                                   // unknown since when: nothing is touched
+  try {
+    const from = khISODay(new Date(t)); const r = await fs.readdir({ path: 'CalcNote Freedom/Auto-backup', directory: 'DOCUMENTS' });
+    for (const f of r.files || []) {
+      const n = typeof f === 'string' ? f : f.name, m = /^CalcNote-(\d{4}-\d\d-\d\d)\.json$/.exec(n); if (!m) continue;
+      if (f.mtime ? f.mtime > t : m[1] > from) await fs.deleteFile({ path: 'CalcNote Freedom/Auto-backup/' + n, directory: 'DOCUMENTS' });      // what he saved before he joined is his own and stays
+    }
+    LS.set('cnf_wbk', Team.st.shop);
+  }
+  catch (e) { if (/exist|not found/i.test(String(e && e.message))) LS.set('cnf_wbk', Team.st.shop); else console.error(e); }
 }
 async function staffForget() { Staff.work.clear(); Staff.cash.clear(); Staff.log = null; staffLockHide(); }
 
@@ -10234,7 +10275,7 @@ async function init() {
   setTimeout(() => { khAutoBackup(); Cloud.auto(6); KhSnap.daily().catch(e => console.error(e)); }, 8000);
   SendQ.start();
   if (teamOn()) { teamApplyLocalRole(); staffLockCheck(); setTimeout(() => teamConnect(), 600); }
-  setTimeout(() => { try { welcomeRestore(); } catch (e) {} }, 1500);
+  setTimeout(() => { try { welcomeRestore(); } catch (e) {} }, 1500); setTimeout(() => { try { khNews(); } catch (e) { console.error(e); } }, 3500);
   window.__cnfReady = true;
 }
 init().catch(err => { if (!init.loaded || (err && err.code === 'STORE')) storageTrouble(err); else { console.error(err); toast('Something went wrong while starting'); } });

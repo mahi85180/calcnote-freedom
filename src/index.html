@@ -2414,6 +2414,7 @@ async function importBackupText(text) {
   }
   await saveFileList();
   const kn = kh ? await khMergeBackup(kh) : 0;
+  if (data && data.set && typeof data.set === 'object') { let ch = false; for (const k of KH_SET_KEYS) if (k in data.set && settings[k] === DEFAULTS[k] && typeof data.set[k] === typeof DEFAULTS[k]) { settings[k] = data.set[k]; ch = true; } if (ch) { persistSettings(); refreshOpenPage(); } }      // only what is not set on this phone yet
   toast(`Restored ${added} file${added === 1 ? '' : 's'}${kn ? ` · ${kn} khata` : ''}${skipped ? ` · ${skipped} already present` : ''} ✓`, 2800);
   return added;
 }
@@ -2955,7 +2956,7 @@ async function init() {
   setTimeout(() => { khAutoBackup(); Cloud.auto(6); KhSnap.daily().catch(e => console.error(e)); }, 8000);
   SendQ.start();
   if (teamOn()) { teamApplyLocalRole(); staffLockCheck(); setTimeout(() => teamConnect(), 600); }
-  setTimeout(() => { try { welcomeRestore(); } catch (e) {} }, 1500);
+  setTimeout(() => { try { welcomeRestore(); } catch (e) {} }, 1500); setTimeout(() => { try { khNews(); } catch (e) { console.error(e); } }, 3500);
   window.__cnfReady = true;
 }
 init().catch(err => { if (!init.loaded || (err && err.code === 'STORE')) storageTrouble(err); else { console.error(err); toast('Something went wrong while starting'); } });

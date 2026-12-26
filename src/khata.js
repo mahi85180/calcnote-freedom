@@ -1068,7 +1068,7 @@ function khPartyForm(p, after, prefill = {}) {
   const note = el('input', { type: 'text', placeholder: 'Pata / note (zaroori nahi)', autocomplete: 'off', value: v.note || '' });
   const limit = el('input', { type: 'text', inputmode: 'decimal', placeholder: 'Koi seema nahi', autocomplete: 'off', value: +v.limit > 0 ? String(v.limit) : '', id: 'khLimit' });
   const err = el('p', { class: 'kf-err' });
-  const pick = khPlugin() ? el('button', { class: 'kf-pick', type: 'button', text: '📇 Contacts se', onclick: async () => { try { const r = await khPlugin().pickContact(); if (r && !r.cancelled) { if (r.phone) phone.value = r.phone; if (r.name && !name.value.trim()) name.value = r.name; } } catch (e) { toast('Contacts nahi khule'); } } }) : null;
+  const pick = khPlugin() ? el('button', { class: 'kf-pick', type: 'button', text: '📇 Contacts se', onclick: async () => { Lock.trip(); try { const r = await khPlugin().pickContact(); if (r && !r.cancelled) { if (r.phone) phone.value = r.phone; if (r.name && !name.value.trim()) name.value = r.name; } } catch (e) { toast('Contacts nahi khule'); } } }) : null;
   const save = async () => {
     const n = name.value.trim().replace(/\s+/g, ' ').slice(0, 60);
     if (!n) { err.textContent = 'Naam likhein'; name.focus(); return; }
@@ -1586,8 +1586,10 @@ function khHelp() {
   docSheet('📒 Khata book – kaise use karein', [
     '1. Note mein naam ke saath likhein:  gopi 12+7',
     '2. Answer ke aage nishan:  ⚠ naya naam · ↑ publish baaki · ✎ badla · ✓ khate mein · ⊘ khate se hataya',
-    '3. ⚠ pe tap → khata banayein (ya "Sab naam ke khate" ek saath)',
+    '3. ⚠ pe tap → khata banayein (ya "Sab naam ke khate" ek saath).  ? = naam poora match nahi hua, publish mein batayein kaun hai',
     '4. 📤 Publish → sab khate ek saath + SMS / WhatsApp',
+    '   ⚡ "Sabko SMS – ek click": 50-100 logon ko phone khud bhejta hai, app band ho tab bhi.',
+    '   WhatsApp mein Send aapko dabana padta hai (WhatsApp ka niyam) – chat ek ke baad ek khud khulti hai.',
     '5. Galti ho gayi? Khata book → ⋮ → "Pichhla publish wapas lein"',
     '',
     'Entry badalna / hatana:  khate mein entry pe tap → Badlein / Delete',
@@ -1601,9 +1603,22 @@ function khHelp() {
     'Ek line ka reason:  gopi 500 #jama',
     'Paisa mila:  khate mein "AAPKO MILE ₹"  ya note mein  gopi -500',
     '',
+    'Vasooli:  Khata book → 🏃 Vasooli – kis par kitne din se baaki, kisne kab ka wada kiya',
+    'Din ka hisaab:  Khata book → 📅 – cash, UPI, kisne kitna likha',
+    'Khata jaanch:  Khata book → 🛡 – do baar entry, ek naam ke do khate, number, backup',
+    'Galti se sab bigad gaya?  Khata book → ⋮ → "Purani copy se wapas"',
+    'Cash / UPI likhna:  gopi jama 500 // upi',
+    '',
     'Yaad dilana:  khate mein "YAAD DILAYEIN" ya ⋮ → "Sabko yaad dilayein"',
     'UPI ID Settings → Khata book mein daalein – message mein apne aap judegi.'
   ].join('\n'));
+}
+/* once after the update: what is new */
+function khNews() {
+  if (!Native.on || LS.get('cnf_news', '') === '5' || !KH.data || (!KH.data.parties.length && !teamOn())) return; if (Sheet.isOpen || pageStack.length || $('#lock').classList.contains('open') || $('#trouble')) { setTimeout(khNews, 4000); return; } LS.set('cnf_news', '5');
+  const W = teamWorker(); const L = W ? [['👷', 'Mera kaam', 'Upar apne naam par tap karein – aaj kitna liya, kitna cash aapke paas'], ['⬇', 'Paisa mila', 'Grahak chunein, rakam likhein, cash ya UPI – raseed bhi bhej sakte hain'], ['📅', 'Wada', 'Grahak ne kab dene ko kaha – likh dein, owner ko bhi dikhega']]
+    : [['⚡', 'Ek click mein sabko message', 'Publish mein "Sabko SMS" – phone khud 50-100 logon ko bhejta hai, app band ho tab bhi. Kisko gaya, kisko nahi – sab dikhta hai.'], ['🏃', 'Vasooli', 'Kis par kitne din se baaki hai, kisne kab dene ka wada kiya'], ['🛡', 'Khata jaanch', 'Do baar entry, ek naam ke do khate, bina number wale – ek jagah'], ['❓', 'Naam pakka karna', '"ram kumar" likha ho aur khata sirf "Ram" ka ho – ab app pehle poochta hai'], ['👷', 'Staff', 'Aaj kisne kitna liya, kitna cash uske paas hai (Settings → Team)'], ['🔒', 'Suraksha', 'Fingerprint se kholna, screenshot band, emergency code – Settings mein']];
+  Sheet.show(el('div', { class: 'kn-news' }, el('h3', { text: '✨ Naya version 5' }), ...L.map(([i, t, s]) => el('div', { class: 'kn-n' }, el('span', { class: 'ic', text: i }), el('span', {}, el('b', { text: t }), el('small', { text: s })))), el('div', { class: 'sheet-actions' }, el('button', { class: 'btn ok', id: 'khNewsOk', text: 'Theek hai', onclick: () => Sheet.close() }))));
 }
 function khMoreMenu() {
   const u = KH.data && KH.data.lastPub;

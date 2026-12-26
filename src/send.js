@@ -9,7 +9,7 @@
 const SQ_FINAL = new Set(['sent', 'done', 'open', 'fail', 'skip']);
 const SendQ = {
   items: [], paused: '', today: 0, running: false, timer: null, waOn: null, loaded: null,
-  wa: () => !!settings.waOn && !!khPlugin(),
+  wa: () => !!settings.waOn && !!khPlugin() && Live.can(),                                    // the button in the message opens the customer's own page
   load() { return this.loaded = this.loaded || Store.get('sendq').then(d => { this.items = Array.isArray(d) ? d.filter(x => x && x.id) : []; }).catch(e => { console.error(e); this.items = []; }); },
   save() { const cut = Date.now() - 45 * 864e5; this.items = this.items.filter(x => x.t > cut || !SQ_FINAL.has(x.st)).slice(-1500); return Store.set('sendq', this.items); },
   /* on app start and on coming back: what happened meanwhile? */
@@ -153,7 +153,7 @@ function khJobsFor(party, text, ids, ch = khChannel(party), extra = {}) {
 }
 async function khSmsAllowed() {
   const p = khPlugin(); if (!p || !p.qAdd) return false; if (khSmsAsk.denied) return false;
-  try { const i = await p.apps(); if (i.sms === false) return false; if (i.smsPermission) return true; const r = await p.requestSms(); if (r && r.granted) return true; khSmsAsk.denied = true; setTimeout(() => { khSmsAsk.denied = false; }, 60000); toast('SMS ki permission nahi mili – ek-ek karke SMS app khulegi', 4000); } catch (e) { console.error(e); }
+  try { const i = await p.apps(); if (i.sms === false) return false; if (i.smsPermission) return true; Lock.trip(); const r = await p.requestSms(); if (r && r.granted) return true; khSmsAsk.denied = true; setTimeout(() => { khSmsAsk.denied = false; }, 60000); toast('SMS ki permission nahi mili – ek-ek karke SMS app khulegi', 4000); } catch (e) { console.error(e); }
   return false;
 }
 async function khSendJobs(jobs, title = '📨 Messages', auto = false) {
@@ -174,7 +174,7 @@ async function khSendJobs(jobs, title = '📨 Messages', auto = false) {
     if (isAuto && j.ch === 'wa') { x.body = waBody(khParty(p.id) || p, j.lines); if (settings.waSms !== false && KH.data && khParty(p.id)) x.sms = khSmsText(khParty(p.id), j.lines, await linkOf(p, true)); }
     list.push(x);
   }
-  if (list.some(x => x.auto)) { const p = khPlugin(); if (p && p.askNotify) { try { await p.askNotify(); } catch (e) {} } }
+  if (list.some(x => x.auto)) { const p = khPlugin(); if (p && p.askNotify) { Lock.trip(); try { await p.askNotify(); } catch (e) {} } }
   await SendQ.add(list);
   khSendSheet({ batch: b, title, auto });
 }
@@ -272,8 +272,9 @@ function waWhy(code, msg) {
 function renderWaPage(body) {
   const wrap = el('div', { class: 'w-page' }); const act = (ic, label, sub, run, id, cls) => el('button', { class: 'p-item' + (cls ? ' ' + cls : ''), id, onclick: run }, pIcon(ic), el('span', { class: 'p-txt' }, label, sub ? el('span', { class: 'p-sub', text: sub }) : null));
   const inp = (label, sub, ph, id, type) => { const i = el('input', { type: type || 'text', class: 'p-input', placeholder: ph, id, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }); wrap.append(el('div', { class: 'p-item col', style: 'cursor:default' }, el('div', { class: 'p-row' }, pIcon('settings'), el('span', { class: 'p-txt' }, label, el('span', { class: 'p-sub', text: sub }))), i)); return i; };
-  wrap.append(el('div', { class: 'p-note', text: settings.waOn ? '✓ Chalu hai – publish aur reminder ke WhatsApp ab ek click mein sabko apne aap jaate hain.' : 'WhatsApp aam app se apne aap message bhejna mana karta hai (number band ho sakta hai). Ek click mein sabko bhejne ka sahi raasta Meta ka official "WhatsApp Business Platform" hai:\n\n• Ek alag number chahiye jo WhatsApp par na ho (nayi SIM)\n• Meta (Facebook) business account aur payment method\n• India mein ek hisaab wale message ka kharcha lagbhag 12-14 paise\n• Shuru mein roz kai sau logon tak – aapke liye kaafi\n\nTab tak: SMS ek click mein sabko jaata hai, WhatsApp mein har chat apne aap khulti hai aur aap Send dabate hain.' }));
+  wrap.append(el('div', { class: 'p-note', text: settings.waOn ? '✓ Chalu hai – publish aur reminder ke WhatsApp ab ek click mein sabko apne aap jaate hain.' : 'WhatsApp aam app se apne aap message bhejna mana karta hai (number band ho sakta hai). Ek click mein sabko bhejne ka sahi raasta Meta ka official "WhatsApp Business Platform" hai:\n\n• Ek alag number chahiye jo WhatsApp par na ho (nayi SIM)\n• Meta (Facebook) business account aur payment method\n• India mein ek hisaab wale message ka kharcha lagbhag 12-14 paise\n• Shuru mein roz kai sau logon tak – aapke liye kaafi\n\nJis number par WhatsApp nahi hai wahan message nahi pahunchta – aise grahak ko SMS chunein.\n\nTab tak: SMS ek click mein sabko jaata hai, WhatsApp mein har chat apne aap khulti hai aur aap Send dabate hain.' }));
   if (!khPlugin()) wrap.append(el('div', { class: 'p-note err', text: 'Ye sirf phone app mein set hota hai.' }));
+  if (!Live.can()) wrap.append(el('div', { class: 'p-note err', text: 'Pehle Settings → Team mein team banayein (akele hon tab bhi) – message ka "Hisaab / Pay karein" button grahak ka taaza hisaab wahin se kholta hai.' }));
   wrap.append(el('div', { class: 'p-section', text: 'Meta se mili jaankari' }));
   const a = inp('Phone number ID', 'Meta → WhatsApp → API Setup mein', 'jaise 1065432…', 'waPhone'), c = inp('WhatsApp Business Account ID', 'Wahin par', 'jaise 1023456…', 'waAcc'), t = inp('Access token', 'System user ka permanent token – phone mein tala laga kar rakha jaata hai, dobara dikhaya nahi jaata', settings.waOn ? '•••••••• (badalna ho to naya daalein)' : 'EAAG…', 'waTok', 'password');
   const p = khPlugin(); if (p && p.waInfo) p.waInfo().then(i => { if (i) { a.value = i.phoneId || ''; c.value = i.wabaId || ''; } }).catch(() => {});

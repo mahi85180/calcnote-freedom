@@ -263,7 +263,7 @@ p.kp-how{margin:0 0 8px}
 .kk-info .chip,.kv-d{font-weight:700}
 .chip.late,.kv-d.late{color:#C2410C;border-color:#F59E0B}
 .chip.today,.kv-d.today{color:var(--kk-give);border-color:var(--kk-give)}
-button.kk-today{width:100%;font-family:inherit;cursor:pointer;border:none}
+button.kk-today{width:calc(100% - 8px);font-family:inherit;cursor:pointer;border:none;background:none;text-align:left;padding:2px 0}
 .kk-bad{border-color:#C62828;background:var(--kk-get-soft)}.kk-bad small{color:var(--kk-get)!important}
 .kv-top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin:2px 2px 12px}
 .kv-top>div{display:flex;flex-direction:column;gap:2px;font-size:13.5px;font-weight:700;color:var(--kk-soft)}
@@ -308,3 +308,9 @@ button.kk-today{width:100%;font-family:inherit;cursor:pointer;border:none}
 .st-r .mid{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}.st-r .mid b{font-size:14.5px;overflow-wrap:anywhere}.st-r small{font-size:12px;color:var(--kk-soft)}.st-r>b{font-size:16px;font-variant-numeric:tabular-nums}
 .st-r.ask{border-color:#F59E0B}.st-r.log .mid b{font-weight:600;font-size:13.5px}
 .st-c{color:var(--kk-give)!important;font-weight:800}
+.kn-n{display:flex;gap:12px;align-items:flex-start;padding:9px 2px}.kn-n .ic{width:34px;height:34px;border-radius:10px;background:color-mix(in srgb,var(--primary) 14%,transparent);display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:18px}
+.kn-n b{display:block;font-size:15.5px}.kn-n small{display:block;font-size:13px;color:var(--text-2);line-height:1.4;margin-top:1px}
+html[data-theme="dark"] .kk-off,html[data-theme="black"] .kk-off{background:#2A1E0B;color:#FCD38D}
+html[data-theme="dark"] .kp-guess .kp-gr,html[data-theme="black"] .kp-guess .kp-gr{border-top-color:rgba(255,255,255,.12)}
+html[data-theme="dark"] .kp-line .kp-dup.ask,html[data-theme="black"] .kp-line .kp-dup.ask,html[data-theme="dark"] .kp-line.hot>.kp-dup,html[data-theme="black"] .kp-line.hot>.kp-dup,html[data-theme="dark"] .kp-hot b,html[data-theme="black"] .kp-hot b,html[data-theme="dark"] .kp-lim,html[data-theme="black"] .kp-lim,html[data-theme="dark"] .chip.late,html[data-theme="black"] .chip.late,html[data-theme="dark"] .kv-main .mid .kv-d.late,html[data-theme="black"] .kv-main .mid .kv-d.late{color:#FDBA74}
+html[data-theme="dark"] .kh-a,html[data-theme="black"] .kh-a{color:#93B4FF}

@@ -17,9 +17,24 @@ function staffListen(S, on) {
     on(`${S}/cash`, ch => { for (const c of ch) if (c.data) Staff.cash.set(c.id, c.data); else Staff.cash.delete(c.id); staffSoon(); }, 'cash', false);
     setTimeout(staffTidy, 20000);
   } else {
+    setTimeout(staffCleanBackups, 6000);
     on(`${S}/work/${Team.uid}`, d => { if (d) { Staff.work.set(Team.uid, d); staffSoon(); } }, 'work', false);
     on(`${S}/cash/${Team.uid}`, d => { if (d) { Staff.cash.set(Team.uid, d); staffSoon(); } }, 'cash', false);
   }
+}
+/* older versions also made the daily backup on worker phones – copies of the shop's khata in a public folder: they go */
+async function staffCleanBackups() {
+  if (!teamWorker() || !Native.on || LS.get('cnf_wbk', '') === Team.st.shop) return; const fs = Native.p('Filesystem'); if (!fs) return;
+  const t = Team.st.joinedAt; if (!t) return;                                                   // unknown since when: nothing is touched
+  try {
+    const from = khISODay(new Date(t)); const r = await fs.readdir({ path: 'CalcNote Freedom/Auto-backup', directory: 'DOCUMENTS' });
+    for (const f of r.files || []) {
+      const n = typeof f === 'string' ? f : f.name, m = /^CalcNote-(\d{4}-\d\d-\d\d)\.json$/.exec(n); if (!m) continue;
+      if (f.mtime ? f.mtime > t : m[1] > from) await fs.deleteFile({ path: 'CalcNote Freedom/Auto-backup/' + n, directory: 'DOCUMENTS' });      // what he saved before he joined is his own and stays
+    }
+    LS.set('cnf_wbk', Team.st.shop);
+  }
+  catch (e) { if (/exist|not found/i.test(String(e && e.message))) LS.set('cnf_wbk', Team.st.shop); else console.error(e); }
 }
 async function staffForget() { Staff.work.clear(); Staff.cash.clear(); Staff.log = null; staffLockHide(); }
 
