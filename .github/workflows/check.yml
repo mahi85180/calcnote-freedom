@@ -54,7 +54,8 @@ jobs:
         include:
           - { api: 31, gpu: swiftshader_indirect, old: '', n: 1 }
           - { api: 31, gpu: swangle_indirect, old: '', n: 2 }
-          - { api: 33, gpu: swangle_indirect, old: '', n: 3 }
+          - { api: 31, gpu: guest, old: '', n: 3 }
+          - { api: 33, gpu: swangle_indirect, old: '', n: 4 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
