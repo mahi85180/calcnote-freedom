@@ -36,6 +36,19 @@ async function typeLines(p, lines) { for (const l of lines) { await p.keyboard.t
 async function tapKeys(p, labels) { for (const l of labels) await p.click(`#keypadGrid .key[aria-label="${l}"]`); }
 async function openSettingsPage(p, nav) { await p.evaluate(() => openSettings()); await p.waitForTimeout(80); if (nav) { await p.click(`.page[data-page="root"] [data-nav="${nav}"]`); await p.waitForTimeout(80); } }
 async function closePages(p) { await p.evaluate(() => closeAllPages()); await p.waitForTimeout(350); }
+/* the publish button: lines that need a second look are shown first – then the same button posts */
+async function go(p) { await p.click('#khPublishGo'); await p.waitForTimeout(120); if (await p.$('.sheet.open #khHot')) await p.click('#khPublishGo'); }
+/* stands in for the phone's own sender (Android): a list that is worked off by itself */
+const PHONE = `window.mockPhone = (o = {}) => { const Q = [], calls = []; const m = { calls, Q,
+  apps: async () => ({ wa: true, biz: false, sms: true, smsPermission: !!o.perm }), requestSms: async () => { calls.push('perm'); return { granted: o.grant !== false }; }, askNotify: async () => { calls.push('notify'); },
+  whatsapp: async x => { calls.push(['wa', x.phone, x.text]); window.__waImg = x.image || ''; return { opened: true }; },
+  qAdd: async x => { for (const i of x.items) { Q.push(Object.assign({ at: Date.now(), why: '' }, i, { st: 'wait' })); } if (!o.hold) setTimeout(() => m.run(), o.ms || 20); return { added: x.items.length }; },
+  run: () => { for (const i of Q) if (i.st === 'wait') { const bad = o.fail && o.fail(i); i.st = bad ? 'fail' : 'sent'; i.why = bad || ''; i.at = Date.now(); calls.push([i.ch === 'wa' ? 'api' : 'sms', i.to, i.text || i.body]); } },
+  qState: async () => ({ items: Q.map(i => ({ id: i.id, st: i.st, why: i.why, at: i.at })), running: Q.some(i => i.st === 'wait'), paused: m.paused || '', today: Q.filter(i => i.st === 'sent').length }),
+  qRemove: async x => { for (const id of x.ids) { const i = Q.findIndex(q => q.id === id); if (i >= 0) { (m.gone = m.gone || []).push(Q[i]); Q.splice(i, 1); } } }, qStop: async () => { m.paused = 'Aapne roka'; }, qStart: async () => { m.paused = ''; m.run(); }, addListener: () => {} };
+  const oldP = Native.p; Object.defineProperty(Native, 'on', { get: () => true, configurable: true }); Native.p = n => n === 'KhataSender' ? m : null;
+  m.off = () => { delete Native.on; Object.defineProperty(Native, 'on', { get() { try { return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); } catch (e) { return false; } }, configurable: true }); Native.p = oldP; };
+  return m; }`;
 async function newFile(p, lines) { await p.evaluate(t => createFile('', t), lines); await p.waitForTimeout(60); }
 const fmtNumNode = n => n.toLocaleString('en-IN');
 const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll('.ml')].map(e => Math.round(e.getBoundingClientRect().top)); const r = [...document.querySelectorAll('.r')].map(e => Math.round(e.getBoundingClientRect().top)); const g = [...document.querySelectorAll('.g')].map(e => Math.round(e.getBoundingClientRect().top)); return JSON.stringify(m) === JSON.stringify(r) && JSON.stringify(m) === JSON.stringify(g); });
@@ -419,7 +432,7 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   ok(await k.$eval('.kp-card[data-pid] .chip.active[data-ch]', b => b.dataset.ch) === 'wa' && await k.evaluate(() => document.querySelectorAll('.kp-card')[1].querySelector('.chip.active').dataset.ch) === 'sms', 'Channel per khata: default WhatsApp, Suri Lal SMS');
   await k.click('.kp-card .kp-link'); const msg = await k.inputValue('.kp-card .kp-msg');
   ok(msg.includes('Namaste Gopi ji') && msg.includes('Udhaar: ₹19') && msg.includes('Humein aapko dene hain: ₹481'), 'Message preview with new balance', msg);
-  await k.click('#khPublishGo'); await k.waitForTimeout(900);
+  await go(k); await k.waitForTimeout(900);
   let ks = await kstate();
   ok(ks.entries.length === 3 && ks.count === 0 && JSON.stringify(ks.parties) === JSON.stringify([['Gopi', -481], ['Suri Lal', 81]]), 'Publish posts the entries, balances right', ks);
   ok((await marks()).filter(Boolean).every(m => m === 'ok'), 'All lines show ✓ after publish', await marks());
@@ -427,10 +440,10 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   await k.screenshot({ path: path.join(OUT, 'khata-send.png') });
   await k.waitForTimeout(400);
   ok((await k.evaluate(() => window.__links.length)) === 1 && (await k.evaluate(() => window.__links[0])).startsWith('sms:9811122233?body='), 'One click: first message opens by itself (SMS first)', await k.evaluate(() => window.__links));
-  await k.click('.kq-row >> nth=1 >> .kq-btn'); await k.waitForTimeout(250);
+  await k.click('#sqNext'); await k.waitForTimeout(250);
   const links = await k.evaluate(() => window.__links);
   ok(links[1].startsWith('https://wa.me/919876543210?text=Namaste%20Gopi%20ji'), 'WhatsApp opens the party chat (91 added)', links);
-  ok((await k.textContent('.kq-prog')).includes('SMS 1/1') && (await k.textContent('.kq-prog')).includes('WhatsApp 1/1'), 'Progress line in the message list', await k.textContent('.kq-prog'));
+  ok((await k.textContent('.kq-prog')).includes('Message 2/2 khule'), 'Progress line in the message list', await k.textContent('.kq-prog'));
   ok(await k.evaluate(() => KH.data.entries.every(e => e.msgs && e.msgs.length === 1 && e.msgs[0].ok)), 'Sent messages are logged on the entries');
   await closeSheet();
   // edit after publish → ✎, publish sends only the change
@@ -439,7 +452,7 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   ok((await marks())[1] === 'chg' && await k.evaluate(() => khPlan().count) === 1, 'Editing a published line shows ✎ and 1 change');
   await k.click('#tb-publish'); await k.waitForSelector('#khPublishGo');
   ok((await k.textContent('.sheet.open')).includes('₹19 ➜ ₹25 (badla)') && (await k.$$('.kp-card')).length === 1, 'Only the changed entry is shown', await k.textContent('.sheet.open'));
-  await k.click('#khPublishGo'); await k.waitForTimeout(700); await closeSheet();
+  await go(k); await k.waitForTimeout(700); await closeSheet();
   ks = await kstate();
   ok(ks.parties[0][1] === -475 && ks.entries.length === 3 && await k.evaluate(() => KH.data.entries.find(e => e.amount === 25).hist[0].amount === 19), 'Change updates the entry, keeps history', ks);
   // date line change = change (not cancel + new)
@@ -453,7 +466,7 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   ok((await k.textContent('.sheet.open')).includes('₹81 (cancel)'), 'Removed line is shown as cancel');
   ok(await k.evaluate(() => { const l = [...document.querySelectorAll('.sheet.open .kp-line.remove')]; return l.length === 1 && !l[0].querySelector('input').checked; }), 'A removed line is NOT ticked by default (khata never loses an entry unless you tick it)');
   await k.evaluate(() => document.querySelector('.sheet.open .kp-line.remove input').click());
-  await k.click('#khPublishGo'); await k.waitForTimeout(700); await closeSheet();
+  await go(k); await k.waitForTimeout(700); await closeSheet();
   ks = await kstate();
   ok(ks.parties[1][1] === 0 && ks.entries.length === 2, 'Cancel removes it from the khata', ks);
   // per-tab formula + reason (tab menu → khata setting)
@@ -475,7 +488,7 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   await k.evaluate(() => { state.sheets[state.sheetIdx].khata = { on: false }; render(true); });
   ok(!(await marks()).some(Boolean) && await k.evaluate(() => khPlan().count) === 0, 'Khata can be turned off for one tab');
   await k.evaluate(() => { state.sheets[state.sheetIdx].khata = { on: true, reason: 'udhaar', formula: 'x * 100', round: false }; render(true); });
-  await k.click('#tb-publish'); await k.waitForSelector('#khPublishGo'); await k.click('#khPublishGo'); await k.waitForTimeout(700); await closeSheet();
+  await k.click('#tb-publish'); await k.waitForSelector('#khPublishGo'); await go(k); await k.waitForTimeout(700); await closeSheet();
   ks = await kstate();
   ok(ks.parties[0][1] === -175 && ks.parties[1][1] === 250, 'Publishing a second tab adds to the same khata', ks);
   // custom reason via tag
@@ -528,16 +541,20 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   await k.evaluate(() => khUpsertParty({ name: 'गोपाल' })); await k.evaluate(() => setValue(ED.value + 'गोपाल 50\n')); await k.waitForTimeout(400);
   ok(await k.evaluate(() => khPlan().adds.some(i => i.party.name === 'गोपाल' && i.amount === 5000)), 'Hindi names work', await k.evaluate(() => JSON.stringify(KH.last.items.map(i => [i.label, i.unknown]))));
   // native: SMS by itself, WhatsApp opens chat
+  await k.evaluate(PHONE);
   const nat = await k.evaluate(async () => {
-    const calls = []; const mock = { apps: async () => ({ wa: true, biz: false, smsPermission: false }), requestSms: async () => { calls.push('perm'); return { granted: true }; }, sendSms: async o => { calls.push(['sms', o.phone, o.text.slice(0, 12)]); return { ok: true, status: 'sent' }; }, whatsapp: async o => { calls.push(['wa', o.phone]); window.__waImg = o.image || ''; return { opened: true }; } };
-    const oldP = Native.p; Object.defineProperty(Native, 'on', { get: () => true, configurable: true }); Native.p = n => n === 'KhataSender' ? mock : null;
+    const ph = mockPhone({}); const w = ms => new Promise(r => setTimeout(r, ms));
     try {
-      const p = KH.data.parties.find(x => x.name === 'Suri Lal'); khSendJobs(khJobsFor(p, 'Namaste Suri', ['x'], 'both'));
-      await new Promise(r => setTimeout(r, 300)); document.querySelectorAll('.kq-row')[1].querySelector('.kq-btn').click(); await new Promise(r => setTimeout(r, 200));
-      return { calls, st: [...document.querySelectorAll('.kq-st')].map(x => x.textContent) };
-    } finally { Sheet.close(); await new Promise(r => setTimeout(r, 300)); delete Native.on; Object.defineProperty(Native, 'on', { get() { try { return !!(window.Capacitor && Capacitor.isNativePlatform && Capacitor.isNativePlatform()); } catch (e) { return false; } }, configurable: true }); Native.p = oldP; }
+      const p = KH.data.parties.find(x => x.name === 'Suri Lal'); const E = KH.data.entries.find(e => e.partyId === p.id && !e.deleted); const n0 = (E.msgs || []).length;
+      await khSendJobs(khJobsFor(p, 'Namaste Suri', [E.id], 'both', { lines: [{ kind: 'add', date: '2026-10-07', reasonName: 'Udhaar', amount: 250 }] })); await w(500);
+      const st1 = [...document.querySelectorAll('.kq-row')].map(x => x.className + '|' + (x.querySelector('.kq-st') || {}).textContent);
+      document.querySelector('#sqNext').click(); await w(300);
+      return { calls: ph.calls, st1, st2: [...document.querySelectorAll('.kq-st')].map(x => x.textContent), log: E.msgs.length - n0, parts: smsParts(ph.calls.find(c => c[0] === 'sms')[2]), left: ph.Q.length };
+    } finally { Sheet.close(); await w(300); ph.off(); }
   });
-  ok(JSON.stringify(nat.calls) === '["perm",["sms","9811122233","Namaste Suri"],["wa","919811122233"]]' && nat.st[0] === '✓ Gaya', 'Phone app: asks SMS permission once, SMS goes by itself, WhatsApp opens chat', nat);
+  ok(nat.calls[0] === 'perm' && nat.calls.filter(c => c[0] === 'sms').length === 1 && nat.calls.find(c => c[0] === 'sms')[1] === '9811122233' && nat.calls.find(c => c[0] === 'wa')[1] === '919811122233' && nat.st1.some(x => x.includes('✓ Gaya')), 'Phone app: asks SMS permission once, SMS goes by itself, WhatsApp opens chat', nat);
+  ok(nat.parts === 1 && /^Suri Lal ji, 07 Oct Udhaar Rs250\. Kul baaki Rs250\./.test(nat.calls.find(c => c[0] === 'sms')[2]), 'The SMS fits into one SMS (160 letters)', nat.calls.find(c => c[0] === 'sms')[2]);
+  ok(nat.log === 2 && nat.st2.includes('✓ Khula'), 'Both messages are logged on the entry', nat);
   const card = await k.evaluate(async () => { const b = window.__waImg || ''; if (!b) return null; const im = new Image(); im.src = 'data:image/png;base64,' + b; await im.decode(); return [im.width, im.height]; });
   ok(card && card[0] === 1200 && card[1] === 680, 'WhatsApp gets the amount + QR payment photo with the message', card);
   const card2 = await k.evaluate(() => { settings.khataUpi = 'shop@upi'; const p = KH.data.parties.find(x => x.name === 'Suri Lal'); const c = khPayCard(p, []); const off = settings.khataCard; settings.khataCard = false; const none = khCardPreview(p, []); settings.khataCard = off; const prev = khCardPreview(p, []); settings.khataUpi = ''; return [c.width, none === null, !!(prev && prev.querySelector('img'))]; });
@@ -608,7 +625,8 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   ok(await a.evaluate(() => state.sheets.length === 2 && khCfg(state.sheets[1]).on === false) && JSON.stringify(await plan3()) === '[0,0,0]', 'A duplicated tab has khata off – nothing posted twice', await plan3());
   await a.evaluate(() => { state.sheets[1].khata.on = true; render(true); }); await a.waitForTimeout(300);
   await a.evaluate(() => khPublishFlow()); await a.waitForSelector('#khPublishGo');
-  ok((await a.$$('.kp-dup')).length === 3, 'If turned on, the copy is flagged “shayad pehle se hai”', (await a.$$('.kp-dup')).length);
+  const flagged = await a.$$eval('.kp-line', l => l.filter(x => /doosre tab mein|pehle se/.test(x.textContent)).length);
+  ok(flagged === 3, 'If turned on, the copy is flagged “shayad pehle se hai”', flagged);
   await a.evaluate(() => Sheet.close()); await a.waitForTimeout(300);
   await a.evaluate(() => { state.sheets[1].khata.on = false; render(true); });
   await a.evaluate(() => { duplicateFlow(state.fileId); }); await a.waitForSelector('.menu-item[data-key="no"]'); await a.click('.menu-item[data-key="no"]'); await a.waitForTimeout(700);
@@ -627,7 +645,8 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   await a.evaluate(() => khRemind(KH.data.parties[0], 'sms')); await a.waitForSelector('#khRemSms');
   ok((await a.inputValue('.sheet.open .kp-msg')).includes('Namaste Gopi Kumar ji') && (await a.evaluate(() => window.__links.length)) === 0, 'Reminder opens a preview, nothing sent yet');
   await a.click('#khRemSms'); await a.waitForTimeout(500);
-  ok((await a.evaluate(() => window.__links[0] || '')).startsWith('sms:9876543210?body=Namaste'), 'Reminder SMS after confirming');
+  const remSms = decodeURIComponent(await a.evaluate(() => window.__links[0] || ''));
+  ok(remSms.startsWith('sms:9876543210?body=Gopi Kumar ji, Aapke jama Rs'), 'Reminder SMS after confirming (short SMS)', remSms);
   await a.evaluate(() => Sheet.close()); await a.waitForTimeout(300);
   const filt = await a.evaluate(() => { KHU.rep = { pid: KH.data.parties[0].id, period: 'all', from: '', to: '', q: 'jama' }; const D = khReportData(); return { f: D.filtered, n: D.rows.length, t: khReportText(khParty(KHU.rep.pid), D) }; });
   ok(filt.f && filt.n === 2 && !/baaki:/i.test(filt.t), 'Report search does not show a wrong closing balance', filt);
@@ -649,7 +668,7 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   await a.evaluate(async () => { await khApplyPlan(khPlan()); render(true); }); await a.waitForTimeout(300);
   const before0 = await a.evaluate(() => KH.data.entries.filter(e => !e.deleted).length);
   await a.evaluate(() => setValue(ED.value.replace('ram 20', 'ram 35') + 'gopi 7\n')); await a.waitForTimeout(300);
-  await a.evaluate(() => khPublishFlow()); await a.waitForSelector('#khPublishGo'); await a.click('#khPublishGo'); await a.waitForTimeout(600);
+  await a.evaluate(() => khPublishFlow()); await a.waitForSelector('#khPublishGo'); await go(a); await a.waitForTimeout(600);
   ok(await a.isVisible('#toast .tact') && (await a.textContent('#toast .tact')) === 'Wapas lo', 'After publish: "Wapas lo" (undo) in the message');
   await a.evaluate(() => Sheet.close()); await a.waitForTimeout(300);
   const mid = await a.evaluate(() => ({ n: KH.data.entries.filter(e => !e.deleted).length, ram: KH.data.entries.find(e => !e.deleted && khParty(e.partyId).name === 'Ram').amount }));
@@ -665,7 +684,7 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   await a.screenshot({ path: path.join(OUT, 'khata-pending.png') });
   await a.click('.kk-pend[data-fid]'); await a.waitForSelector('#khPublishGo'); await a.waitForTimeout(300);
   ok(await a.evaluate(() => state.title) === 'Kal ka hisaab' && (await a.textContent('.sheet.open')).includes('06 Oct · Udhaar: ₹40'), 'Tap → opens that note and its publish screen');
-  await a.click('#khPublishGo'); await a.waitForTimeout(600); await a.evaluate(() => Sheet.close()); await a.waitForTimeout(300);
+  await go(a); await a.waitForTimeout(600); await a.evaluate(() => Sheet.close()); await a.waitForTimeout(300);
   // bulk reminder
   await a.evaluate(async () => { for (const p of KH.data.parties) if (!p.phone) { p.phone = '98' + String(Math.random()).slice(2, 10); } await khSave(); });
   await a.evaluate(async () => { await openKhata(); }); await a.waitForSelector('#khRemindAll'); await a.click('#khRemindAll'); await a.waitForSelector('#khBulkSend');
@@ -768,8 +787,8 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   ok(errs7.length === 0, 'No JS errors (restore)', errs7);
   await nc.close();
 
-  {
   // 18. PDF everywhere, fast khata picture, customer link with pay button + QR
+  {
   const pc = await mk(); const q = await pc.newPage(); q.setDefaultTimeout(8000); const errs8 = [];
   q.on('pageerror', e => errs8.push(e.message)); q.on('console', m => { if (m.type() === 'error' && !/fetching the script|404/.test(m.text())) errs8.push(m.text()); });
   await q.goto('https://app.local/'); await ready(q);
@@ -831,7 +850,7 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   ok(/💳 Pay karein \+ poora hisaab: https:\/\/app\.local\/k\/#1/.test(m1) && m1.includes('UPI: mahi@okaxis'), 'Reminder carries the link and UPI', m1);
   await q.evaluate(() => setSetting('khataLinkSms', false));
   await q.evaluate(() => { const P = KH.data.parties.find(p => p.name === 'Gopi'); khSendJobs(khJobsFor(P, khReminder(P), [], 'both'), 'x', false); }); await q.waitForTimeout(300);
-  await q.click('.kq-row >> nth=0 >> .kq-btn'); await q.waitForTimeout(400); await q.click('.kq-row >> nth=1 >> .kq-btn'); await q.waitForTimeout(400);
+  await q.click('#sqNext'); await q.waitForTimeout(400); await q.click('#sqNext'); await q.waitForTimeout(400);
   const sent = await q.evaluate(() => window.__links.slice(-2).map(decodeURIComponent));
   ok(!sent[0].includes('/k/#') && sent[1].includes('/k/#1'), 'SMS without link (setting), WhatsApp with link', sent.map(s => s.slice(0, 60)));
   await q.evaluate(() => Sheet.close()); await q.waitForTimeout(300);
@@ -862,7 +881,7 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   const ticks = await e.$$eval('.kp-line', ls => ls.map(l => (l.querySelector('input').checked ? '☑' : '☐') + l.className.replace('kp-line ', '')));
   ok(ticks.filter(x => x.startsWith('☑add')).length === 3 && ticks.filter(x => x.startsWith('☐remove')).length === 3, 'Publish screen: new ones ticked, cleared old ones not ticked (kept)', ticks);
   await e.waitForTimeout(450); await e.screenshot({ path: path.join(OUT, 'publish-ticks.png') });
-  await e.click('#khPublishGo'); await e.waitForTimeout(700); await e.evaluate(() => Sheet.close()); await e.waitForTimeout(300);
+  await go(e); await e.waitForTimeout(700); await e.evaluate(() => Sheet.close()); await e.waitForTimeout(300);
   const after = await e.evaluate(() => ({ n: KH.data.entries.filter(x => !x.deleted).length, bal: KH.data.parties.map(p => [p.name, khBalance(p.id)]), plan: khPlan().count }));
   ok(after.n === 6 && JSON.stringify(after.bal) === '[["vfc",18],["gns",40],["gopi",24],["suri",4]]' && after.plan === 0, 'Yesterday kept, today added – nothing lost or doubled', after);
   // an edited date line (typo fix) is still a change, not cancel + new

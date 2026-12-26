@@ -10,6 +10,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(UpdaterPlugin.class);
         registerPlugin(KhataSenderPlugin.class);
         registerPlugin(BackupFilePlugin.class);
+        registerPlugin(GuardPlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

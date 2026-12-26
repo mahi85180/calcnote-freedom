@@ -17,7 +17,7 @@ html = html.replace('/*CAPACITOR_INLINE*/', () => cap);
 const qrLib = fs.readFileSync(require.resolve('qrcode-generator/qrcode.js'), 'utf8').replace(/<\/script/gi, '<\\/script');
 html = html.replace('/*QR_INLINE*/', () => '/* qrcode-generator 1.4.4 | MIT | Kazuhiko Arase */\n' + qrLib);
 html = html.replace('/*KHATA_CSS*/', () => fs.readFileSync(path.join(root, 'src/khata.css'), 'utf8') + '\n' + fs.readFileSync(path.join(root, 'src/theme.css'), 'utf8'));
-html = html.replace('/*KHATA_JS*/', () => (['khata.js', 'backup.js', 'pdf.js', 'worker.js', 'ui.js', 'team.js'].map(f => fs.readFileSync(path.join(root, 'src', f), 'utf8')).join('\n')).replace(/<\/script/gi, '<\\/script'));
+html = html.replace('/*KHATA_JS*/', () => (['guard.js', 'khata.js', 'send.js', 'vasooli.js', 'backup.js', 'pdf.js', 'worker.js', 'ui.js', 'team.js', 'staff.js'].map(f => fs.readFileSync(path.join(root, 'src', f), 'utf8')).join('\n')).replace(/<\/script/gi, '<\\/script'));
 const fbCfg = path.join(root, 'src/firebase-config.json');
 html = html.replace('/*FB_CONFIG*/null', () => fs.existsSync(fbCfg) ? JSON.stringify(JSON.parse(fs.readFileSync(fbCfg, 'utf8'))) : 'null');
 fs.copyFileSync(path.join(root, 'vendor/firebase.bundle.js'), path.join(out, 'fb.js'));

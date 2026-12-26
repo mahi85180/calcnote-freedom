@@ -2,25 +2,17 @@ package com.mahi85180.calcnotefreedom;
 
 import android.Manifest;
 import android.app.Activity;
-import android.app.PendingIntent;
 import android.content.ActivityNotFoundException;
-import android.content.BroadcastReceiver;
-import android.content.Context;
 import android.content.Intent;
-import android.content.IntentFilter;
 import android.content.pm.PackageManager;
 import android.database.Cursor;
 import android.net.Uri;
 import android.os.Build;
-import android.os.Handler;
-import android.os.Looper;
 import android.provider.ContactsContract;
-import android.telephony.SmsManager;
-import android.telephony.SubscriptionManager;
 
 import androidx.activity.result.ActivityResult;
-import androidx.core.content.ContextCompat;
 
+import com.getcapacitor.JSArray;
 import com.getcapacitor.JSObject;
 import com.getcapacitor.PermissionState;
 import com.getcapacitor.Plugin;
@@ -31,24 +23,21 @@ import com.getcapacitor.annotation.CapacitorPlugin;
 import com.getcapacitor.annotation.Permission;
 import com.getcapacitor.annotation.PermissionCallback;
 
-import java.util.ArrayList;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * Khata book messages:
- *  - sendSms: sends an SMS straight from the phone's SIM (asks for the SMS permission once)
+ *  - q…: a whole list of messages goes out in the background (SendQueue / SendService), one result per customer
+ *  - wa…: Meta's official WhatsApp Business Platform (WaApi); the token stays in SecureStore
  *  - whatsapp: opens WhatsApp / WhatsApp Business on the party's chat with the message typed in
  *  - pickContact: lets the user pick a name + number from the phone book (no contacts permission needed)
  */
 @CapacitorPlugin(
     name = "KhataSender",
-    permissions = { @Permission(strings = { Manifest.permission.SEND_SMS }, alias = "sms") }
+    permissions = { @Permission(strings = { Manifest.permission.SEND_SMS }, alias = "sms"), @Permission(strings = { "android.permission.POST_NOTIFICATIONS" }, alias = "notify") }
 )
 public class KhataSenderPlugin extends Plugin {
     private static final String WA = "com.whatsapp";
     private static final String WA_BIZ = "com.whatsapp.w4b";
-    private static int counter = 0;
 
     private boolean installed(String pkg) {
         try {
@@ -87,83 +76,99 @@ public class KhataSenderPlugin extends Plugin {
         call.resolve(r);
     }
 
-    /** The SIM chosen for SMS in the phone settings (dual-SIM phones), else the default SIM. */
-    @SuppressWarnings("deprecation")
-    private SmsManager smsManager() {
-        int sub = SubscriptionManager.INVALID_SUBSCRIPTION_ID;
-        try {
-            sub = SubscriptionManager.getDefaultSmsSubscriptionId();
-            if (sub == SubscriptionManager.INVALID_SUBSCRIPTION_ID) sub = SubscriptionManager.getDefaultSubscriptionId();
-        } catch (Exception ignored) { }
-        if (Build.VERSION.SDK_INT >= 31) {
-            SmsManager m = getContext().getSystemService(SmsManager.class);
-            if (m != null) return sub != SubscriptionManager.INVALID_SUBSCRIPTION_ID ? m.createForSubscriptionId(sub) : m;
-        }
-        if (sub != SubscriptionManager.INVALID_SUBSCRIPTION_ID) return SmsManager.getSmsManagerForSubscriptionId(sub);
-        return SmsManager.getDefault();
+    @Override
+    public void load() {
+        SendQueue.listener = () -> { try { notifyListeners("queue", new JSObject()); } catch (Exception ignored) { } };
+    }
+
+    @Override
+    protected void handleOnDestroy() { SendQueue.listener = null; }
+
+    /** Android 13+: may we show "34 / 50 sent"?  The messages go out either way. */
+    @PluginMethod
+    public void askNotify(PluginCall call) {
+        if (Build.VERSION.SDK_INT < 33 || getPermissionState("notify") == PermissionState.GRANTED || getPermissionState("notify") == PermissionState.DENIED) { call.resolve(); return; }
+        requestPermissionForAlias("notify", call, "notifyDone");
+    }
+
+    @PermissionCallback
+    private void notifyDone(PluginCall call) { call.resolve(); }
+
+    /** { items: [{ id, to, name, ch: "sms" | "wa", text | body }], gap (ms after each SMS part), limit (SMS a day) } */
+    @PluginMethod
+    public void qAdd(PluginCall call) {
+        JSArray items = call.getArray("items");
+        if (items == null) { call.reject("items missing"); return; }
+        int n = SendQueue.add(getContext(), items, call.getInt("gap", 2300), call.getInt("limit", 100));
+        SendService.start(getContext());
+        JSObject r = new JSObject();
+        r.put("added", n);
+        call.resolve(r);
     }
 
     @PluginMethod
-    public void sendSms(PluginCall call) {
-        final String phone = call.getString("phone", "");
-        final String text = call.getString("text", "");
-        if (phone == null || phone.replaceAll("[^0-9]", "").length() < 6) { call.reject("Phone number missing"); return; }
-        if (text == null || text.isEmpty()) { call.reject("Message is empty"); return; }
-        if (getPermissionState("sms") != PermissionState.GRANTED) { call.reject("SMS permission not given", "NO_PERMISSION"); return; }
+    public void qState(PluginCall call) {
+        try { call.resolve(JSObject.fromJSONObject(SendQueue.state(getContext(), SendService.running))); }
+        catch (Exception e) { call.reject(e.getMessage()); }
+    }
 
-        final Context ctx = getContext();
-        final SmsManager sms;
-        final ArrayList<String> parts;
+    @PluginMethod
+    public void qStop(PluginCall call) { SendService.halt(getContext()); call.resolve(); }
+
+    @PluginMethod
+    public void qStart(PluginCall call) {
+        SendQueue.pause(getContext(), "");
+        if (SendQueue.count(getContext(), "wait") + SendQueue.count(getContext(), "busy") > 0) SendService.start(getContext());
+        call.resolve();
+    }
+
+    @PluginMethod
+    public void qRemove(PluginCall call) {
+        JSArray ids = call.getArray("ids");
+        if (ids != null) SendQueue.remove(getContext(), ids);
+        call.resolve();
+    }
+
+    /* ---- official WhatsApp ---- */
+    @PluginMethod
+    public void waSet(PluginCall call) {
         try {
-            sms = smsManager();
-            parts = sms.divideMessage(text);
-        } catch (Exception e) {
-            call.reject("SMS not available: " + e.getMessage());
-            return;
-        }
-        final String action = ctx.getPackageName() + ".KHATA_SMS_SENT." + (++counter) + "." + System.currentTimeMillis();
-        final AtomicInteger left = new AtomicInteger(parts.size());
-        final AtomicBoolean done = new AtomicBoolean(false);
-        final AtomicBoolean failed = new AtomicBoolean(false);
-        final Handler handler = new Handler(Looper.getMainLooper());
-        final BroadcastReceiver[] holder = new BroadcastReceiver[1];
+            String t = call.getString("token", "");
+            if (t != null && !t.trim().isEmpty()) SecureStore.put(getContext(), "wa_token", t.trim());
+            SecureStore.putPlain(getContext(), "wa_phone", String.valueOf(call.getString("phoneId", "")).replaceAll("[^0-9]", ""));
+            SecureStore.putPlain(getContext(), "wa_waba", String.valueOf(call.getString("wabaId", "")).replaceAll("[^0-9]", ""));
+            call.resolve();
+        } catch (Exception e) { call.reject("Token save nahi hua: " + e.getMessage()); }
+    }
 
-        final Runnable finish = () -> {
-            if (!done.compareAndSet(false, true)) return;
-            try { ctx.unregisterReceiver(holder[0]); } catch (Exception ignored) { }
-            JSObject r = new JSObject();
-            r.put("ok", !failed.get());
-            r.put("status", failed.get() ? "failed" : (left.get() <= 0 ? "sent" : "pending"));
-            r.put("parts", parts.size());
-            call.resolve(r);
-        };
-        holder[0] = new BroadcastReceiver() {
-            @Override
-            public void onReceive(Context c, Intent intent) {
-                if (getResultCode() != Activity.RESULT_OK) failed.set(true);
-                if (left.decrementAndGet() <= 0 || failed.get()) handler.post(finish);
-            }
-        };
-        ContextCompat.registerReceiver(ctx, holder[0], new IntentFilter(action), ContextCompat.RECEIVER_NOT_EXPORTED);
+    @PluginMethod
+    public void waInfo(PluginCall call) {
+        JSObject r = new JSObject();
+        r.put("phoneId", SecureStore.plain(getContext(), "wa_phone"));
+        r.put("wabaId", SecureStore.plain(getContext(), "wa_waba"));
+        r.put("token", !SecureStore.get(getContext(), "wa_token").isEmpty());
+        call.resolve(r);
+    }
 
-        try {
-            int flags = PendingIntent.FLAG_ONE_SHOT | (Build.VERSION.SDK_INT >= 23 ? PendingIntent.FLAG_IMMUTABLE : 0);
-            ArrayList<PendingIntent> sent = new ArrayList<>();
-            for (int i = 0; i < parts.size(); i++) {
-                Intent it = new Intent(action).setPackage(ctx.getPackageName());
-                sent.add(PendingIntent.getBroadcast(ctx, (counter * 100 + i) & 0x7fffffff, it, flags));
-            }
-            String to = phone.replaceAll("[^0-9+]", "");
-            if (parts.size() > 1) sms.sendMultipartTextMessage(to, null, parts, sent, null);
-            else sms.sendTextMessage(to, null, text, sent.get(0), null);
-        } catch (Exception e) {
-            done.set(true);
-            try { ctx.unregisterReceiver(holder[0]); } catch (Exception ignored) { }
-            call.reject("Could not send SMS: " + e.getMessage());
-            return;
-        }
-        // the phone network can take a while – answer anyway after 25 s (message is queued by Android)
-        handler.postDelayed(finish, 25000);
+    @PluginMethod
+    public void waClear(PluginCall call) { SecureStore.clear(getContext()); call.resolve(); }
+
+    /** one call to graph.facebook.com (check, templates, test message) */
+    @PluginMethod
+    public void waCall(PluginCall call) {
+        final String method = call.getString("method", "GET"), path = call.getString("path", "");
+        final JSObject body = call.getObject("body");
+        final android.content.Context ctx = getContext();
+        new Thread(() -> {
+            try {
+                WaApi.Reply a = WaApi.call(ctx, method, path, body == null ? null : body.toString());
+                JSObject r = new JSObject();
+                r.put("status", a.status);
+                r.put("body", a.body);
+                call.resolve(r);
+            } catch (java.io.IOException e) { call.reject("Internet nahi hai"); }
+            catch (Exception e) { call.reject(String.valueOf(e.getMessage())); }
+        }).start();
     }
 
     @PluginMethod
@@ -202,6 +207,7 @@ public class KhataSenderPlugin extends Plugin {
                 }
                 if (!phone.isEmpty()) i.putExtra("jid", phone + "@s.whatsapp.net");
                 i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                if (Boolean.TRUE.equals(call.getBoolean("split", false)) && Build.VERSION.SDK_INT >= 24) i.addFlags(Intent.FLAG_ACTIVITY_LAUNCH_ADJACENT);   // half screen, where the phone can do it
                 getContext().startActivity(i);
             } else {
                 Uri u = Uri.parse("https://wa.me/" + phone + "?text=" + Uri.encode(text));

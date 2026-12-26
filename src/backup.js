@@ -40,7 +40,7 @@ const Cloud = {
     return ok;
   },
   async run(manual) {
-    const p = this.plugin(); if (!p || !settings.cloudUri) return false;
+    const p = this.plugin(); if (!p || !settings.cloudUri || (typeof teamWorker === 'function' && teamWorker())) return false;      // a worker's phone never copies the shop's data anywhere
     if (this.busy) return this.busy;
     this.busy = (async () => {
       try {

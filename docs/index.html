@@ -336,6 +336,8 @@ button.p-item:active,label.p-item:active{background:rgba(255,255,255,.07)}
 .lock{position:fixed;inset:0;z-index:200;background:var(--primary);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:calc(20px + var(--safe-top)) 20px calc(20px + var(--safe-bottom))}
 html[data-theme="dark"] .lock,html[data-theme="black"] .lock{background:#121412}
 .lock.open{display:flex}
+.lock.cover>*{visibility:hidden}
+.trouble{position:fixed;inset:0;z-index:300;background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center}.trouble b{font-size:20px}.trouble p{max-width:420px;line-height:1.55;color:var(--text-2)}.trouble small{color:var(--text-3)}
 .lock h2{font-size:22px;font-weight:600}
 .lock-dots{display:flex;gap:16px;height:20px}
 .lock-dots span{width:16px;height:16px;border-radius:50%;border:2px solid #fff}
@@ -599,6 +601,34 @@ body.w-nototal .tab-list .vl{display:none}
 .r.has-kb.long{font-size:.9em}
 .r.has-kb.xlong{font-size:.78em}
 .r.has-kb.long .kb-b,.r.has-kb.xlong .kb-b{font-size:.7em}
+
+/* ---- publish list v5: names to confirm, warnings, how the messages go out ---- */
+.kp-line{flex-wrap:wrap}
+.kp-line .tx{flex:1 1 0;min-width:55%}
+.kp-line .kp-raw{display:block;font-size:12px;color:var(--text-2);font-weight:500;margin-top:1px;overflow-wrap:anywhere}
+.kp-line.off .kp-raw{text-decoration:none}
+.kp-line .kp-dup{flex:1 1 100%;max-width:none;margin:1px 0 2px 45px;text-align:left;font-size:12px;line-height:1.35;font-weight:700}
+.kp-line .kp-dup:not(.ask){color:var(--text-2)}
+.kp-line .kp-dup.ask,.kp-line.hot>.kp-dup{color:#C2410C}
+.kp-line.hot{background:color-mix(in srgb,#F59E0B 13%,transparent);border-radius:10px;padding:5px 6px;margin:3px -6px}
+.kp-lim{display:block;margin:0 0 4px;white-space:normal;font-size:12.5px;color:#C2410C}
+.kp-guess .kp-gr{border-top:1px solid rgba(0,0,0,.1);padding-top:8px;margin-top:2px;display:flex;flex-direction:column;gap:6px}
+.kp-guess .q{font-size:14px}.kp-guess .q small{margin-left:6px;opacity:.8}
+.kp-hot{display:flex;flex-direction:column;gap:5px;border:1.5px solid #F59E0B;background:color-mix(in srgb,#F59E0B 12%,var(--surface));border-radius:12px;padding:10px 12px;margin:8px 0;font-size:13.5px}
+.kp-hot b{color:#C2410C}.kp-hot small{color:var(--text-2)}
+.kp-how{display:flex;flex-direction:column;gap:7px;border:1px solid var(--border);border-radius:12px;padding:9px 11px;margin:0 0 8px;font-size:13px;color:var(--text-2);line-height:1.4}
+p.kp-how{margin:0 0 8px}
+.kq-bar{height:7px;border-radius:9px;background:var(--surface-2);overflow:hidden;margin:4px 2px 8px}
+.kq-bar i{display:block;height:100%;width:0;background:var(--primary);border-radius:9px;transition:width .35s}
+.kq-split{display:flex;gap:10px;align-items:flex-start;font-size:13.5px;font-weight:700;margin:4px 2px 8px;cursor:pointer}
+.kq-split input{width:19px;height:19px;accent-color:var(--primary);margin:1px 0 0}
+.kq-split small{display:block;font-weight:500;color:var(--text-2);font-size:12px}
+.kq-row.busy .kq-st,.kq-row.wait .kq-st{color:var(--text-2)}
+.send-pill{position:fixed;left:50%;transform:translateX(-50%);top:calc(var(--safe-top,0px) + var(--header-h,56px) - 13px);z-index:75;border:none;border-radius:20px;padding:8px 13px;background:var(--strong,#1B5E20);color:#fff;font-weight:800;font-size:13px;box-shadow:0 3px 12px rgba(0,0,0,.28);cursor:pointer;display:flex;align-items:center;gap:6px}
+.send-pill.warn{background:#C2410C}
+.send-pill.run::before{content:"";width:9px;height:9px;border-radius:50%;background:#fff;animation:sqp 1s infinite alternate}
+@keyframes sqp{from{opacity:.25}to{opacity:1}}
+.kp-smsp{font-size:12.5px;color:var(--text-2);line-height:1.45;margin:6px 2px 2px;overflow-wrap:anywhere}.kp-smsp b{display:block;color:var(--text)}
 
 /* =====================================================================
    DESIGN 4.0 – one calm, professional look for the whole app.
@@ -3402,40 +3432,74 @@ const Native = {
   bars() { const sb = this.p('SystemBars'); if (sb) { try { sb.setStyle({ style: 'DARK' }).catch(() => {}); } catch (e) {} } }
 };
 
-/* ---------------- Storage: IndexedDB (same DB as older versions → old notes still load) ---------------- */
+/* ---------------- Storage: IndexedDB (same DB as older versions → old notes still load) ----------------
+   Rule number one: "could not read" is never treated as "there is nothing".  get() returns null only when the key
+   really does not exist; a failed read is tried again (with a fresh connection) and then throws, so no caller can
+   mistake a hiccup for an empty khata and write over it. */
 const Store = (() => {
-  const DB = 'CalcNoteDB', OS = 'documents'; const mem = new Map(); let p = null;
+  const DB = 'CalcNoteDB', OS = 'documents'; const mem = new Map(); let p = null, broken = null;
+  const nap = ms => new Promise(r => setTimeout(r, ms));
   function open(version) {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       let req;
-      try { req = version ? indexedDB.open(DB, version) : indexedDB.open(DB); } catch (e) { return resolve(null); }
+      try { req = version ? indexedDB.open(DB, version) : indexedDB.open(DB); } catch (e) { return reject(e); }
       req.onupgradeneeded = () => { const d = req.result; if (!d.objectStoreNames.contains(OS)) d.createObjectStore(OS); };
-      req.onsuccess = () => { const d = req.result; if (!d.objectStoreNames.contains(OS)) { const v = d.version + 1; d.close(); open(v).then(resolve); return; } d.onversionchange = () => d.close(); resolve(d); };
-      req.onerror = () => resolve(null); req.onblocked = () => resolve(null);
+      req.onsuccess = () => {
+        const d = req.result; if (!d.objectStoreNames.contains(OS)) { const v = d.version + 1; d.close(); open(v).then(resolve, reject); return; }
+        const gone = () => { if (cur === d) { cur = null; p = null; } };
+        d.onversionchange = () => { d.close(); gone(); }; d.onclose = gone; cur = d; LS.set('cnf_idb', '1'); resolve(d);
+      };
+      req.onerror = () => reject(req.error || new Error('open')); req.onblocked = () => reject(new Error('blocked'));
     });
   }
-  const db = () => (p = p || (typeof indexedDB === 'undefined' ? Promise.resolve(null) : open()));
-  const lk = k => 'calcnote_db_' + k;
+  let cur = null;
+  /* the database, or null when this browser never had one (private windows) – then localStorage is used */
+  function db() {
+    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    if (!p) p = (async () => {
+      for (let i = 0; ; i++) {
+        try { return await open(); } catch (e) { broken = e; if (i >= 5) break; await nap(120 * (i + 1) * (i + 1)); }
+      }
+      p = null;
+      if (LS.get('cnf_idb', '') === '1') throw Object.assign(new Error('Storage nahi khula: ' + (broken && (broken.message || broken.name) || '')), { code: 'STORE' });   // it worked before: the data is there, do not go on without it
+      return null;
+    })();
+    return p;
+  }
+  const lk = k => 'calcnote_db_' + k, ov = k => 'cnf_ovr_' + k;
   function tx(d, mode, fn) {
-    return new Promise((res, rej) => { const t = d.transaction(OS, mode); const s = t.objectStore(OS); let out; const r = fn(s); if (r) r.onsuccess = () => { out = r.result; }; t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
+    return new Promise((res, rej) => { const t = d.transaction(OS, mode); const s = t.objectStore(OS); let out; const r = fn(s); if (r) r.onsuccess = () => { out = r.result; }; t.oncomplete = () => res(out); t.onerror = () => rej(t.error || new Error('tx')); t.onabort = () => rej(t.error || new Error('abort')); });
+  }
+  async function run(mode, fn) {                                   // one more try on a fresh connection (Android closes the DB sometimes)
+    for (let i = 0; ; i++) {
+      const d = await db(); if (!d) return { none: true };
+      try { return { v: await tx(d, mode, fn) }; }
+      catch (e) { if (i >= 2 || (e && e.name === 'QuotaExceededError')) throw e; if (cur === d) { try { d.close(); } catch (x) {} cur = null; p = null; } await nap(80 * (i + 1)); }
+    }
   }
   return {
-    async kind() { return (await db()) ? 'IndexedDB' : 'localStorage'; },
+    async kind() { return (await db().catch(() => null)) ? 'IndexedDB' : 'localStorage'; },
     async get(k) {
-      const d = await db();
-      if (d) { try { const v = await tx(d, 'readonly', s => s.get(k)); return v === undefined ? null : v; } catch (e) {} }
+      try { const o = localStorage.getItem(ov(k)); if (o !== null) return JSON.parse(o).v; } catch (e) {}         // a newer copy that did not fit into the database
+      if (mem.has(k)) return mem.get(k);
+      const r = await run('readonly', s => s.get(k));                // throws when the read really fails
+      if (!r.none && r.v !== undefined) return r.v;
       try { const v = localStorage.getItem(lk(k)); if (v !== null) return JSON.parse(v); } catch (e) {}
-      return mem.has(k) ? mem.get(k) : null;
+      return null;
     },
     async set(k, v) {
-      const d = await db();
-      if (d) { try { await tx(d, 'readwrite', s => { s.put(v, k); }); return; } catch (e) {} }
-      try { localStorage.setItem(lk(k), JSON.stringify(v)); return; } catch (e) {}
-      mem.set(k, v);
-      if (!Store.warned) { Store.warned = true; setTimeout(() => toast('⚠ Phone mein jagah / storage nahi mil raha – data save nahi ho raha. Backup le lein aur jagah khali karein.', 7000), 0); }
+      let err = null;
+      try { const r = await run('readwrite', s => { s.put(v, k); }); if (!r.none) { mem.delete(k); try { localStorage.removeItem(ov(k)); } catch (e) {} return; } }
+      catch (e) { err = e; }
+      if (!err) { try { localStorage.setItem(lk(k), JSON.stringify(v)); return; } catch (e) { err = e; } }
+      console.error('save', k, err);
+      try { localStorage.setItem(ov(k), JSON.stringify({ t: Date.now(), v })); } catch (e) { mem.set(k, v); }
+      if (!Store.warned || Date.now() - Store.warned > 60000) { Store.warned = Date.now(); setTimeout(() => toast('⚠ Phone mein jagah nahi hai – data theek se save nahi ho raha. Turant backup lein aur phone mein jagah khali karein.', 9000), 0); }
     },
-    async remove(k) { const d = await db(); if (d) { try { await tx(d, 'readwrite', s => { s.delete(k); }); } catch (e) {} } try { localStorage.removeItem(lk(k)); } catch (e) {} mem.delete(k); },
-    async clear() { const d = await db(); if (d) { try { await tx(d, 'readwrite', s => { s.clear(); }); } catch (e) {} } mem.clear(); }
+    async remove(k) { mem.delete(k); try { localStorage.removeItem(ov(k)); localStorage.removeItem(lk(k)); } catch (e) {} try { await run('readwrite', s => { s.delete(k); }); } catch (e) { console.error(e); } },
+    async clear() { mem.clear(); try { for (const k of Object.keys(localStorage)) if (k.startsWith('cnf_ovr_') || k.startsWith('calcnote_db_')) localStorage.removeItem(k); } catch (e) {} await run('readwrite', s => { s.clear(); }); },
+    async keys() { const r = await run('readonly', s => s.getAllKeys()); return r.none ? [] : (r.v || []).map(String); },
+    get broken() { return broken; }
   };
 })();
 
@@ -3460,8 +3524,8 @@ const DEFAULTS = {
   sortBy: 'updated', tabsEnabled: true, tabTotals: true, swipeTabs: true, hideTabsTyping: true, newTabName: 'date',
   imgCols: 'auto', imgSize: 'L', imgSno: true, imgSkipBlank: true, imgDate: true, textStyle: 'table',
   autoUpdate: true,
-  khataOn: true, khataMarks: true, khataChannel: 'wa', khataWaApp: 'auto', khataShop: '', khataShopPhone: '', khataLang: 'hinglish', khataMsg: '', khataReason: 'udhaar', khataUpi: '', autoBackup: true, workerOn: false, workerName: '', workerPerms: {}, ownerHash: '', ownerSalt: '', ownerRec: '', khataLink: true, khataCard: true, khataLinkSms: true, khataLinkBase: '', khataLinkOk: '', cloudUri: '', cloudName: '', cloudWhere: '', cloudAt: '', cloudErr: '', cloudCount: 0,
-  lock: false, lockDelay: 0, pinHash: '', pinSalt: '',
+  khataOn: true, khataMarks: true, khataChannel: 'wa', khataWaApp: 'auto', khataShop: '', khataShopPhone: '', khataLang: 'hinglish', khataMsg: '', khataReason: 'udhaar', khataUpi: '', autoBackup: true, workerOn: false, workerName: '', workerPerms: {}, ownerHash: '', ownerSalt: '', ownerRec: '', khataLink: true, khataCard: true, khataLinkSms: true, khataLinkBase: '', khataLinkOk: '', khataLive: true, khataBulk: '', smsShort: true, smsLimit: 100, waOn: false, waSms: true, waSplit: false, minVer: 0, cloudUri: '', cloudName: '', cloudWhere: '', cloudAt: '', cloudErr: '', cloudCount: 0,
+  lock: false, lockDelay: 0, pinHash: '', pinSalt: '', lockBio: '', secureScreen: false,
   extensions: '// Your own functions & constants – available in every note\n// gst(x) = x * 1.18\n// usd = 83.5\n',
   customCss: ''
 };
@@ -3566,8 +3630,11 @@ const Engine = (() => {
     return null;
   }
   const WORD_OPS = new Set(['mod', 'to', 'in', 'and', 'or', 'not', 'xor', 'of']);
+  // one careless (or nasty) line must never freeze the phone: 1:99999999 builds a list of 10 crore numbers, ones(9999,9999) a giant table
+  const HEAVY = /\b(?:ones|zeros|identity|range|matrix|sparse|diag|resize|reshape|kron|random|randomInt|pickRandom|stirlingS2|bellNumbers|composition|catalan|multinomial|setPowerset|combinations|combinationsWithRep|permutations|simplify|derivative|rationalize|resolve|parse|parser|compile|evaluate|help|chain|config|typed|format|print|map|forEach|filter|fft|ifft|freqz|eigs|expm|sqrtm|solveODE)\b/;
+  const tooHeavy = x => HEAVY.test(x) || (/:/.test(x) && !/\?/.test(x)) || x.length > 2000;
   function tryEval(expr, scope, o) {
-    if (!expr) return null;
+    if (!expr || tooHeavy(expr)) return null;
     const lead = expr.match(/^([A-Za-z_][A-Za-z0-9_]*)\s+[\d.]/);
     if (lead && lead[1] !== 'not') return null;                     // "in 3", "rent 700": a name, never maths
     const tk = expr.split(/\s+/);                                   // "ram lal 50": two words side by side are a name, not ram × lal
@@ -3620,7 +3687,7 @@ const Engine = (() => {
      saved state (every 100 lines) just above the first changed line instead of from line 1 */
   const STEP = 100; let memo = null;
   function run(texts, o = {}) {
-    const memoId = o.memo; const okey = memoId ? JSON.stringify([o.angle, o.labelVars, o.excludeAssign, o.units, o.sumKeyword, o.xMultiply, o.currency, o.extensions]) : '';
+    const memoId = o.memo; const okey = memoId ? JSON.stringify([o.angle, o.labelVars, o.excludeAssign, o.units, o.sumKeyword, o.xMultiply, o.currency, o.extensions, o.names]) : '';
     let scope, userVars, labelVarSet, extStatus, lines, block, last, running = 0, start = 0;
     if (memoId && memo && memo.id === memoId && memo.key === okey) {
       const pt = memo.texts; const n = Math.min(pt.length, texts.length); let d = 0; while (d < n && pt[d] === texts[d]) d++;
@@ -3649,6 +3716,10 @@ const Engine = (() => {
       if (isDateLine(text)) { out.kind = 'date'; block = []; return; }
       text = text.replace(/\s\/\/.*$/, '').replace(/(^|\s)#[^\s#\d][^\s#]*/g, '$1').trim();
       if (!text) { out.kind = 'comment'; return; }
+      if (/^\d{1,4}\s*:\s*\d{1,4}(?:\s*:\s*\d{1,2})?\s*(?:am|pm|baje)?$/i.test(text)) { out.kind = 'label'; out.label = text; return; }   // a time (10:30) is text, not a sum
+      // khata names with a number inside ("Flat 302 Sharma 500"): the number belongs to the name, not to the amount
+      let named = '';
+      if (o.names && o.names.length) { const t1 = text.replace(/\s+/g, ' '), low = t1.toLowerCase(); const nm = o.names.find(n => low.startsWith(n) && /^(?:$|[\s:=+\-(₹])/.test(low.slice(n.length))); if (nm) { named = t1.slice(0, nm.length); text = t1.slice(nm.length).replace(/^\s*[:=]\s*/, ' ').trim(); if (!text) { out.kind = 'label'; out.label = named; return; } } }
       if (last !== undefined) { scope.ans = last; scope.prev = last; } else { delete scope.ans; delete scope.prev; }
       let label = '', body = text;
       const colon = text.match(/^([^:]*[A-Za-z\u0080-￿][^:]*?)\s*:\s*(.*)$/);
@@ -3674,8 +3745,8 @@ const Engine = (() => {
         const r2 = sg && labelVarSet.has(sg[1]) ? tryEval(sg[2], scope, o) : null;
         res = r2 ? { r: r2, label: sg[1] } : evalWithLabel(expr, scope, userVars, o);
       }
-      if (!res) { out.kind = 'label'; out.label = text; return; }
-      label = [label, res.label].filter(Boolean).join(' ');
+      if (!res) { out.kind = 'label'; out.label = [named, text].filter(Boolean).join(' '); return; }
+      label = [named, label, res.label].filter(Boolean).join(' ');
       if (res.r.kind === 'num') {
         Object.assign(out, { kind: 'num', value: res.r.value, label });
         if (o.labelVars !== false && label && IDENT.test(label) && !RESERVED.has(label) && !(label in math) && !/^(line|row)\d+$/.test(label)) { scope[label] = res.r.value; userVars.add(label); labelVarSet.add(label); out.labelVar = true; }
@@ -3715,7 +3786,8 @@ const Engine = (() => {
 })();
 const engineOpts = extra => Object.assign({
   angle: settings.angle, labelVars: settings.labelVars, excludeAssign: settings.excludeAssign, units: settings.units,
-  sumKeyword: settings.sumKeyword, xMultiply: settings.xMultiply, currency: settings.currency, extensions: settings.extensions
+  sumKeyword: settings.sumKeyword, xMultiply: settings.xMultiply, currency: settings.currency, extensions: settings.extensions,
+  names: typeof khDigitNames === 'function' ? khDigitNames() : undefined
 }, extra || {});
 
 /* ---------------- Number formatting ---------------- */
@@ -4171,6 +4243,32 @@ async function loadLists() {
   state.labelIndex = (await Store.get('labelIndex')) || {};
   const cutoff = Date.now() - 30 * 864e5; const old = state.trash.filter(t => new Date(t.deletedAt).getTime() < cutoff);
   if (old.length) { for (const t of old) await Store.remove(t.id); state.trash = state.trash.filter(t => !old.includes(t)); await Store.set('trash', state.trash); }
+  try { await findLostNotes(); } catch (e) { console.error(e); }
+}
+/* a note whose record is there but which fell out of the list (phone switched off in the middle of saving …):
+   list empty → everything comes back; otherwise it goes to the recycle bin, where it can be restored */
+async function findLostNotes() {
+  const known = new Set([...state.files, ...state.trash].map(f => f.id)); const lost = (await Store.keys()).filter(k => /^file_/.test(k) && !known.has(k));
+  if (!lost.length) return 0;
+  const all = !state.files.length; if (!all && (await Store.get('team_state'))) return 0;
+  let n = 0;
+  for (const id of lost.slice(0, 500)) {
+    const rec = await Store.get(id); if (!rec || rec.id !== id || !(Array.isArray(rec.rows) || Array.isArray(rec.sheets))) continue;
+    const sheets = Array.isArray(rec.sheets) && rec.sheets.length ? rec.sheets : [{ rows: rec.rows || [] }];
+    const lines = sheets.reduce((a, sh) => a + (sh.rows || []).filter(r => r && String(r.text || '').trim() && !isDateLine(String(r.text))).length, 0);
+    if (!lines) continue;
+    const m = metaOf(Object.assign({}, rec, { lines, tabs: sheets.length })); n++;
+    if (all) state.files.push(m); else state.trash.unshift(Object.assign(m, { deletedAt: new Date().toISOString() }));
+  }
+  if (n) { if (all) await Store.set('filesList', state.files); else await Store.set('trash', state.trash); setTimeout(() => toast(all ? `✓ ${n} note wapas mil gaye` : `${n} khoye hue note mile – Recycle bin mein rakhe hain`, 6000), 2500); }
+  return n;
+}
+/* the phone does not let us read our own data right now: say so and stop – nothing is written, nothing is lost */
+function storageTrouble(e) {
+  console.error(e); if ($('#trouble')) return;
+  document.body.append(el('div', { id: 'trouble', class: 'trouble', role: 'alert' }, el('b', { text: 'Data abhi nahi khul raha' }),
+    el('p', { text: 'Phone ka storage jawab nahi de raha. Aapka data phone mein surakshit hai – usse chhua nahi gaya hai. App dobara kholein; na khule to phone ek baar band karke chalu karein.' }),
+    el('button', { class: 'btn ok', text: 'Dobara kholein', onclick: () => location.reload() }), el('small', { text: String((e && (e.message || e.name)) || e || '').slice(0, 120) })));
 }
 async function saveFileList() { await Store.set('filesList', state.files); renderFileList(); }
 const saveFolders = () => Store.set('folders', state.folders);
@@ -4208,7 +4306,7 @@ function setTitle(t) { state.title = t; $('#headerName').textContent = displayTi
 
 async function openFile(id) {
   removeEmptyPendingDate(); await flushSave();
-  const rec = await Store.get(id);
+  let rec; try { rec = await Store.get(id); } catch (e) { console.error(e); toast('Note abhi nahi khula – dobara try karein'); return false; }   // a failed read is not a deleted note
   if (!rec) { state.files = state.files.filter(f => f.id !== id); await saveFileList(); return false; }
   state.loading = true; state.fileId = id; state.folder = rec.folder || (state.files.find(f => f.id === id) || {}).folder || '';
   setTitle(String(rec.title || '').replace(/^Untitled( note)?$/i, ''));
@@ -4751,7 +4849,7 @@ function applySettings() {
   $('.keypad-tab[data-tab="sci"]').hidden = !settings.sciTab; $('.keypad-tab[data-tab="custom"]').hidden = !settings.customTab;
   if ((state.keypadTab === 'sci' && !settings.sciTab) || (state.keypadTab === 'custom' && !settings.customTab)) state.keypadTab = 'basic';
   $('#btnAngle').textContent = settings.angle.toUpperCase(); $('#userCss').textContent = settings.customCss || '';
-  applyEditorAttrs(); renderToolbar(); renderKeypad(); applyWakeLock();
+  applyEditorAttrs(); renderToolbar(); renderKeypad(); applyWakeLock(); Guard.secure();
   if (state.calc) render(true);
 }
 if (darkMQ) { const h = () => { if (settings.theme === 'system') applySettings(); }; darkMQ.addEventListener ? darkMQ.addEventListener('change', h) : darkMQ.addListener(h); }
@@ -5157,9 +5255,9 @@ async function importBackupText(text) {
   toast(`Restored ${added} file${added === 1 ? '' : 's'}${kn ? ` · ${kn} khata` : ''}${skipped ? ` · ${skipped} already present` : ''} ✓`, 2800);
   return added;
 }
-$('#importInput').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 20 * 1024 * 1024) { toast('File is too large'); return; } importBackupText(await f.text()); });
+$('#importInput').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return; if (f.size > 120 * 1024 * 1024) { toast('File is too large'); return; } importBackupText(await f.text()); });
 function exportSettings() {
-  const s = Object.assign({}, settings); delete s.pinHash; delete s.pinSalt; delete s.lock; CLOUD_KEYS.forEach(k => delete s[k]); WORKER_KEYS.forEach(k => delete s[k]);
+  const s = Object.assign({}, settings); delete s.pinHash; delete s.pinSalt; delete s.lock; delete s.lockBio; delete s.fbConfig; CLOUD_KEYS.forEach(k => delete s[k]); WORKER_KEYS.forEach(k => delete s[k]);
   saveBlob(new Blob([JSON.stringify({ app: 'CalcNote', edition: 'Freedom', type: 'settings', version: 31, settings: s }, null, 2)], { type: 'application/json' }), 'CalcNoteFreedom_Settings.json');
   if (!Native.on) toast('Settings exported ✓');
 }
@@ -5167,7 +5265,7 @@ $('#importSettingsInput').addEventListener('change', async e => {
   const f = e.target.files && e.target.files[0]; e.target.value = ''; if (!f) return;
   try {
     const data = JSON.parse(await f.text()); const s = data && data.settings; if (!s || typeof s !== 'object') throw new Error();
-    for (const k of Object.keys(DEFAULTS)) if (k in s && !['pinHash', 'pinSalt', 'lock', ...CLOUD_KEYS, ...WORKER_KEYS].includes(k) && typeof s[k] === typeof DEFAULTS[k]) settings[k] = s[k];
+    for (const k of Object.keys(DEFAULTS)) if (k in s && !['pinHash', 'pinSalt', 'lock', 'lockBio', 'secureScreen', 'fbConfig', ...CLOUD_KEYS, ...WORKER_KEYS].includes(k) && typeof s[k] === typeof DEFAULTS[k]) settings[k] = s[k];
     persistSettings(); fmtCache.clear(); applySettings(); render(true); refreshOpenPage(); toast('Settings imported ✓');
   } catch (err) { toast('That is not a settings file'); }
 });
@@ -5185,7 +5283,8 @@ const Updater = {
     if (!r.ok) throw new Error('HTTP ' + r.status);
     const j = await r.json(); const build = parseInt((String(j.tag_name).match(/build(\d+)/) || [])[1] || '0', 10);
     const asset = (j.assets || []).find(a => /\.apk$/i.test(a.name));
-    return { build, tag: j.tag_name, name: j.name || j.tag_name, notes: String(j.body || '').slice(0, 600), apk: asset && asset.browser_download_url, size: asset && asset.size, url: j.html_url };
+    const sha = /^sha256:([0-9a-f]{64})$/i.exec(String((asset && asset.digest) || ''));
+    return { build, tag: j.tag_name, name: j.name || j.tag_name, notes: String(j.body || '').slice(0, 600), apk: asset && asset.browser_download_url, size: asset && asset.size, sha256: sha ? sha[1].toLowerCase() : '', url: j.html_url };
   },
   async check(silent) {
     if (this.busy) return; this.busy = true;
@@ -5207,8 +5306,9 @@ const Updater = {
       let handle = null;
       try {
         handle = await up.addListener('progress', p => { bar.firstChild.style.width = (p.percent || 0) + '%'; status.textContent = `Downloading… ${p.percent || 0}%`; });
-        const r = await up.download({ url: lat.apk });
-        status.textContent = 'Opening installer…';
+        try { await flushSave(); await khSaving; await khAutoBackup(true, true); } catch (e) { console.error(e); }      // a fresh copy before anything is replaced
+        const r = await up.download({ url: lat.apk, sha256: lat.sha256 || '', size: lat.size || 0 });
+        status.textContent = 'Opening installer…'; Lock.trip();
         try { await up.install({ path: r.path }); status.textContent = 'Tap "Update" on the next screen. Your files are kept.'; }
         catch (e) {
           if (/NEED_PERMISSION|permission/i.test(String((e && (e.code || e.message)) || ''))) status.textContent = 'Allow "Install unknown apps" for CalcNote Freedom, come back and tap Update again.';
@@ -5225,32 +5325,87 @@ const Updater = {
 };
 
 /* ---------------- App lock ---------------- */
+/* PINs are kept only as a slow, salted hash (PBKDF2, 150 000 rounds).  hashPin() is the old fast one – only used to
+   recognise a PIN set before v5, which is then stored the new way. */
+const pinHex = b => Array.from(new Uint8Array(b), x => x.toString(16).padStart(2, '0')).join('');
 async function hashPin(pin, salt) {
   const data = new TextEncoder().encode(salt + ':' + pin);
-  try { if (crypto && crypto.subtle) { const h = await crypto.subtle.digest('SHA-256', data); return Array.from(new Uint8Array(h)).map(b => b.toString(16).padStart(2, '0')).join(''); } } catch (e) {}
+  try { if (crypto && crypto.subtle) return pinHex(await crypto.subtle.digest('SHA-256', data)); } catch (e) {}
   let h = 2166136261; for (const b of data) { h ^= b; h = Math.imul(h, 16777619); } return 'f' + (h >>> 0).toString(16);
 }
+async function pinHash(pin, salt, rounds = 150000) {
+  try {
+    const enc = new TextEncoder(); const key = await crypto.subtle.importKey('raw', enc.encode(String(pin)), 'PBKDF2', false, ['deriveBits']);
+    return `p2$${rounds}$` + pinHex(await crypto.subtle.deriveBits({ name: 'PBKDF2', hash: 'SHA-256', salt: enc.encode(String(salt)), iterations: rounds }, key, 256));
+  } catch (e) { return hashPin(pin, salt); }
+}
+async function pinOk(pin, salt, stored) {
+  if (!stored) return false; const m = /^p2\$(\d+)\$/.exec(stored);
+  return (m ? await pinHash(pin, salt, +m[1]) : await hashPin(pin, salt)) === stored;
+}
+const pinSalt = () => pinHex(crypto.getRandomValues(new Uint8Array(16)));
+/* wrong PIN 5 times → wait 30 s, then 1, 2, 4 … 15 minutes (kept over a restart) */
+const pinWait = fails => fails < 5 ? 0 : Math.min(15 * 60000, 30000 * 2 ** (fails - 5));
+
 const Lock = {
-  entry: '', resolve: null, hiddenAt: 0,
-  build() { const pad = $('#lockPad'); if (pad.childElementCount) return; ['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '⌫'].forEach(k => pad.append(el('button', { class: k === '⌫' ? 'txt' : '', text: k, style: k ? '' : 'visibility:hidden', onclick: () => this.key(k) }))); $('#lockForgot').addEventListener('click', () => this.forgot()); },
+  entry: '', resolve: null, hiddenAt: 0, grace: 0, busy: false, fails: +LS.get('cnf_lfail', '0') || 0, until: +LS.get('cnf_lwait', '0') || 0,
+  build() {
+    const pad = $('#lockPad'); if (pad.childElementCount) return;
+    ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'bio', '0', '⌫'].forEach(k => pad.append(el('button', { class: k === '⌫' ? 'txt' : '', text: k === 'bio' ? '' : k, id: k === 'bio' ? 'lockBio' : null, 'aria-label': k === 'bio' ? 'Fingerprint' : null, style: k === 'bio' ? 'visibility:hidden' : '', html: k === 'bio' ? '<svg viewBox="0 0 24 24" width="30" height="30"><path fill="currentColor" d="M17.8 4.5c-.1 0-.2 0-.3-.1C15.7 3.5 14 3 12 3s-3.7.5-5.5 1.4c-.2.1-.6 0-.7-.2-.1-.3 0-.6.2-.7C7.9 2.500 9.900 2 12 2s4 .5 6 1.500c.3.100.4.400.2.700-.1.200-.2.300-.4.300zM3.500 9.700c-.1 0-.2 0-.3-.1-.2-.2-.3-.5-.1-.7 1-1.400 2.200-2.500 3.700-3.300 3.100-1.600 7.200-1.600 10.300 0 1.500.8 2.800 1.900 3.700 3.200.2.200.1.500-.1.700-.2.200-.5.100-.7-.1-.9-1.200-2-2.200-3.400-2.900-2.900-1.500-6.600-1.500-9.400 0-1.400.7-2.500 1.700-3.400 3-.1.100-.2.200-.3.200zm6.200 12.100c-.1 0-.3-.1-.4-.2-.9-.9-1.300-1.400-2-2.600-.7-1.200-1-2.700-1-4.300 0-3 2.600-5.400 5.700-5.400s5.700 2.400 5.700 5.400c0 .3-.2.500-.5.500s-.5-.2-.5-.5c0-2.400-2.100-4.400-4.700-4.400s-4.700 2-4.700 4.400c0 1.400.3 2.700.9 3.800.6 1.100 1 1.600 1.800 2.400.2.200.2.500 0 .7-.1.100-.2.200-.3.200zm7.200-1.900c-1.200 0-2.200-.3-3.100-.9-1.500-1-2.400-2.600-2.400-4.400 0-.3.2-.5.5-.5s.5.200.5.500c0 1.400.7 2.700 1.900 3.500.7.500 1.500.7 2.500.7.200 0 .6 0 1-.1.300 0 .5.100.6.400 0 .3-.1.500-.4.600-.5.200-1 .2-1.100.2zM14.900 22h-.1c-1.600-.4-2.600-1-3.700-2.100-1.400-1.400-2.200-3.200-2.200-5.200 0-1.600 1.400-2.900 3.100-2.900s3.100 1.300 3.100 2.900c0 1.100.9 1.900 2.100 1.900s2.100-.9 2.100-1.900c0-3.800-3.200-6.800-7.200-6.800-2.900 0-5.500 1.600-6.700 4-.4.800-.6 1.800-.6 2.800 0 .8.100 2 .7 3.600.1.300 0 .5-.3.600-.3.100-.5 0-.6-.3-.5-1.300-.7-2.600-.7-3.900 0-1.200.2-2.300.7-3.200 1.300-2.800 4.300-4.600 7.500-4.600 4.500 0 8.200 3.500 8.200 7.800 0 1.600-1.400 2.900-3.100 2.900s-3.100-1.300-3.100-2.900c0-1.100-.9-1.900-2.100-1.900s-2.100.9-2.100 1.900c0 1.700.7 3.300 1.900 4.500.9.900 1.800 1.400 3.200 1.800.3.100.4.300.4.600-.1.200-.3.400-.5.400z"/></svg>' : null, onclick: () => k === 'bio' ? this.bio() : this.key(k) })));
+    $('#lockForgot').addEventListener('click', () => this.forgot());
+  },
   dots(n = 4) { $('#lockDots').replaceChildren(...Array.from({ length: Math.max(n, this.entry.length) }, (_, i) => el('span', { class: i < this.entry.length ? 'on' : '' }))); },
-  ask(msg, { allowForgot = true } = {}) { this.build(); this.entry = ''; $('#lockMsg').textContent = msg; $('#lockForgot').style.display = allowForgot ? '' : 'none'; this.dots(); $('#lock').classList.add('open'); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); return new Promise(r => { this.resolve = r; }); },
-  key(k) { keyFeedback(); if (k === '⌫') this.entry = this.entry.slice(0, -1); else if (this.entry.length < 8) this.entry += k; this.dots(); if (this.entry.length >= 4 && this.resolve) { const r = this.resolve; const v = this.entry; clearTimeout(this.t); this.t = setTimeout(() => { if (this.entry === v) r(v); }, this.entry.length >= 6 ? 0 : 450); } },
+  ask(msg, { allowForgot = true, bio = false } = {}) { this.build(); this.entry = ''; $('#lockMsg').textContent = msg; $('#lockForgot').style.display = allowForgot ? '' : 'none'; $('#lockBio').style.visibility = bio ? '' : 'hidden'; this.dots(); $('#lock').classList.remove('cover'); $('#lock').classList.add('open'); if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); return new Promise(r => { this.resolve = r; }); },
+  key(k) {
+    keyFeedback(); const left = Math.ceil((this.until - Date.now()) / 1000); if (left > 0 && this.unlocking) { this.fail(`Bahut galat PIN – ${left} second rukein`); return; }
+    if (k === '⌫') this.entry = this.entry.slice(0, -1); else if (this.entry.length < 8) this.entry += k; this.dots();
+    if (this.entry.length >= 4 && this.resolve) { const r = this.resolve; const v = this.entry; clearTimeout(this.t); this.t = setTimeout(() => { if (this.entry === v) r(v); }, this.entry.length >= 6 ? 0 : 450); }
+  },
   fail(msg) { this.entry = ''; this.dots(); $('#lockMsg').textContent = msg; const d = $('#lockDots'); d.classList.remove('shake'); void d.offsetWidth; d.classList.add('shake'); },
-  close() { $('#lock').classList.remove('open'); this.resolve = null; },
-  async unlock() { if (!settings.lock || !settings.pinHash) return; let msg = 'Enter PIN'; for (;;) { const pin = await this.ask(msg); if ((await hashPin(pin, settings.pinSalt)) === settings.pinHash) { this.close(); return; } msg = 'Wrong PIN – try again'; this.fail(msg); await new Promise(r => setTimeout(r, 350)); } },
+  close() { $('#lock').classList.remove('open', 'cover'); this.resolve = null; },
+  miss() { this.fails++; const w = pinWait(this.fails); if (w) this.until = Date.now() + w; LS.set('cnf_lfail', String(this.fails)); LS.set('cnf_lwait', String(this.until)); return w; },
+  good() { this.fails = 0; this.until = 0; LS.set('cnf_lfail', '0'); LS.set('cnf_lwait', '0'); },
+  async bio() { if (this.bioBusy || !this.resolve) return; this.bioBusy = true; try { const ok = await Guard.auth('CalcNote kholein'); if (ok && this.resolve) this.resolve({ bio: true }); } finally { this.bioBusy = false; } },
+  async unlock() {
+    if (!settings.lock || !settings.pinHash) { this.close(); return; }
+    if (this.unlocking) return; this.unlocking = true;
+    try {
+      let msg = 'Enter PIN', first = true; const bio = !!settings.lockBio && (await Guard.can());
+      for (;;) {
+        const wait = this.ask(msg, { bio }); if (bio && first) { first = false; setTimeout(() => this.bio(), 250); }
+        const pin = await wait;
+        if (pin && pin.bio) { this.good(); this.close(); return; }
+        if (Date.now() < this.until) { this.fail(`Bahut galat PIN – ${Math.ceil((this.until - Date.now()) / 1000)} second rukein`); msg = $('#lockMsg').textContent; continue; }
+        if (await pinOk(pin, settings.pinSalt, settings.pinHash)) { this.good(); if (!/^p2\$/.test(settings.pinHash)) { settings.pinSalt = pinSalt(); settings.pinHash = await pinHash(pin, settings.pinSalt); persistSettings(); } this.close(); return; }
+        const w = this.miss(); msg = w ? `Bahut galat PIN – ${Math.round(w / 1000)} second rukein` : 'Wrong PIN – try again'; this.fail(msg); await new Promise(r => setTimeout(r, 350));
+      }
+    } finally { this.unlocking = false; }
+  },
   async setup() {
     const a = await this.ask('Choose a PIN (4–8 digits)', { allowForgot: false }); this.entry = ''; this.dots();
     const b = await this.ask('Enter the same PIN again', { allowForgot: false }); this.close();
     if (a !== b) { toast('PINs did not match – lock not enabled'); return false; }
-    const salt = Math.random().toString(36).slice(2); settings.pinSalt = salt; settings.pinHash = await hashPin(a, salt); settings.lock = true; persistSettings(); toast('App lock enabled 🔒'); return true;
+    settings.pinSalt = pinSalt(); settings.pinHash = await pinHash(a, settings.pinSalt); settings.lock = true; if (settings.lockBio === undefined || settings.lockBio === '') settings.lockBio = await Guard.can(); persistSettings(); this.good(); toast('App lock enabled 🔒'); return true;
   },
   async forgot() {
     if (settings.workerOn) { toast('Worker mode chalu hai – ye sirf owner kar sakta hai'); return; }
+    if (await Guard.can()) {                                       // the phone's own lock proves it is the owner – nothing has to be erased
+      if (!(await Guard.auth('PIN bhool gaye? Phone ke lock se pakka karein'))) return;
+      this.good(); settings.lock = false; settings.pinHash = ''; persistSettings(); if (this.resolve) this.resolve({ bio: true }); this.close(); toast('App lock hat gaya – Settings → Security mein naya PIN banayein', 6000); return;
+    }
     const ok = await dialogConfirm({ title: 'Forgot PIN?', message: 'The PIN cannot be recovered. You can erase ALL files and settings to use the app again. Export a backup regularly to avoid this.', okText: 'Erase everything', danger: true }); if (!ok) return;
     const typed = await dialogText({ title: 'Type DELETE to confirm', value: '', okText: 'Erase' }); if (typed !== 'DELETE') return toast('Cancelled');
     await Store.clear(); LS.del(SKEY); location.reload();
-  }
+  },
+  /* leaving the app: hide the screen at once (app switcher, coming back) – the PIN is asked when it is due */
+  leave() { this.hiddenAt = Date.now(); if (settings.lock && settings.pinHash && settings.lockDelay === 0 && Date.now() > this.grace && !$('#lock').classList.contains('open')) $('#lock').classList.add('open', 'cover'); },
+  back() {
+    if (!settings.lock || !settings.pinHash) { if ($('#lock').classList.contains('cover')) this.close(); return; }
+    const due = settings.lockDelay >= 0 && this.hiddenAt && Date.now() > this.grace && (Date.now() - this.hiddenAt) / 1000 >= settings.lockDelay;
+    if (due) this.unlock(); else if ($('#lock').classList.contains('cover')) this.close();
+  },
+  /* we send the user to WhatsApp / contacts / share ourselves: coming back within a few minutes needs no PIN */
+  trip(ms = 4 * 60000) { this.grace = Date.now() + ms; }
 };
 $('#lock').addEventListener('click', e => e.stopPropagation());
 
@@ -5441,7 +5596,9 @@ const SETTINGS_PAGES = {
   security: { title: 'Security', items: [
     { t: 'lock' },
     { t: 'chips', key: 'lockDelay', icon: '⏱', label: 'Lock again after leaving the app', options: [opt(0, 'Immediately'), opt(60, '1 min'), opt(300, '5 min'), opt(-1, 'Only on start')], when: () => settings.lock },
-    { t: 'note', text: 'If you forget the PIN, the only way back in is erasing all data. Keep a backup.' }
+    { t: 'switch', key: 'lockBio', icon: 'lock', label: 'Fingerprint / phone ke lock se kholein', sub: 'PIN ki jagah phone ka apna lock bhi chalega', when: () => settings.lock && Native.on },
+    { t: 'switch', key: 'secureScreen', icon: 'eye', label: 'Screenshot band', sub: 'App ka screenshot nahi hoga, aur recent apps mein hisaab nahi dikhega', when: () => Native.on },
+    { t: 'note', text: 'PIN bhool gaye? "Forgot PIN?" dabakar phone ke apne lock (fingerprint / pattern) se kholein. Phone mein lock na ho to app khaali karna padta hai – isliye backup rakhein.' }
   ] },
   impexp: { title: 'Import/Export Settings', items: [
     { t: 'action', icon: 'send', label: 'Export settings', sub: 'Save theme, keypad, toolbar, extensions… to a file', run: () => exportSettings() },
@@ -5530,7 +5687,7 @@ function renderItem(it) {
       const input = el('input', { type: 'checkbox' }); input.checked = !!settings.lock;
       input.addEventListener('change', async () => {
         if (input.checked) { const ok = await Lock.setup(); input.checked = ok; }
-        else { const pin = await Lock.ask('Enter current PIN', { allowForgot: false }); if ((await hashPin(pin, settings.pinSalt)) === settings.pinHash) { Lock.close(); settings.lock = false; settings.pinHash = ''; persistSettings(); toast('App lock turned off'); } else { Lock.close(); input.checked = true; toast('Wrong PIN'); } }
+        else { const pin = await Lock.ask('Enter current PIN', { allowForgot: false }); if (await pinOk(pin, settings.pinSalt, settings.pinHash)) { Lock.close(); settings.lock = false; settings.pinHash = ''; persistSettings(); toast('App lock turned off'); } else { Lock.close(); input.checked = true; toast('Wrong PIN'); } }
         refreshOpenPage();
       });
       return el('label', { class: 'p-item' }, pIcon('lock'), el('span', { class: 'p-txt' }, 'App lock', el('span', { class: 'p-sub', text: settings.lock ? 'On – PIN needed to open the app' : 'Ask for a PIN when the app opens' })), el('span', { class: 'switch' }, input, el('span', { class: 'slider' })));
@@ -5550,8 +5707,9 @@ function listEditor({ all, key, max, label, sub, icon }) {
   return el('div', { class: 'p-item col', style: 'cursor:default' }, wrap);
 }
 async function resetSettings() {
-  const ok = await dialogConfirm({ title: 'Reset all settings?', message: 'Theme, keypad, toolbar, extensions etc. go back to default. Files and app lock are kept.', okText: 'Reset', danger: true }); if (!ok) return;
-  const keep = { lock: settings.lock, pinHash: settings.pinHash, pinSalt: settings.pinSalt, _v: 35 }; CLOUD_KEYS.forEach(k => { keep[k] = settings[k]; }); WORKER_KEYS.forEach(k => { keep[k] = settings[k]; });
+  const ok = await dialogConfirm({ title: 'Reset all settings?', message: 'Theme, keypad, toolbar, extensions etc. go back to default. Files, khata settings and app lock are kept.', okText: 'Reset', danger: true }); if (!ok) return;
+  const keep = { lock: settings.lock, pinHash: settings.pinHash, pinSalt: settings.pinSalt, lockBio: settings.lockBio, secureScreen: settings.secureScreen, _v: settings._v || 36 }; CLOUD_KEYS.forEach(k => { keep[k] = settings[k]; }); WORKER_KEYS.forEach(k => { keep[k] = settings[k]; });
+  for (const k of Object.keys(settings)) if (/^(khata|sms|wa[A-Z]|fbConfig|autoBackup)/.test(k)) keep[k] = settings[k];      // shop name, UPI, messages … are not a "look" setting
   Object.keys(settings).forEach(k => delete settings[k]); Object.assign(settings, JSON.parse(JSON.stringify(DEFAULTS)), keep);
   persistSettings(); fmtCache.clear(); applySettings(); render(true); refreshOpenPage(); toast('Settings reset ✓');
 }
@@ -5562,6 +5720,22 @@ async function shareApp() {
   const ok = await copyText(text); toast(ok ? 'Link copied ✓' : 'Could not copy');
 }
 function openLink(url) { const a = el('a', { href: url, target: '_blank', rel: 'noopener' }); document.body.append(a); a.click(); a.remove(); }
+
+/* =====================================================================
+   GUARD – small bridge to the phone's own protections (Android):
+   fingerprint / screen lock, and "no screenshots, hidden in recent apps".
+   ===================================================================== */
+const Guard = {
+  p() { return Native.on ? Native.p('Guard') : null; },
+  async can() { const p = this.p(); if (!p) return false; try { const r = await p.info(); return !!(r && r.secure); } catch (e) { return false; } },
+  /* true = the person proved it with the phone's own fingerprint / PIN / pattern */
+  async auth(title, sub) { const p = this.p(); if (!p) return false; Lock.trip(60000); try { const r = await p.auth({ title: title || APP.name, sub: sub || '' }); return !!(r && r.ok); } catch (e) { return false; } },
+  last: null,
+  secure() {
+    const on = !!settings.secureScreen || (typeof teamWorker === 'function' && teamWorker() && !can('screenshot')); if (on === this.last) return; this.last = on;
+    const p = this.p(); if (p) { try { const r = p.setSecure({ on }); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+  }
+};
 
 /* =====================================================================
    KHATA BOOK – party accounts that fill themselves from the notes.
@@ -5610,7 +5784,7 @@ function khNormalize(d) {
     parties: Array.isArray(d.parties) ? d.parties.filter(p => p && p.id && p.name) : [],
     entries: Array.isArray(d.entries) ? d.entries.filter(e => e && e.id && e.partyId) : [],
     reasons: reasons.length ? reasons : JSON.parse(JSON.stringify(KH_DEFAULT_REASONS)),
-    ignore: Array.isArray(d.ignore) ? d.ignore.filter(Boolean) : [],
+    ignore: Array.isArray(d.ignore) ? d.ignore.filter(Boolean) : [], ignoreAt: +d.ignoreAt || 0,
     pub: d.pub && typeof d.pub === 'object' ? d.pub : {},
     lastPub: d.lastPub && Array.isArray(d.lastPub.ops) ? d.lastPub : null,
     resetAt: typeof d.resetAt === 'string' ? d.resetAt : ''
@@ -5618,18 +5792,44 @@ function khNormalize(d) {
 }
 function khLoad() {
   if (KH.data) return Promise.resolve(KH.data);
-  if (!KH.loading) KH.loading = Store.get('khata').then(d => { KH.data = khNormalize(d); KH.ver++; return KH.data; }).catch(() => { KH.data = khNormalize(null); return KH.data; });
+  if (!KH.loading) KH.loading = Store.get('khata').then(d => { KH.data = khNormalize(d); KH.ver++; KH.saved = KH.data.entries.length; return KH.data; })
+    .catch(e => { KH.loading = null; throw e; });                    // could not read ≠ empty: going on with an empty khata would wipe the real one at the next save
   return KH.loading;
 }
 let khSaving = Promise.resolve();
 function khSave() {
+  if (!KH.data) return Promise.resolve();                            // never loaded → nothing to save
   KH.ver++;
-  const snap = KH.data;
-  khSaving = khSaving.then(() => Store.set('khata', snap)).catch(e => { console.error(e); toast('Khata save nahi hua – dobara koshish karein'); });
+  const snap = KH.data, n = snap.entries.length, was = KH.saved || 0; KH.saved = n;
+  khSaving = khSaving.then(async () => {
+    if (was >= 20 && n < was / 2) { try { const old = await Store.get('khata'); if (old) await KhSnap.put(old, 'bahut si entry ek saath hati'); } catch (e) { console.error(e); } }   // a big drop: keep the state from before
+    await Store.set('khata', snap);
+  }).catch(e => { console.error(e); toast('Khata save nahi hua – dobara koshish karein'); });
   khAfterChange();
   return khSaving;
 }
-function khAfterChange() { if (typeof render === 'function' && state.fileId) queueRender(); khScheduleCount(); refreshKhataPages(); }
+/* copies of the whole khata inside this phone: one for each of the last 7 days + before every risky step.
+   (Khata ⋮ → "Purani copy se wapas") – never on a worker's phone. */
+const KhSnap = {
+  async list() { return (await Store.get('khata_snaps')) || []; },
+  async put(data, why) {
+    if (!data || !(data.entries || []).length && !(data.parties || []).length) return null;
+    if (typeof teamWorker === 'function' && teamWorker()) return null;
+    const id = 'khsnap_' + Date.now().toString(36); const list = await this.list();
+    let due = 0; const bal = new Map(); for (const p of data.parties || []) bal.set(p.id, +p.opening || 0);
+    let n = 0; for (const e of data.entries || []) if (!e.deleted) { n++; if (bal.has(e.partyId)) bal.set(e.partyId, bal.get(e.partyId) + (e.effect === 'gave' ? e.amount : e.effect === 'got' ? -e.amount : 0)); }
+    for (const b of bal.values()) if (b > 0.5) due += b;
+    await Store.set(id, JSON.parse(JSON.stringify(data)));
+    list.unshift({ id, at: new Date().toISOString(), why: why || '', n, p: (data.parties || []).length, due: khRound(due) });
+    const keep = [], days = new Set(); let ev = 0;
+    for (const x of list) { const day = khISODay(new Date(x.at)); if (x.why === 'roz') { if (days.size < 7 && !days.has(day)) { days.add(day); keep.push(x); } } else if (ev++ < 8) keep.push(x); }
+    for (const x of list) if (!keep.includes(x)) await Store.remove(x.id);
+    await Store.set('khata_snaps', keep); return id;
+  },
+  async daily() { if (!KH.data || (typeof teamWorker === 'function' && teamWorker())) return; const today = khToday(); if (LS.get('cnf_snapday', '') === today) return; LS.set('cnf_snapday', today); await this.put(KH.data, 'roz'); },
+  async wipe() { for (const x of await this.list()) await Store.remove(x.id); await Store.remove('khata_snaps'); }
+};
+function khAfterChange() { if (typeof render === 'function' && state.fileId) queueRender(); khScheduleCount(); refreshKhataPages(); Live.touch(); }
 function refreshKhataPages() { $$('#pages .page.kpage').forEach(pg => renderPage(pg, pg.dataset.page, true)); }
 
 /* ---------------- small helpers ---------------- */
@@ -5677,33 +5877,72 @@ function khLev(a, b) {                                            // edit distan
 function khMaps() {
   if (KH.maps && KH.mapsVer === KH.ver) return KH.maps;
   const D = KH.data || khNormalize(null);
-  const names = new Map(), byId = new Map(), bal = new Map(), byFile = new Map(), last = new Map(), reasons = new Map();
+  const names = new Map(), byId = new Map(), bal = new Map(), byFile = new Map(), last = new Map(), reasons = new Map(), byParty = new Map(), twins = [];
   for (const r of D.reasons) reasons.set(r.id, r);
-  for (const p of D.parties) {
-    byId.set(p.id, p); bal.set(p.id, khRound(+p.opening || 0)); last.set(p.id, p.updatedAt || p.createdAt || '');
-    for (const n of [p.name, ...(p.aliases || [])]) { const k = khNorm(n); if (k && !names.has(k)) names.set(k, p); }
-  }
+  for (const p of D.parties) { byId.set(p.id, p); bal.set(p.id, khRound(+p.opening || 0)); last.set(p.id, p.updatedAt || p.createdAt || ''); byParty.set(p.id, []); }
+  // two khate with one name (made on two phones): the older one wins, on every phone the same
+  const old1st = D.parties.slice().sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || String(a.id).localeCompare(String(b.id)));
+  for (const p of old1st) { const k = khNorm(p.name); if (!k) continue; if (names.has(k)) twins.push([names.get(k), p]); else names.set(k, p); }
+  for (const p of old1st) for (const n of p.aliases || []) { const k = khNorm(n); if (k && !names.has(k)) names.set(k, p); }
   const tomb = new Map();                                           // note entries deleted in the khata: their note line must not come back as new
   for (const e of D.entries) {
     if (e.deleted) { if (e.src && e.src.lock === 'del' && e.src.fileId && !e.src.detached) { let a = tomb.get(e.src.fileId); if (!a) tomb.set(e.src.fileId, a = []); a.push(e); } continue; }
     if (e.effect === 'gave') bal.set(e.partyId, khRound((bal.get(e.partyId) || 0) + e.amount));
     else if (e.effect === 'got') bal.set(e.partyId, khRound((bal.get(e.partyId) || 0) - e.amount));
     const t = e.updatedAt || e.createdAt || ''; if (t > (last.get(e.partyId) || '')) last.set(e.partyId, t);
+    const bp = byParty.get(e.partyId); if (bp) bp.push(e);
     if (e.src && e.src.fileId && !e.src.detached) { let a = byFile.get(e.src.fileId); if (!a) byFile.set(e.src.fileId, a = []); a.push(e); }
   }
-  KH.maps = { names, byId, bal, byFile, tomb, last, reasons }; KH.mapsVer = KH.ver;
+  KH.maps = { names, byId, bal, byFile, tomb, last, reasons, byParty, twins }; KH.mapsVer = KH.ver;
   return KH.maps;
 }
 const khParty = id => khMaps().byId.get(id) || null;
 const khBalance = id => khMaps().bal.get(id) || 0;
 const khReason = id => khMaps().reasons.get(id) || null;
 function khReasonOf(e) { const r = khReason(e.reason); return { name: r ? r.name : (e.reasonName || 'Entry'), color: KH_COLORS[(r && r.color) || ''] || '#616161' }; }
-function khResolve(name) {
+function khResolve(name) { const m = khMatch(name); return m && m.party; }
+/* "gopi" → sure.  "gopi maal" → Gopi + the word "maal".  "ram kumar" with only a khata "Ram" → Ram? – that could be
+   somebody else, so the extra word is reported and the line is not posted before the owner says so. */
+function khMatch(name) {
   const k = khNorm(name); if (!k) return null;
-  const m = khMaps().names; const hit = m.get(k); if (hit) return hit;
-  const w = k.split(' ');                                         // "gopi paid in cash" → gopi
-  for (let n = w.length - 1; n >= 1; n--) { const p = m.get(w.slice(0, n).join(' ')); if (p) return p; }
+  const m = khMaps().names; const hit = m.get(k); if (hit) return { party: hit, rest: '' };
+  const w = k.split(' ');
+  for (let n = w.length - 1; n >= 1; n--) { const p = m.get(w.slice(0, n).join(' ')); if (p) return { party: p, rest: w.slice(n).join(' ') }; }
   return null;
+}
+const KH_MODES = [[/(?:^|\s)(?:upi|gpay|g\s?pay|google\s?pay|phone\s?pe|phonepe|paytm|bhim|online|qr|neft|imps|rtgs|bank|cheque|check|chq|transfer)(?=\s|$|[,.)])/i, 'upi'], [/(?:^|\s)(?:cash|naqad|nakad)(?=\s|$|[,.)])/i, 'cash']];
+const khModeOf = text => { for (const [re, m] of KH_MODES) if (re.test(text)) return m; return ''; };
+const KH_FILLER = new Set('ka ke ki ko se ne me mein par pe wala wale wali ji bhai bhaiya sahab saab sir madam aur and or the of for to in on at by with paid pay payment diya diye di liya liye li mila mile mili gaya gayi hua hui aaj kal subah shaam abhi purana purane baki baaki total udhaar udhar jama wapas return cash upi gpay phonepe paytm online bank cheque check transfer neft imps kg kilo gm gram ltr litre liter pcs pc piece pieces nag dozen darjan box peti bori bag packet pkt crate katta qtl quintal ton meter mtr feet ft no number num rs inr rupaye rupees rate per advance adv'.split(' '));
+/* words that followed a customer's name in lines published before: with two different customers it is a goods word
+   ("machhli"), with this customer it was accepted once already */
+function khKnownWords() {
+  if (KH.words && KH.words.ver === KH.ver) return KH.words;
+  const by = new Map(), pair = new Set();
+  for (const e of KH.data ? KH.data.entries : []) {
+    if (!e.src || !e.src.line) continue; const p = khMaps().byId.get(e.partyId); if (!p) continue;
+    const head = khNorm(String(e.src.line).replace(/#[^\s#]+/g, ' ').split(/[\d₹=:]/)[0]); if (!head) continue;
+    const nm = [p.name, ...(p.aliases || [])].map(khNorm).filter(n => head.startsWith(n + ' ')).sort((a, b) => b.length - a.length)[0]; if (!nm) continue;
+    for (const w of head.slice(nm.length + 1).split(' ')) { let set = by.get(w); if (!set) by.set(w, set = new Set()); set.add(p.id); pair.add(p.id + '|' + w); }
+  }
+  return KH.words = { ver: KH.ver, any: new Set([...by].filter(x => x[1].size >= 2).map(x => x[0])), pair };
+}
+/* the part of "rest" that nobody has explained yet ('' = fine) */
+function khStranger(party, rest) {
+  if (!rest) return ''; const K = khKnownWords(); const rs = new Set((KH.data ? KH.data.reasons : []).flatMap(r => khNorm(r.name).split(' ')));
+  return rest.split(' ').filter(w => !KH_FILLER.has(w) && !rs.has(w) && !/^\p{N}+$/u.test(w) && !K.any.has(w) && !K.pair.has(party.id + '|' + w)).join(' ');
+}
+/* khata names that contain a number – the calculator must know them ("Flat 302 Sharma 500" is ₹500, not ₹302) */
+function khDigitNames() {
+  if (!KH.data) return undefined; if (KH.digit && KH.digit.ver === KH.ver) return KH.digit.list;
+  const list = []; for (const p of KH.data.parties) for (const n of [p.name, ...(p.aliases || [])]) if (/\d/.test(n)) list.push(String(n).trim().replace(/\s+/g, ' ').toLowerCase());
+  list.sort((a, b) => b.length - a.length); const same = KH.digit && JSON.stringify(KH.digit.list || []) === JSON.stringify(list);
+  KH.digit = { ver: KH.ver, list: same ? KH.digit.list : (list.length ? list : undefined) }; return KH.digit.list;
+}
+/* more than one separate number in a line ("gopi 500 26/12", "gopi 2 kg 100"): which one is the money? */
+function khNumbers(raw, party) {
+  let t = String(raw).slice(0, 400).replace(/(^|\s)\/\/.*$/, '').replace(/(^|\s)#[^\s#\d][^\s#]*/g, '$1').replace(/\s+/g, ' ').trim();
+  if (party) for (const n of [party.name, ...(party.aliases || [])].sort((a, b) => b.length - a.length)) if (/\d/.test(n) && t.toLowerCase().startsWith(String(n).toLowerCase())) { t = t.slice(n.length); break; }
+  return (t.match(/[-(]*\.?\d[\d.,+\-*\/^%()×÷−–\s]*(?:\s*[xX]\s*[\d(][\d.,+\-*\/^%()×÷−–\s]*)*/g) || []).map(x => x.trim()).filter(x => /\d/.test(x)).flatMap(x => x.split(/(?<=[\d)%])\s+(?=[\d(])/));
 }
 function khIgnored(name) { const k = khNorm(name); if (!k) return false; const ig = KH.data ? KH.data.ignore : []; if (ig.includes(k)) return true; const w = k.split(' '); return w.length > 1 && !khResolve(name) && ig.includes(w[0]); }
 function khSuggest(name, max = 4) {
@@ -5722,7 +5961,8 @@ function khSuggest(name, max = 4) {
   }
   return out.sort((a, b) => a[0] - b[0]).slice(0, max).map(x => x[1]);
 }
-function khPartyEntries(pid) { return (KH.data ? KH.data.entries : []).filter(e => e.partyId === pid && !e.deleted).sort((a, b) => (a.date + (a.createdAt || '')).localeCompare(b.date + (b.createdAt || ''))); }
+const khByTime = (a, b) => (a.date + (a.createdAt || '')).localeCompare(b.date + (b.createdAt || '')) || (((a.src && a.src.pos) || 0) - ((b.src && b.src.pos) || 0));
+function khPartyEntries(pid) { return (khMaps().byParty.get(pid) || []).slice().sort(khByTime); }
 function khWithRunning(list, pid) {                               // oldest → newest, with balance after each entry
   const p = khParty(pid); let run = khRound(p ? +p.opening || 0 : 0);
   return list.map(e => { if (e.effect === 'gave') run = khRound(run + e.amount); else if (e.effect === 'got') run = khRound(run - e.amount); return { e, run }; });
@@ -5770,9 +6010,25 @@ function khFindReason(tag) {
   return rs.find(r => r.id === t || khNorm(r.name) === t) || rs.find(r => khNorm(r.name).replace(/ /g, '').startsWith(t.replace(/ /g, ''))) || null;
 }
 
+/* a tab without its own khata setting (every note of a worker): what was already published from it decides.  So a later
+   change of the default reason never turns lines that are in the khata into "changed" ones. */
+function khTabFrom(fileId, sheetId) {
+  const cnt = new Map(); const names = (KH.data ? KH.data.reasons : []).map(r => khNorm(r.name));
+  for (const e of khMaps().byFile.get(fileId) || []) {
+    if (e.src.sheetId !== sheetId || e.src.lock || khTag(e.src.line)) continue; const line = ' ' + khNorm(e.src.line) + ' ';
+    if (names.some(n => line.includes(' ' + n + ' '))) continue;      // "gopi jama 500": the line says it itself
+    const k = e.reason + '|' + (e.src.formula || 'x'); cnt.set(k, (cnt.get(k) || 0) + 1);
+  }
+  const best = [...cnt].sort((a, b) => b[1] - a[1])[0]; if (!best) return null; const i = best[0].indexOf('|');
+  return { on: true, reason: best[0].slice(0, i), formula: best[0].slice(i + 1), round: false };
+}
+function khTabReady(fileId, sh) {
+  if (sh.khata) return; sh.khata = khTabFrom(fileId, sh.id) || { on: true, reason: settings.khataReason || 'udhaar', formula: 'x', round: false };
+  if (fileId === state.fileId && state.sheets.includes(sh) && !khWhoOf(fileId)) setTimeout(() => scheduleSave(), 0);      // written down once in the own note (never in a worker's note, he may be typing in it)
+}
 /* ---------------- reading the notes ---------------- */
 function khCalc(text) {
-  const key = text + '\u0000' + settings.angle + settings.extensions + settings.labelVars + settings.excludeAssign + settings.sumKeyword + settings.units + settings.xMultiply + settings.currency;
+  const key = text + '\u0000' + settings.angle + settings.extensions + settings.labelVars + settings.excludeAssign + settings.sumKeyword + settings.units + settings.xMultiply + settings.currency + (khDigitNames() || []).join('|');
   let r = KH.calcCache.get(key);
   if (r) { KH.calcCache.delete(key); KH.calcCache.set(key, r); return r; }      // most recently used goes last
   r = Engine.run(text.split('\n'), engineOpts());
@@ -5782,7 +6038,6 @@ function khCalc(text) {
 function khFallbackDate() { const f = state.files.find(x => x.id === state.fileId); return f && f.createdAt ? khISODay(new Date(f.createdAt)) : khToday(); }
 /* every entry line of one tab → item (or null) */
 function khSheetItems(sh, texts, calc, fallbackDate) {
-  if (!sh.khata) { sh.khata = { on: true, reason: settings.khataReason || 'udhaar', formula: 'x', round: false }; if (!fallbackDate && state.sheets.includes(sh)) setTimeout(() => scheduleSave(), 0); }   // fixed once and saved, so later default changes never rewrite old tabs
   const cfg = khCfg(sh); if (!cfg.on) { const o = []; o.dates = new Set(); return o; }
   const fallback = fallbackDate || khFallbackDate(); let date = fallback;
   const out = []; out.dates = new Set();                           // dates that still have a date line (or entries) in this tab
@@ -5798,9 +6053,9 @@ function khSheetItems(sh, texts, calc, fallbackDate) {
     if (!date) { it.date = fallback; it.err = 'Upar ki date line galat hai (jaise 31/09) – theek karein'; }
     const tag = khTag(raw); let reason = tag ? khFindReason(tag) : null;
     if (tag && !reason) it.err = `#${tag} naam ka reason nahi mila`;
-    if (!reason && it.key.includes(' ')) {                         // "gopi jama 500" → reason Jama
-      const p0 = khResolve(label); const pw = p0 ? [p0.name, ...(p0.aliases || [])].map(khNorm).filter(n => it.key.startsWith(n + ' ')).sort((a, b) => b.length - a.length)[0] : null;
-      const rest = pw ? it.key.slice(pw.length + 1) : ''; const rw = rest && (KH.data ? KH.data.reasons : []).find(r => khNorm(r.name) === rest || khNorm(r.name).split(' ')[0] === rest.split(' ')[0]);
+    const who = khMatch(label); const rest = who ? who.rest : '';
+    if (!reason && rest) {                                         // "gopi jama 500" → reason Jama
+      const rw = (KH.data ? KH.data.reasons : []).find(r => khNorm(r.name) === rest || khNorm(r.name).split(' ')[0] === rest.split(' ')[0]);
       if (rw) reason = rw;
     }
     if (!reason) reason = khReason(cfg.reason) || (KH.data && KH.data.reasons[0]) || KH_DEFAULT_REASONS[0];
@@ -5810,8 +6065,8 @@ function khSheetItems(sh, texts, calc, fallbackDate) {
     let effect = reason.effect;
     let flip = false;
     if (v < 0) { v = -v; flip = true; effect = effect === 'gave' ? 'got' : effect === 'got' ? 'gave' : 'none'; }
-    Object.assign(it, { amount: khRound(v), effect, flip, reason: reason.id, reasonName: reason.name, formula: cfg.formula });
-    const p = khResolve(label); if (p) it.party = p; else it.unknown = true;
+    Object.assign(it, { amount: khRound(v), effect, flip, reason: reason.id, reasonName: reason.name, formula: cfg.formula, mode: khModeOf(it.raw) });
+    if (who) { it.party = who.party; const st = khStranger(who.party, rest); if (st) it.guess = st; } else it.unknown = true;   // guess: "ram kumar" matched only the khata "Ram"
     if (it.amount === 0 && !it.err) it.zero = true;
     out.push(it);
   });
@@ -5885,7 +6140,7 @@ function khEnabled() { return !!(settings.khataOn && KH.data); }
 function khLineMarks(calc, texts) {
   KH.last = null;
   if (!khEnabled() || !settings.khataMarks || !state.fileId) return null;
-  const sh = state.sheets[state.sheetIdx]; if (!sh || !khCfg(sh).on) return null;
+  const sh = state.sheets[state.sheetIdx]; if (!sh) return null; khTabReady(state.fileId, sh); if (!khCfg(sh).on) return null;
   const items = khSheetItems(sh, texts, calc);
   khDiffSheet(state.fileId, sh.id, items);
   KH.last = { sheetId: sh.id, items };
@@ -5896,6 +6151,7 @@ function khLineMarks(calc, texts) {
     if (it.err) { c = 'err'; t = '!'; }
     else if (it.unknown) { c = 'unk'; t = '⚠\uFE0E'; }
     else if (it.zero) { c = 'zero'; t = '·'; }
+    else if (it.guess && it.status === 'new') { c = 'unk'; t = '?'; }
     else if (it.status === 'deleted') { c = 'del'; t = '⊘'; }
     else if (it.status === 'ok') { c = 'ok'; t = '✓'; }
     else if (it.status === 'changed') { c = 'chg'; t = '✎'; }
@@ -5912,18 +6168,20 @@ function khPlan() {
 /* plan for any note (open or not): sheets as from sheetsFromRecord */
 function khPlanFor(fileId, sheets, calcOf, fallbackDate) {
   calcOf = calcOf || (sh => khCalc(sh.text));
-  const plan = { fileId, adds: [], changes: [], removes: [], unknown: [], errors: [], sheets: 0, gone: new Set() };
+  const plan = { fileId, adds: [], changes: [], removes: [], unknown: [], errors: [], guess: [], sheets: 0, gone: new Set() };
   const liveSheetIds = new Set();
   sheets.forEach(sh => {
     liveSheetIds.add(sh.id);
     const texts = sh.text.split('\n'); const calc = calcOf(sh);
     if (!calc) return;
+    khTabReady(fileId, sh);
     const items = khSheetItems(sh, texts, calc, fallbackDate);
     const cfg = khCfg(sh);
     if (!cfg.on) { (khMaps().byFile.get(fileId) || []).filter(e => e.src.sheetId === sh.id && !e.src.lock).forEach(e => { plan.removes.push(e); plan.gone.add(e.id); }); return; }
     plan.sheets++;
     const d = khDiffSheet(fileId, sh.id, items);
-    plan.adds.push(...d.adds); plan.changes.push(...d.changes); plan.removes.push(...d.removes); d.gone.forEach(id => plan.gone.add(id));
+    for (const it of d.adds) (it.guess && !(KH.sure && KH.sure.has(khSureKey(it))) ? plan.guess : plan.adds).push(it);
+    plan.changes.push(...d.changes); plan.removes.push(...d.removes); d.gone.forEach(id => plan.gone.add(id));
     for (const it of items) { if (it.err && !it.ignored) plan.errors.push(it); else if (it.unknown && !it.zero) plan.unknown.push(it); }
   });
   // tabs that were deleted: their published entries are cancelled too
@@ -5931,11 +6189,13 @@ function khPlanFor(fileId, sheets, calcOf, fallbackDate) {
   plan.count = plan.adds.length + plan.changes.length + plan.removes.length;
   return plan;
 }
+const khSureKey = it => (it.party ? it.party.id : '') + '|' + it.guess;                          // "haan, Ram hi hai" – remembered until it is published (then the khata itself knows)
+const khOpen = p => p.unknown.length + p.errors.length + p.guess.length;                       // lines that still need a decision
 function khScheduleCount() { clearTimeout(KH.countT); KH.countT = setTimeout(khUpdateCount, 350); }
 function khUpdateCount() {
   const b = $('#tb-publish'); if (!b) return;
   let n = 0, warn = 0;
-  if (khEnabled() && state.fileId && state.calc) { try { const p = khPlan(); n = p.count; warn = p.unknown.length + p.errors.length; } catch (e) { console.error(e); } }
+  if (khEnabled() && state.fileId && state.calc) { try { const p = khPlan(); n = p.count; warn = khOpen(p); } catch (e) { console.error(e); } }
   let badge = b.querySelector('.tb-count');
   if (!n && !warn) { if (badge) badge.remove(); b.classList.remove('has-count'); return; }
   if (!badge) { badge = el('span', { class: 'tb-count' }); b.append(badge); }
@@ -5973,7 +6233,7 @@ function khMessage(party, lines) {
   const bal = khBalance(party.id);
   return khFill(settings.khataMsg || khWords().tpl, { naam: party.name, entries: lines.map(khEntryLine).join('\n'), baaki: khBalanceLine(bal), dukaan: settings.khataShop, phone: settings.khataShopPhone, date: khShortDate(khToday()), upi: khUpiLine(bal), link: settings.khataLink ? '{link}' : '' });
 }
-function khReminder(party) { const bal = khBalance(party.id); return khFill(khWords().remind, { naam: party.name, baaki: khBalanceLine(bal), dukaan: settings.khataShop, phone: settings.khataShopPhone, upi: khUpiLine(bal), link: settings.khataLink ? '{link}' : '' }); }
+function khReminder(party) { const bal = khBalance(party.id); return khFill(bal > 0.5 ? khWords().remind : khWords().tpl.split('\n').filter(x => !/\{entries\}/.test(x)).join('\n'), { naam: party.name, baaki: khBalanceLine(bal), dukaan: settings.khataShop, phone: settings.khataShopPhone, upi: khUpiLine(bal), link: settings.khataLink ? '{link}' : '' }); }
 const khDupKey = (name, date, amount) => `${khNorm(name)}|${date}|${khRound(amount)}`;
 const khChannel = p => (p && p.channel) || settings.khataChannel || 'wa';
 
@@ -5981,25 +6241,11 @@ const khChannel = p => (p && p.channel) || settings.khataChannel || 'wa';
 function khPlugin() { return Native.on ? Native.p('KhataSender') : null; }
 const khNotImpl = e => /not implemented|UNIMPLEMENTED|not available/i.test(String((e && (e.code || '')) + ' ' + (e && e.message || '')));
 const khSmsAsk = { denied: false };
-async function khSms(phone, text) {
-  const ks = khPlugin(); const digits = String(phone || '').replace(/[^\d+]/g, '');
-  if (ks && !khSmsAsk.denied) {
-    try {
-      const info = await ks.apps();
-      if (!info.smsPermission) {
-        const r = await ks.requestSms();
-        if (!r || !r.granted) { khSmsAsk.denied = true; setTimeout(() => { khSmsAsk.denied = false; }, 60000); toast('SMS permission nahi mili – SMS app khol rahe hain'); openLink('sms:' + digits + '?body=' + encodeURIComponent(text)); return { ok: true, opened: true }; }
-      }
-      const r = await ks.sendSms({ phone: digits, text });
-      return r && r.ok === false ? { ok: false, why: 'SMS nahi gaya (balance / network check karein)' } : { ok: true };
-    } catch (e) { if (!khNotImpl(e)) return { ok: false, why: (e && e.message) || 'SMS nahi gaya' }; }
-  }
-  openLink('sms:' + digits + '?body=' + encodeURIComponent(text)); return { ok: true, opened: true };
-}
 async function khWa(phone, text, image) {
   const ks = khPlugin(); const pkg = settings.khataWaApp === 'biz' ? 'com.whatsapp.w4b' : settings.khataWaApp === 'wa' ? 'com.whatsapp' : '';
   if (ks) {
-    try { await ks.whatsapp(Object.assign({ phone: khPhone(phone), text, pkg }, image ? { image } : {})); return { ok: true, opened: true }; }
+    Lock.trip();
+    try { await ks.whatsapp(Object.assign({ phone: khPhone(phone), text, pkg }, image ? { image } : {}, settings.waSplit ? { split: true } : {})); return { ok: true, opened: true }; }
     catch (e) { if (!khNotImpl(e)) return { ok: false, why: (e && e.message) || 'WhatsApp nahi khula' }; }
   }
   openLink('https://wa.me/' + khPhone(phone) + '?text=' + encodeURIComponent(text)); return { ok: true, opened: true };
@@ -6008,96 +6254,43 @@ function khLogMsg(ids, ch, ok) {
   const at = new Date().toISOString(); const set = new Set(ids);
   for (const e of KH.data.entries) if (set.has(e.id)) { (e.msgs = e.msgs || []).push({ at, ch, ok }); if (e.msgs.length > 20) e.msgs.splice(0, e.msgs.length - 20); }
 }
-/* sends a list of jobs: SMS go by themselves (phone app), WhatsApp opens one chat per tap */
-function khSendJobs(jobs, title = '📨 Messages', auto = false) {
-  if (!jobs.length) return;
-  const list = el('div', { class: 'kq-list' }), prog = el('div', { class: 'kq-prog' });
-  const autoSms = !!khPlugin();
-  let stopped = false, paused = false, waiting = null, nextT = null;
-  const row = j => {
-    const st = j.status === 'sent' ? '✓ Gaya' : j.status === 'opened' ? '✓ Khula' : j.status === 'fail' ? '✗ ' + (j.why || 'Fail') : j.status === 'busy' ? '…' : '';
-    return el('div', { class: 'kq-row ' + (j.status || '') },
-      el('span', { class: 'kq-ch', text: j.ch === 'sms' ? '✉️' : '💬' }),
-      el('div', { class: 'kq-main' }, el('b', { text: j.party.name }), el('span', { text: (j.ch === 'sms' ? 'SMS' : 'WhatsApp') + ' · ' + (j.party.phone || '') })),
-      st ? el('span', { class: 'kq-st', text: st }) : null,
-      el('button', { class: 'kq-btn', text: j.status === 'sent' || j.status === 'opened' ? 'Dobara' : 'Bhejo', disabled: j.status === 'busy', onclick: () => { paused = true; go(j); } }));
-  };
-  const pending = () => jobs.filter(j => !j.status || j.status === 'fail');
-  const draw = () => {
-    list.replaceChildren(...jobs.map(row));
-    const sms = jobs.filter(j => j.ch === 'sms'), wa = jobs.filter(j => j.ch === 'wa'), fail = jobs.filter(j => j.status === 'fail').length;
-    prog.textContent = [sms.length ? `SMS ${sms.filter(j => j.status === 'sent' || j.status === 'opened').length}/${sms.length} gaye` : '', wa.length ? `WhatsApp ${wa.filter(j => j.status === 'opened').length}/${wa.length} khule` : '', fail ? `${fail} fail` : ''].filter(Boolean).join(' · ');
-    const n = pending().length; nextBtn.textContent = n ? (fail && n === fail ? `↻ Fail wale dobara (${fail})` : `▶ Agla bhejo (${n} baaki)`) : '✓ Sab ho gaya'; nextBtn.className = 'btn ' + (n ? 'ok' : 'cancel');
-  };
-  const go = async j => {
-    if (j.status === 'busy') return;
-    j.status = 'busy'; draw();
-    let text = j.text;
-    if (/\{link\}/.test(text)) text = await khResolveLink(j.ch === 'sms' && !settings.khataLinkSms ? text.replace(/^.*\{link\}.*$/gm, '') .replace(/\n{2,}/g, '\n') : text, j.party);
-    const img = j.ch === 'wa' && settings.khataCard !== false && KH.data ? khPayCardB64(j.party, j.ids) : '';   // amount + QR picture with the message
-    const r = j.ch === 'sms' ? await khSms(j.party.phone, text) : await khWa(j.party.phone, text, img);
-    j.status = !r.ok ? 'fail' : r.opened ? 'opened' : 'sent'; j.why = r.why;
-    if (j.ids && j.ids.length) { khLogMsg(j.ids, j.ch, r.ok); khSave(); }
-    if (r.opened) waiting = j;
-    draw();
-  };
-  const runSms = async () => {                                     // SMS from the SIM, one after another
-    for (const j of jobs) {
-      if (stopped) return false;
-      if (j.ch !== 'sms' || (j.status && j.status !== 'fail')) continue;
-      await go(j); if (j.status === 'opened') return false;         // SMS app had to be opened – continue by taps
-      await new Promise(r => setTimeout(r, 450));
-    }
-    return true;
-  };
-  const nextBtn = el('button', { class: 'btn ok', onclick: async () => {
-    const left = pending(); if (!left.length) { Sheet.close(); return; }
-    paused = false;
-    if (autoSms && left.some(j => j.ch === 'sms')) { await runSms(); const w = pending().find(j => j.ch !== 'sms'); if (w && auto && !stopped) go(w); return; }
-    go(left[0]);
-  } });
-  // back from WhatsApp → the next chat opens by itself (can be stopped)
-  const onBack = () => {
-    if (document.visibilityState !== 'visible' || !waiting) return;
-    waiting = null; draw();
-    const next = pending().find(j => j.ch === 'wa' || !autoSms);
-    if (!auto || paused || stopped || !next) return;
-    toast(`Agla: ${next.party.name} – khul raha hai…`, 1800, { label: 'Ruko', run: () => { paused = true; clearTimeout(nextT); } });
-    clearTimeout(nextT); nextT = setTimeout(() => { if (!paused && !stopped && !next.status) go(next); }, 1600);
-  };
-  document.addEventListener('visibilitychange', onBack);
-  Sheet.show(el('div', {}, el('h3', { text: title }),
-    el('p', { class: 'msg', text: autoSms ? 'SMS apne aap aapke SIM se ja rahe hain. WhatsApp har naam pe khulega – Send dabakar wapas aayein, agla apne aap khulega.' : 'Message likha hua khulega – Send dabakar wapas aayein, agla apne aap khulega.' }),
-    prog, list, el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Band karein', onclick: () => Sheet.close() }), nextBtn)), () => { stopped = true; clearTimeout(nextT); document.removeEventListener('visibilitychange', onBack); });
-  draw();
-  (async () => {
-    const smsDone = autoSms ? await runSms() : true;
-    const first = pending().find(j => !autoSms || j.ch !== 'sms');
-    if (auto && smsDone && first && !stopped && !paused) go(first);   // the user already chose "send" – open the first chat straight away
-  })();
+/* ---------------- PUBLISH ---------------- */
+/* things worth a second look before money is written into somebody's khata */
+function khHabits() {                                              // what is normal for this shop is not a warning
+  if (KH.habit && KH.habit.ver === KH.ver) return KH.habit;
+  let multi = 0, modeGave = 0; const list = (KH.data ? KH.data.entries : []).filter(e => e.src && e.src.line && !e.deleted).slice(-400);
+  for (const e of list) { if (khNumbers(e.src.line, khMaps().byId.get(e.partyId)).length > 1) multi++; if (e.effect === 'gave' && khModeOf(e.src.line)) modeGave++; }
+  return KH.habit = { ver: KH.ver, multi: multi >= 10, modeGave: modeGave >= 5 };
 }
-function khJobsFor(party, text, ids, ch = khChannel(party)) {
-  if (!khHasPhone(party.phone) || ch === 'none') return [];
-  const out = [];
-  if (ch === 'sms' || ch === 'both') out.push({ party, ch: 'sms', text, ids });
-  if (ch === 'wa' || ch === 'both') out.push({ party, ch: 'wa', text, ids });
+function khUsual(pid, effect) {                                    // the usual amount of this customer (middle of the last 30)
+  const a = (khMaps().byParty.get(pid) || []).filter(e => e.effect === effect).slice(-30).map(e => e.amount).sort((x, y) => x - y);
+  return a.length >= 5 ? { mid: a[a.length >> 1], max: a[a.length - 1] } : null;
+}
+function khWarnings(it) {
+  const out = [], today = khToday(), H = khHabits(); const add = (t, soft) => out.push({ t, ask: !soft });
+  const nums = khNumbers(it.raw, it.party);
+  if (nums.length > 1) add(`Line mein ${nums.length} alag number hain (${nums.slice(0, 4).join(' , ')}) – khate mein ${khMoney(it.amount)} jaayega`, H.multi && !/\d\/\d/.test(nums.join(' ')));
+  if (it.mode && it.effect === 'gave') add(`"${it.mode === 'upi' ? 'UPI / online' : 'cash'}" likha hai, par ye ${it.reasonName} (aapne diye) mein jaa raha hai – paisa mila hai to line ke aakhir mein #jama likhein`, H.modeGave);
+  if (it.date > today) add(`Aage ki tareekh hai: ${khLongDate(it.date)}`);
+  else { const old = new Date(); old.setDate(old.getDate() - 45); if (it.date < khISODay(old)) add(`Purani tareekh hai: ${khLongDate(it.date)}`); }
+  const u = khUsual(it.party.id, it.effect);
+  if (u ? it.amount >= 1000 && it.amount > 8 * u.mid && it.amount > 2 * u.max : it.amount >= 100000) add(u ? `Rakam aam se bahut zyada hai (aam taur par ${khMoney(u.mid)}) – ek zero zyada to nahi?` : 'Badi rakam hai – ek baar dekh lein');
   return out;
 }
-
-/* ---------------- PUBLISH ---------------- */
+const khAddKey = (fid, it) => [it._fid || fid, it.sheetId, it.raw, it.date, it.party.id, it.amount, it.reason, it.flip ? 1 : 0].join('|');
 async function khPublishFlow(multi) {
   await khLoad();
   if (!settings.khataOn) { const ok = await dialogConfirm({ title: 'Khata book band hai', message: 'Settings → Khata book mein ise chalu karein?', okText: 'Chalu karein' }); if (!ok) return; setSetting('khataOn', true); }
   removeEmptyPendingDate(); render();
   const plan = multi || khPlan();
   const again = () => multi ? khPublishAll() : khPublishFlow();
-  if (!plan.count && !plan.unknown.length && !plan.errors.length) { toast(multi ? 'Kisi note mein publish baaki nahi hai ✓' : plan.sheets ? 'Sab kuch khata mein publish ho chuka hai ✓' : 'Is note ke kisi tab mein khata chalu nahi hai'); return; }
+  if (!plan.count && !khOpen(plan)) { toast(multi ? 'Kisi note mein publish baaki nahi hai ✓' : plan.sheets ? 'Sab kuch khata mein publish ho chuka hai ✓' : 'Is note ke kisi tab mein khata chalu nahi hai'); return; }
   // group by party – every line can be ticked on / off before publishing
   const groups = new Map();
   const add = (p, x) => { let g = groups.get(p.id); if (!g) groups.set(p.id, g = { party: p, lines: [] }); g.lines.push(x); };
   const eff = (effect, amt) => effect === 'gave' ? amt : effect === 'got' ? -amt : 0;
   // possible double posting: same person + date + amount already in the khata.  From another note / by hand / kept from this
-  // note → not ticked;  from another tab of this note (a moved line) → ticked with a warning.  Lines being removed now don't count.
+  // note → shown with a warning;  from another tab of this note (a moved line) too.  Lines being removed now don't count.
   const removing = new Set(plan.removes.map(e => e.id)); const strong = new Set(), weak = new Set(), old = new Set();
   for (const e of KH.data.entries) {
     if (removing.has(e.id) || (e.deleted && !e.delParty)) continue;
@@ -6107,10 +6300,11 @@ async function khPublishFlow(multi) {
   }
   // a khata that was deleted and made again: its old lines are NOT ticked (they were already counted once);
   // the same amount elsewhere (another note / by hand) is ticked – every line goes in – but shown with a warning
-  for (const it of plan.adds) { const k = khDupKey(it.party.name, it.date, it.amount); const dup = old.has(k) ? 'old' : strong.has(k) ? 'strong' : weak.has(k) ? 'weak' : ''; add(it.party, { kind: 'add', ref: it, on: dup !== 'old', dup, date: it.date, reasonName: it.reasonName, amount: it.amount, flip: it.flip, delta: eff(it.effect, it.amount) }); }
-  for (const [it, e] of plan.changes) add(it.party, { kind: 'change', ref: [it, e], on: !it.dateEdit, dateEdit: !!it.dateEdit, newDelta: eff(it.effect, it.amount), date: it.date, reasonName: it.reasonName, amount: it.amount, flip: it.flip, old: e.amount, oldDate: e.date, oldReason: khReasonOf(e).name, delta: eff(it.effect, it.amount) - eff(e.effect, e.amount) });
-  for (const e of plan.removes) { const p = khParty(e.partyId); if (!p) continue; const gn = plan.gone.has(e.id); add(p, { kind: 'remove', ref: e, on: false, gone: gn, date: e.date, reasonName: khReasonOf(e).name, amount: e.amount, delta: -eff(e.effect, e.amount) }); }
-  const G = [...groups.values()].sort((a, b) => a.party.name.localeCompare(b.party.name));
+  for (const it of plan.adds) { const k = khDupKey(it.party.name, it.date, it.amount); const dup = old.has(k) ? 'old' : strong.has(k) ? 'strong' : weak.has(k) ? 'weak' : ''; add(it.party, { kind: 'add', ref: it, on: dup !== 'old', dup, warn: khWarnings(it), date: it.date, reasonName: it.reasonName, amount: it.amount, flip: it.flip, delta: eff(it.effect, it.amount) }); }
+  for (const [it, e] of plan.changes) add(it.party, { kind: 'change', ref: [it, e], on: !it.dateEdit, dateEdit: !!it.dateEdit, warn: khWarnings(it), newDelta: eff(it.effect, it.amount), date: it.date, reasonName: it.reasonName, amount: it.amount, flip: it.flip, old: e.amount, oldDate: e.date, oldReason: khReasonOf(e).name, delta: eff(it.effect, it.amount) - eff(e.effect, e.amount) });
+  for (const e of plan.removes) { const p = khParty(e.partyId); if (!p) continue; const gn = plan.gone.has(e.id); add(p, { kind: 'remove', ref: e, on: false, gone: gn, warn: [], date: e.date, reasonName: khReasonOf(e).name, amount: e.amount, delta: -eff(e.effect, e.amount) }); }
+  const hotG = g => g.lines.some(x => x.dup === 'strong' || x.warn.some(w => w.ask));
+  const G = [...groups.values()].sort((a, b) => (hotG(b) ? 1 : 0) - (hotG(a) ? 1 : 0) || a.party.name.localeCompare(b.party.name));      // what needs a look comes first
   const box = el('div', {});
   if (plan.unknown.length) {
     const names = [...new Map(plan.unknown.map(it => [it.key, it])).values()];
@@ -6123,100 +6317,166 @@ async function khPublishFlow(multi) {
         toast(`✓ ${names.length} khate bane`); render(true); setTimeout(again, 300);
       } }) : null));
   }
-  if (plan.errors.length) box.append(el('div', { class: 'kp-err' }, el('b', { text: '✗ In lines mein galti hai' }), ...plan.errors.slice(0, 8).map(it => el('span', { text: (it._who ? it._who + ' · ' : '') + `Line ${it.i + 1} (${it.sheetName}): ${it.err}` }))));
+  if (plan.guess.length) {                                          // "ram kumar" – is it Ram, or somebody new?  Not posted before this is answered.
+    const list = [...new Map(plan.guess.map(it => [khSureKey(it), it])).values()];
+    box.append(el('div', { class: 'kp-warn kp-guess' }, el('b', { text: `⚠ ${list.length} naam pakka karein` }), el('span', { text: 'Poora naam kisi khate se nahi milta. Jab tak aap na batayein, ye entry khate mein nahi jaayegi.' }),
+      ...list.slice(0, 40).map(it => { const full = khTitleCase(it.label.split(/\s+/).filter(w => !KH_FILLER.has(khNorm(w))).join(' ')) || khTitleCase(it.label); const n = plan.guess.filter(x => khSureKey(x) === khSureKey(it)).length;
+        return el('div', { class: 'kp-gr', 'data-guess': it.key }, el('div', { class: 'q' }, el('b', { text: `“${it.raw}”` }), n > 1 ? ` + ${n - 1} aur` : '', el('small', { text: it._who ? it._who : '' })),
+          el('div', { class: 'chips' }, el('button', { class: 'chip', 'data-yes': it.party.id, text: `✓ Ye ${it.party.name} hi hai`, onclick: () => { (KH.sure = KH.sure || new Set()).add(khSureKey(it)); again(); } }),
+            can('partyAdd') ? el('button', { class: 'chip', 'data-new': '1', text: `＋ Naya khata “${full}”`, onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khPartyForm(null, () => { render(true); again(); }, { name: full }), 260); } }) : null)); })));
+  }
+  if (plan.errors.length) box.append(el('div', { class: 'kp-err' }, el('b', { text: '✗ In lines mein galti hai' }), ...plan.errors.slice(0, 8).map(it => el('span', { text: (it._who ? it._who + ' · ' : '') + `Line ${it.i + 1} (${it.sheetName}): ${it.err}` })), plan.errors.length > 8 ? el('span', { text: `…aur ${plan.errors.length - 8}` }) : null));
   const choice = new Map(), edited = new Map(), redraw = [], refresh = [];
   const CH = [['sms', '✉️ SMS'], ['wa', '💬 WhatsApp'], ['both', 'Dono'], ['none', 'Nahi']];
   const msgLines = g => g.lines.filter(x => x.on || x.kind === 'change').map(x => x.on ? x : { kind: 'add', date: x.date, reasonName: x.reasonName, amount: x.amount, flip: x.flip });
   const after = g => khBalance(g.party.id) + g.lines.reduce((a, x) => a + (x.on ? x.delta : x.kind === 'change' ? x.newDelta : 0), 0);
   const cards = el('div', {});
+  const withPhone = G.filter(g => khHasPhone(g.party.phone)), noPhone = G.length - withPhone.length;
+  const bulkSms = settings.khataBulk === 'sms' && withPhone.length > 3 && !SendQ.wa();                        // "sabko ek click mein": the owner chose SMS for long lists
   for (const g of G) {
-    const p = g.party; choice.set(p.id, khHasPhone(p.phone) && can('messages') ? khChannel(p) : 'none');
+    const p = g.party; const ch0 = khChannel(p); choice.set(p.id, khHasPhone(p.phone) && can('messages') ? (bulkSms && !p.channel && ch0 === 'wa' ? 'sms' : ch0) : 'none');
     const chips = el('div', { class: 'kp-ch' });
-    const drawChips = () => chips.replaceChildren(...(!can('messages') ? [] : khHasPhone(p.phone) ? CH.map(([v, l]) => el('button', { class: 'chip' + (choice.get(p.id) === v ? ' active' : ''), 'data-ch': v, text: l, onclick: () => { choice.set(p.id, v); drawChips(); updBtn(); } }))
+    const drawChips = () => chips.replaceChildren(...(!can('messages') ? [] : khHasPhone(p.phone) ? CH.map(([v, l]) => el('button', { class: 'chip' + (choice.get(p.id) === v ? ' active' : ''), 'data-ch': v, text: l, onclick: () => { choice.set(p.id, v); drawChips(); refresh.forEach(f => f()); updBtn(); } }))
       : [el('button', { class: 'chip', text: '📵 Number nahi – jodein', onclick: () => khPartyForm(p, again) })]));
     redraw.push(drawChips);
     const ta = el('textarea', { class: 'kp-msg', rows: 5, style: 'display:none' });
     const prev = el('button', { class: 'kp-link', style: can('khataBalance') ? null : 'display:none', text: 'Message dekhein / badlein ▾', onclick: () => {
-      if (ta.style.display === 'none') { if (!edited.has(p.id)) ta.value = khPreviewMsg(p, { lines: msgLines(g) }, after(g)); ta.style.display = ''; prev.textContent = 'Message chhupayein ▴'; } else { ta.style.display = 'none'; prev.textContent = 'Message dekhein / badlein ▾'; }
+      if (ta.style.display === 'none') { if (!edited.has(p.id)) ta.value = preview(); ta.style.display = ''; prev.textContent = 'Message chhupayein ▴'; } else { ta.style.display = 'none'; prev.textContent = 'Message dekhein / badlein ▾'; }
     } });
+    const preview = () => choice.get(p.id) === 'sms' && settings.smsShort !== false ? khSmsPreview(p, msgLines(g), after(g)) : khPreviewMsg(p, { lines: msgLines(g) }, after(g));
     ta.addEventListener('input', () => edited.set(p.id, ta.value));
-    const balEl = el('span', {});
+    const balEl = el('span', {}), limEl = el('small', { class: 'kp-dup kp-lim' });
     const tot = el('div', { class: 'kp-tot' });
     const drawTot = () => { let gave = 0, got = 0, n = 0; for (const x of g.lines) if (x.on && x.kind !== 'remove') { n++; const v = x.kind === 'add' ? x.amount : x.amount - x.old; const ef = (x.kind === 'add' ? x.ref : x.ref[0]).effect; if (ef === 'gave') gave += v; else if (ef === 'got') got += v; }
       tot.style.display = n > 1 ? '' : 'none'; tot.replaceChildren(el('span', { text: `Is grahak ki ${n} entry ka total` }), el('span', {}, gave ? el('b', { class: 'kk-get', text: 'Diye ' + khMoney(gave) }) : '', gave && got ? ' · ' : '', got ? el('b', { class: 'kk-give', text: 'Mile ' + khMoney(got) }) : '')); };
     refresh.push(drawTot); setTimeout(drawTot, 0);
-    const drawBal = () => { const a = after(g); balEl.className = 'kk-' + khCls(a); balEl.textContent = can('khataBalance') ? `Ab baaki: ${khMoney(a)} ${khWord(a)}` : ''; if (ta.style.display !== 'none' && !edited.has(p.id)) ta.value = khPreviewMsg(p, { lines: msgLines(g) }, a); };
+    const drawBal = () => { const a = after(g); balEl.className = 'kk-' + khCls(a); balEl.textContent = can('khataBalance') ? `Ab baaki: ${khMoney(a)} ${khWord(a)}` : ''; if (ta.style.display !== 'none' && !edited.has(p.id)) ta.value = preview();
+      const lim = +p.limit || 0; g.over = lim > 0 && a > lim + 0.5 && a > khBalance(p.id) + 0.5; limEl.textContent = g.over ? `⚠ Udhaar limit ${khMoney(lim)} se zyada ho raha hai` : ''; limEl.style.display = g.over ? '' : 'none'; };
     refresh.push(drawBal); drawBal();
     const lineEl = x => {
-      const row = el('label', { class: 'kp-line ' + x.kind + (x.on ? '' : ' off') });
+      const hot = x.dup === 'strong' || x.warn.some(w => w.ask);
+      const row = el('label', { class: 'kp-line ' + x.kind + (x.on ? '' : ' off') + (hot ? ' hot' : '') });
       const cb = el('input', { type: 'checkbox', class: 'kp-cb' }); cb.checked = x.on;
       cb.addEventListener('change', () => { x.on = cb.checked; row.classList.toggle('off', !x.on); refresh.forEach(f => f()); updBtn(); });
       const note = x.dup ? el('small', { class: 'kp-dup', text: x.dup === 'old' ? '⚠ shayad pehle se hai – purane (delete kiye) khate mein thi, isliye tick nahi' : x.dup === 'strong' ? '⚠ aisi hi entry pehle se khate mein hai – double ho to tick hata dein' : '⚠ doosre tab mein bhi thi – line hili hai?' }) : x.dateEdit ? el('small', { class: 'kp-dup', text: 'tick sirf tab karein jab date likhne mein galti thi – warna ye nayi entry banegi' }) : x.kind === 'change' ? el('small', { class: 'kp-dup', text: `Line badli hai – tick = purani ₹${khAmt(x.old)} ki jagah ye. Tick hatayein = purani bhi rahegi, ye nayi judegi.` }) : x.kind === 'remove' ? el('small', { class: 'kp-dup', text: 'Note se line hati – khate mein entry bani rahegi. Khate se bhi hatani ho to tick karein.' }) : null;
-      const who = multi ? (x.kind === 'remove' ? (x.ref.src && (khWhoOf(x.ref.src.fileId) || (typeof teamOn === 'function' && teamOn() ? 'Aap' : ''))) : (x.kind === 'add' ? x.ref : x.ref[0])._who) : '';
-      row.append(cb, el('span', { class: 'ic', text: x.kind === 'add' ? '＋' : x.kind === 'change' ? '✎' : '✕' }), el('span', { class: 'tx' }, khEntryLine(x), who ? el('span', { class: 'kp-by', text: who }) : ''), note || '');
+      const it = x.kind === 'add' ? x.ref : x.kind === 'change' ? x.ref[0] : null;
+      const who = multi ? (x.kind === 'remove' ? (x.ref.src && (khWhoOf(x.ref.src.fileId) || (typeof teamOn === 'function' && teamOn() ? 'Aap' : ''))) : it._who) : '';
+      row.append(cb, el('span', { class: 'ic', text: x.kind === 'add' ? '＋' : x.kind === 'change' ? '✎' : '✕' }), el('span', { class: 'tx' }, khEntryLine(x), who ? el('span', { class: 'kp-by', text: who }) : '', it ? el('small', { class: 'kp-raw', text: it.raw + (it.formula && it.formula !== 'x' ? `   (formula ${it.formula})` : '') }) : ''),
+        note || '', ...x.warn.map(w => el('small', { class: 'kp-dup' + (w.ask ? ' ask' : ''), text: '⚠ ' + w.t })));
       return row;
     };
     cards.append(el('div', { class: 'kp-card', 'data-pid': p.id },
       el('div', { class: 'kp-head' }, khAvatar(p), el('div', { class: 'kp-nm' }, el('b', { text: p.name }), balEl)),
-      ...g.lines.map(lineEl), tot, chips, prev, ta));
+      limEl, ...g.lines.map(lineEl), tot, chips, prev, ta));
   }
   redraw.forEach(f => f());
-  if (!G.length && !plan.unknown.length && !plan.errors.length) return;
-  const withPhone = G.filter(g => khHasPhone(g.party.phone)), noPhone = G.length - withPhone.length;
+  if (!G.length && !khOpen(plan)) return;
+  const how = el('div', {});                                      // how the messages go out
+  const setAll = v => { withPhone.forEach(g => choice.set(g.party.id, v)); redraw.forEach(f => f()); updBtn(); };
   if (withPhone.length > 1 && can('messages')) {
-    box.append(el('div', { class: 'kp-bulk' }, el('span', { text: 'Sabko:' }), ...CH.map(([v, l]) => el('button', { class: 'chip', 'data-all': v, text: l, onclick: () => { withPhone.forEach(g => choice.set(g.party.id, v)); redraw.forEach(f => f()); updBtn(); } }))));
+    box.append(el('div', { class: 'kp-bulk' }, el('span', { text: 'Sabko:' }), ...CH.map(([v, l]) => el('button', { class: 'chip', 'data-all': v, text: l, onclick: () => setAll(v) }))), how);
   }
   if (noPhone && can('messages')) box.append(el('p', { class: 'kp-nophone', text: `📵 ${noPhone} khate mein mobile number nahi hai – unko message nahi jaayega (entry phir bhi judegi)` }));
-  const sum = el('div', { class: 'kp-sum' });
-  box.append(sum, cards);
+  const sum = el('div', { class: 'kp-sum' }), hotBox = el('div', {});
+  box.append(sum, hotBox, cards);
   const selected = () => { const n = { add: 0, change: 0, remove: 0, gave: 0, got: 0 }; for (const g of G) for (const x of g.lines) if (!x.on && x.kind === 'change') n.add++; else if (x.on) { n[x.kind]++; if (x.kind === 'add') { if (x.ref.effect === 'gave') n.gave += x.amount; else if (x.ref.effect === 'got') n.got += x.amount; } } n.total = n.add + n.change + n.remove; return n; };
   const countMsgs = () => { let sms = 0, wa = 0; for (const g of withPhone) { if (!msgLines(g).length) continue; const c = choice.get(g.party.id); if (c === 'sms' || c === 'both') sms++; if (c === 'wa' || c === 'both') wa++; } return { sms, wa }; };
+  const hotLines = () => { const out = []; for (const g of G) { for (const x of g.lines) if (x.on && x.kind !== 'remove' && (x.dup === 'strong' || x.warn.some(w => w.ask))) out.push([g, x]); if (g.over && g.lines.some(x => x.on)) out.push([g, null]); } return out; };
+  let seen = 0;                                                    // how many of the marked lines the owner has already been shown
   const btn = el('button', { class: 'btn ok', id: 'khPublishGo', onclick: async () => {
-    const n = selected(); const detach = [];
-    const extraAdds = [];
-    for (const g of G) for (const x of g.lines) { if (x.kind === 'remove' && !x.on) detach.push(x.ref); if (x.kind === 'change' && !x.on) { detach.push(x.ref[1]); extraAdds.push(x.ref[0]); } }
-    if (!n.total && !detach.length && !extraAdds.length) { Sheet.close(); return; }
-    btn.disabled = true;
-    const sel = { fileId: plan.fileId, adds: extraAdds.slice(), changes: [], removes: [], detach };
-    for (const g of G) for (const x of g.lines) if (x.on) (x.kind === 'add' ? sel.adds : x.kind === 'change' ? sel.changes : sel.removes).push(x.ref);
-    let done;
-    if (!multi) done = await khApplyPlan(sel);
-    else {                                                            // several notes: each entry stays tied to its own note and author
-      done = new Map(); const parts = new Map(); const part = f => { let p = parts.get(f); if (!p) parts.set(f, p = { fileId: f, adds: [], changes: [], removes: [], detach: [] }); return p; };
-      sel.adds.forEach(it => part(it._fid).adds.push(it)); sel.changes.forEach(c => part(c[0]._fid).changes.push(c));
-      sel.removes.forEach(e => part(e.src.fileId).removes.push(e)); sel.detach.forEach(e => part(e.src.fileId).detach.push(e));
-      const undo = { at: new Date().toISOString(), title: `${parts.size} notes`, multi: true, prevPubs: {}, ops: [] };
-      for (const p of parts.values()) { const t = await khApplyPlan(p, { title: khTitleOf(p.fileId), by: khWhoOf(p.fileId), undo, noSave: true }); for (const [k, v] of t) done.set(k, (done.get(k) || []).concat(v)); }
-      KH.data.lastPub = undo; await khSave();
+    const n = selected(); const hot = hotLines();
+    if (n.total && hot.length > seen) {                             // first tap: show them, second tap: post
+      seen = hot.length; hotBox.replaceChildren(el('div', { class: 'kp-hot', id: 'khHot' }, el('b', { text: `⚠ Pehle ye ${hot.length} dekh lein` }),
+        ...hot.slice(0, 12).map(([g, x]) => el('span', { text: `${g.party.name} – ` + (x ? `${khMoney(x.amount)}: ` + (x.dup === 'strong' ? 'aisi hi entry pehle se khate mein hai' : (x.warn.find(w => w.ask) || {}).t) : `udhaar limit ${khMoney(g.party.limit)} paar`) })), hot.length > 12 ? el('span', { text: `…aur ${hot.length - 12}` }) : null,
+        el('small', { text: 'Sab sahi hai to neeche dobara dabayein. Galat line ka tick hata dein.' })));
+      updBtn(); hotBox.scrollIntoView({ block: 'center', behavior: 'smooth' }); return;
     }
+    const undone = G.some(g => g.lines.some(x => !x.on && x.kind !== 'add'));
+    if (!n.total && !undone) { Sheet.close(); return; }
+    if (btn.disabled) return; btn.disabled = true;
+    let res;
+    try { res = await khCommit(multi, plan, G); }
+    catch (e) { console.error(e); btn.disabled = false; toast('Publish nahi hua – khate mein kuch nahi badla. Dobara try karein.', 6000); return; }
+    const { done, lost, total } = res; KH.sure = null;
     Sheet.onClose = null; Sheet.close();
     const jobs = [];
-    if (can('messages')) for (const g of G) { const d = done.get(g.party.id); const ls = msgLines(g); if (!d || !ls.length) continue; const text = edited.get(g.party.id) || khMessage(g.party, ls); jobs.push(...khJobsFor(g.party, text, d, choice.get(g.party.id))); }
+    if (can('messages')) for (const g of G) { const d = done.get(g.party.id); const ls = msgLines(g); const p = khParty(g.party.id); if (!d || !p || !ls.length) continue; jobs.push(...khJobsFor(p, edited.get(p.id) || khMessage(p, ls), d, choice.get(p.id), { lines: ls, edited: edited.has(p.id) })); }
     WLog.add('publish', `${multi ? 'Sab notes' : displayTitle()}: ${n.add} nayi, ${n.change} badli, ${n.remove} hatayi`);
-    toast(n.total ? `✓ ${n.total} badlav khate mein jud gaye` : '✓ Note se saaf entries khate mein rakhi gayi', 5000, can('undoPublish') ? { label: 'Wapas lo', run: () => khUndoPublish() } : undefined);
+    toast((total ? `✓ ${total} badlav khate mein jud gaye` : '✓ Note se saaf entries khate mein rakhi gayi') + (lost ? ` · ${lost} line is beech badal gayi thi (ya doosre phone se publish ho gayi), wo chhod di` : ''), lost ? 8000 : 5000, can('undoPublish') && total ? { label: 'Wapas lo', run: () => khUndoPublish() } : undefined);
     setTimeout(() => Cloud.auto(0.25), 9000);
-    jobs.sort((x, y) => (x.ch === 'sms' ? 0 : 1) - (y.ch === 'sms' ? 0 : 1));
     if (jobs.length) setTimeout(() => khSendJobs(jobs, '📨 Messages', true), 280);
   } });
   const updBtn = () => {
     const n = selected();
     sum.replaceChildren(el('span', { text: `${n.add} nayi · ${n.change} badli · ${n.remove} hategi` }), n.gave ? el('b', { class: 'kk-get', text: `Diye ${khMoney(n.gave)}` }) : '', n.got ? el('b', { class: 'kk-give', text: `Mile ${khMoney(n.got)}` }) : '');
     if (!plan.count) { btn.textContent = 'Theek hai'; return; }
-    const m = countMsgs(); const parts = [];
+    const m = countMsgs(); const parts = []; const hot = hotLines().length;
     if (m.sms) parts.push(`${m.sms} SMS`); if (m.wa) parts.push(`${m.wa} WhatsApp`);
-    btn.textContent = !n.total ? '✓ Theek hai' : parts.length ? `✓ ${n.total} jodein + ${parts.join(' + ')}` : `✓ ${n.total} khate mein jodein`;
+    btn.textContent = !n.total ? '✓ Theek hai' : (hot && hot <= seen ? '✓ Dekh liya – ' : '✓ ') + (parts.length ? `${n.total} jodein + ${parts.join(' + ')}` : `${n.total} khate mein jodein`);
+    how.replaceChildren(SendQ.hint(m, setAll) || '');
   };
   updBtn();
   Sheet.show(el('div', { class: 'kp' }, el('h3', { text: multi ? `📤 Sab notes ek saath publish (${plan.fileIds.size} notes)` : '📤 Publish – sab khate ek saath' }),
     el('p', { class: 'msg', text: plan.count ? `${plan.count} badlav ${G.length} khate mein. Jo nahi bhejna, uska tick hata dein.` : 'Abhi publish karne ko kuch nahi hai.' }),
     box, el('div', { class: 'sheet-actions kp-actions' }, el('button', { class: 'btn cancel', text: 'Cancel', onclick: () => Sheet.close() }), btn)));
 }
+/* The list was open for a while: notes and khata may have moved on (typing, another phone, a worker).  So the plan is
+   made again now, and only the ticked lines that are still really open are posted – never twice, never a stale copy. */
+async function khCommit(multi, plan, G) {
+  const fresh = multi ? await khCollect() : khPlan(); let lost = 0, total = 0;
+  const pool = new Map(); for (const it of fresh.adds) { const k = khAddKey(fresh.fileId, it); let a = pool.get(k); if (!a) pool.set(k, a = []); a.push(it); }
+  const take = it => { const a = pool.get(khAddKey(plan.fileId, it)); return a && a.length ? a.shift() : null; };
+  const chg = new Map(fresh.changes.map(c => [c[1].id + '|' + khAddKey(fresh.fileId, c[0]), c])), rem = new Map(fresh.removes.map(e => [e.id, e]));
+  const parts = new Map(); const part = f => { let p = parts.get(f); if (!p) parts.set(f, p = { fileId: f, adds: [], changes: [], removes: [], detach: [], left: 0 }); return p; };
+  const fidOf = it => it._fid || plan.fileId;
+  for (const g of G) for (const x of g.lines) {
+    if (x.kind === 'add') { const it = take(x.ref); if (!it) { if (x.on) lost++; } else if (x.on) { part(fidOf(x.ref)).adds.push(it); total++; } else part(fidOf(x.ref)).left++; }
+    else if (x.kind === 'change') {
+      const c = chg.get(x.ref[1].id + '|' + khAddKey(plan.fileId, x.ref[0])); if (!c) { lost++; continue; } const pt = part(fidOf(x.ref[0])); total++;
+      if (x.on) pt.changes.push(c); else { pt.detach.push(c[1]); pt.adds.push(c[0]); }
+    } else { const e = rem.get(x.ref.id); if (!e) { if (x.on) lost++; continue; } const pt = part(e.src ? e.src.fileId : plan.fileId); if (x.on) { pt.removes.push(e); total++; } else pt.detach.push(e); }
+  }
+  // lines left open in each note (not ticked, written meanwhile, no khata yet, a mistake in the line): the note stays on the "publish baaki" list
+  for (const it of [...[...pool.values()].flat(), ...fresh.unknown, ...fresh.guess, ...fresh.errors]) { const p = parts.get(it._fid || fresh.fileId); if (p) p.left++; }
+  const list = [...parts.values()]; let done = new Map(); if (!list.length) return { done, lost, total };
+  if (list.length === 1 && !multi) done = await khApplyPlan(list[0]);
+  else {                                                            // several notes: each entry stays tied to its own note and author
+    const undo = { at: new Date().toISOString(), title: list.length === 1 ? khTitleOf(list[0].fileId) : `${list.length} notes`, multi: true, prevPubs: {}, ops: [] }; const back = khHold();
+    try {
+      for (const p of list) { const t = await khApplyPlan(p, { title: khTitleOf(p.fileId), by: khWhoOf(p.fileId), undo, noSave: true }); for (const [k, v] of t) done.set(k, (done.get(k) || []).concat(v)); }
+      KH.data.lastPub = undo; await khSave();
+    } catch (e) { back(); throw e; }
+  }
+  return { done, lost, total };
+}
+/* everything as it was, if something goes wrong half way */
+function khHold() { const D = KH.data; const n = JSON.stringify(D); return () => { const o = khNormalize(JSON.parse(n)); for (const k of Object.keys(D)) delete D[k]; Object.assign(D, o); KH.ver++; khAfterChange(); }; }
+/* The id of an entry that comes from a note line is worked out from the line itself.  Two owner phones that publish the
+   same line at the same moment therefore write ONE entry, not two. */
+function khHash(s) { let a = 0xdeadbeef, b = 0x41c6ce57, c = 0x9e3779b1, d = 0x5bd1e995; for (let i = 0; i < s.length; i++) { const x = s.charCodeAt(i); a = Math.imul(a ^ x, 2654435761); b = Math.imul(b ^ x, 1597334677); c = Math.imul(c ^ x, 2246822507); d = Math.imul(d ^ x, 3266489909); } a ^= b >>> 15; b ^= c >>> 13; c ^= d >>> 16; d ^= a >>> 14; return [a, b, c, d].map(v => (v >>> 0).toString(36).padStart(7, '0')).join(''); }
+function khLineId(fileId, it, used) { const base = 'ke_n' + khHash([fileId, it.sheetId, it.date, it.party.id, it.amount, it.reason, it.flip ? 1 : 0].join('|')); let id = base, n = 1; while (used.has(id)) id = base + '_' + (++n); used.add(id); return id; }
 function khPreviewMsg(p, g, after) {
   const save = khMaps().bal.get(p.id); khMaps().bal.set(p.id, after);
   try { return khMessage(p, g.lines); } finally { khMaps().bal.set(p.id, save); }
 }
+/* the short SMS as it will go out (one SMS, 160 letters) */
+function khSmsPreview(p, lines, after) {
+  const M = khMaps().bal, save = M.get(p.id); if (after !== undefined) M.set(p.id, after);
+  try { return khSmsText(p, lines, settings.khataLink && settings.khataLinkSms !== false && (Live.on() || p.lid) ? Live.url(p.lid || 'abcdefghjkmnpq') : ''); } finally { M.set(p.id, save); }
+}
+function khSmsHint(p, lines, ta) {
+  if (settings.smsShort === false) return null; const first = ta.value; const box = el('div', { class: 'kp-smsp' });
+  const draw = () => { const t = ta.value === first ? khSmsPreview(p, lines) : smsPlain(ta.value.replace(/^.*\{link\}.*$/gm, '')); box.replaceChildren(el('b', { text: ta.value === first ? 'SMS mein chhota message jaayega:' : `SMS mein bhi yahi jaayega (${smsParts(t)} SMS)` }), ta.value === first ? el('span', { text: t }) : ''); };
+  ta.addEventListener('input', draw); draw(); return box;
+}
 async function khApplyPlan(plan, opt = {}) {
-  const now = new Date().toISOString(); const touched = new Map();
+  const back = opt.noSave ? null : khHold();
+  try { return await khApply(plan, opt); } catch (e) { if (back) back(); throw e; }
+}
+async function khApply(plan, opt) {
+  const now = new Date().toISOString(); const touched = new Map(); const used = new Set(KH.data.entries.map(e => e.id));
+  const left = plan.left !== undefined ? plan.left : (plan.unknown || []).length + (plan.errors || []).length + (plan.guess || []).length;
+  const wid = typeof teamNoteUid === 'function' ? teamNoteUid(plan.fileId) : '';
   const mark = (pid, id) => { let a = touched.get(pid); if (!a) touched.set(pid, a = []); a.push(id); };
   const title = opt.title || displayTitle();
   const src = it => ({ fileId: plan.fileId, fileTitle: title, sheetId: it.sheetId, sheetName: it.sheetName, line: it.raw, pos: it.i, x: it.x, formula: it.formula, date: it.date });
@@ -6225,18 +6485,18 @@ async function khApplyPlan(plan, opt = {}) {
   const by = opt.by !== undefined ? opt.by : khWhoOf(plan.fileId);
   const snap = e => ({ partyId: e.partyId, date: e.date, amount: e.amount, effect: e.effect, flip: e.flip, reason: e.reason, reasonName: e.reasonName, src: e.src ? Object.assign({}, e.src) : null, updatedAt: e.updatedAt, histLen: (e.hist || []).length });
   for (const it of plan.adds) {
-    const e = { id: newId('ke_'), partyId: it.party.id, date: it.date, amount: it.amount, effect: it.effect, flip: !!it.flip, reason: it.reason, reasonName: it.reasonName, mode: '', note: '', src: src(it), createdAt: now, updatedAt: now, hist: [], msgs: [], by: by || workerName() || undefined };
+    const e = { id: khLineId(plan.fileId, it, used), partyId: it.party.id, date: it.date, amount: it.amount, effect: it.effect, flip: !!it.flip, reason: it.reason, reasonName: it.reasonName, mode: it.mode || '', note: '', src: src(it), createdAt: now, updatedAt: now, hist: [], msgs: [], by: by || workerName() || undefined, wid: wid || undefined };
     KH.data.entries.push(e); mark(e.partyId, e.id); undo.ops.push({ t: 'add', id: e.id });
   }
   for (const [it, e] of plan.changes) {
     undo.ops.push({ t: 'chg', id: e.id, before: snap(e) });
     (e.hist = e.hist || []).push({ at: now, amount: e.amount, effect: e.effect, reasonName: e.reasonName, date: e.date, partyId: e.partyId });
-    Object.assign(e, { partyId: it.party.id, date: it.date, amount: it.amount, effect: it.effect, flip: !!it.flip, reason: it.reason, reasonName: it.reasonName, src: src(it), updatedAt: now });
+    Object.assign(e, { partyId: it.party.id, date: it.date, amount: it.amount, effect: it.effect, flip: !!it.flip, reason: it.reason, reasonName: it.reasonName, src: src(it), updatedAt: now }); if (it.mode) e.mode = it.mode;
     mark(e.partyId, e.id);
   }
   for (const e of plan.removes) { undo.ops.push({ t: 'rem', id: e.id, before: snap(e) }); (e.hist = e.hist || []).push({ at: now, kind: 'removed', amount: e.amount, by: workerName() }); e.deleted = now; e.updatedAt = now; mark(e.partyId, e.id); }
-  for (const e of plan.detach || []) { undo.ops.push({ t: 'det', id: e.id, before: snap(e) }); if (e.src) e.src = Object.assign({}, e.src, { detached: now }); }
-  KH.data.pub[plan.fileId] = now;
+  for (const e of plan.detach || []) { undo.ops.push({ t: 'det', id: e.id, before: snap(e) }); if (e.src) e.src = Object.assign({}, e.src, { detached: now }); e.updatedAt = now; }
+  KH.data.pub[plan.fileId] = left ? '' : now;                        // '' = something in this note is still open, keep it on the list
   if (!opt.undo) KH.data.lastPub = undo;
   if (!opt.noSave) await khSave();
   return touched;
@@ -6276,11 +6536,11 @@ function khRenderList(body) {
   for (const e of D.entries) if (!e.deleted && e.date === t && (KHU.type === 'all' || (M.byId.get(e.partyId) || {}).type === KHU.type)) { tn++; if (e.effect === 'gave') tg += e.amount; else if (e.effect === 'got') tm += e.amount; }
   if (tn) wrap.append(el('div', { class: 'kk-today' }, el('span', { text: `Aaj ${tn} entry` }), el('b', { class: 'kk-get', text: 'Diye ' + khMoney(tg) }), el('b', { class: 'kk-give', text: 'Mile ' + khMoney(tm) })));
   // unpublished changes in the open note
-  if (state.fileId && settings.khataOn) { try { const pl = khPlan(); if (pl.count || pl.unknown.length) wrap.append(el('button', { class: 'kk-pend', onclick: () => { closeAllPages(); setTimeout(khPublishFlow, 300); } }, el('span', { text: '📤' }), el('span', { class: 'm' }, el('b', { text: pl.count ? `"${displayTitle()}" mein ${pl.count} badlav publish baaki` : `"${displayTitle()}" mein naye naam hain` }), pl.unknown.length ? el('small', { text: `${new Set(pl.unknown.map(i => i.key)).size} naam ka khata nahi bana (⚠)` }) : null), el('span', { text: '›' }))); } catch (e) { console.error(e); } }
+  if (state.fileId && settings.khataOn) { try { const pl = khPlan(); if (pl.count || khOpen(pl)) wrap.append(el('button', { class: 'kk-pend', onclick: () => { closeAllPages(); setTimeout(khPublishFlow, 300); } }, el('span', { text: '📤' }), el('span', { class: 'm' }, el('b', { text: pl.count ? `"${displayTitle()}" mein ${pl.count} badlav publish baaki` : `"${displayTitle()}" mein ${khOpen(pl)} line pakki karni hain` }), khOpen(pl) ? el('small', { text: [pl.unknown.length ? `${new Set(pl.unknown.map(i => i.key)).size} naam ka khata nahi bana (⚠)` : '', pl.guess.length ? `${pl.guess.length} naam pakka karein (?)` : '', pl.errors.length ? `${pl.errors.length} line mein galti (!)` : ''].filter(Boolean).join(' · ') }) : null), el('span', { text: '›' }))); } catch (e) { console.error(e); } }
   const pend = el('div', { class: 'kk-pend-list' });
   const drawPend = list => pend.replaceChildren(...(list.length ? [el('div', { class: 'kk-pend-h', text: `📤 Doosre notes mein publish baaki (${list.length})` }),
     can('publish') ? el('button', { class: 'kk-pend kk-pall', id: 'khPublishAll', onclick: () => { closeAllPages(); setTimeout(khPublishAll, 250); } }, el('span', { class: 'm' }, el('b', { text: 'Sab notes ek saath publish karein' }), el('small', { text: 'Ek hi list – har grahak ki entries jud kar, har line par likhne wale ka naam' })), el('span', { text: '›' })) : null,
-    ...list.slice(0, 8).map(n => el('button', { class: 'kk-pend', 'data-fid': n.id, onclick: () => khOpenAndPublish(n.id) }, el('span', { class: 'm' }, el('b', { text: (khWhoOf(n.id) ? '👤 ' + khWhoOf(n.id) + ' · ' : '') + n.title }), el('small', { text: `${n.n} badlav${n.unk ? ` · ${n.unk} naya naam` : ''} · ${khAgo(n.at)}` })), el('span', { text: 'Publish ›' })))] : []));
+    ...list.slice(0, 8).map(n => el('button', { class: 'kk-pend', 'data-fid': n.id, onclick: () => khOpenAndPublish(n.id) }, el('span', { class: 'm' }, el('b', { text: (khWhoOf(n.id) ? '👤 ' + khWhoOf(n.id) + ' · ' : '') + n.title }), el('small', { text: `${n.n ? n.n + ' badlav · ' : ''}${n.unk ? `⚠ ${n.unk} line pakki karni hain · ` : ''}${khAgo(n.at)}` })), el('span', { text: 'Publish ›' })))] : []));
   if (settings.khataOn) {
     const P = KH.pendingNotes;
     if (P && P.ver === KH.ver && Date.now() - P.at < 60000) drawPend(P.list);
@@ -6418,11 +6678,11 @@ async function khDeleteParty(p) {
   if (!ok) return;
   const now = new Date().toISOString();
   const removed = KH.data.entries.filter(e => e.partyId === p.id && !e.deleted);
-  for (const e of removed) { e.deleted = now; e.delParty = p.name; }
+  for (const e of removed) { e.deleted = now; e.delParty = p.name; e.updatedAt = now; }
   KH.data.parties = KH.data.parties.filter(x => x.id !== p.id);
   await khSave();
   if (pageStack.includes('kparty')) Overlays.remove('page:kparty');
-  toast(`"${p.name}" ka khata delete hua`, 5000, { label: 'Undo', run: async () => { KH.data.parties.push(p); for (const e of removed) { delete e.deleted; delete e.delParty; } await khSave(); toast('Wapas aa gaya ✓'); } });
+  toast(`"${p.name}" ka khata delete hua`, 5000, { label: 'Undo', run: async () => { const t2 = new Date().toISOString(); if (!khParty(p.id)) KH.data.parties.push(Object.assign(p, { updatedAt: t2 })); const ids = new Set(removed.map(e => e.id)); for (const e of KH.data.entries) if (ids.has(e.id)) { delete e.deleted; delete e.delParty; e.updatedAt = t2; } await khSave(); toast('Wapas aa gaya ✓'); } });
 }
 /* delete one or many entries (also ones that came from a note – that note line is then never published again) */
 async function khDeleteEntries(list, opts = {}) {
@@ -6433,14 +6693,14 @@ async function khDeleteEntries(list, opts = {}) {
     const ok = await dialogConfirm({ title: `${list.length} entry delete karein?`, message: (can('khataBalance') && Math.abs(sum) >= 0.5 ? `Baaki ${khMoney(sum)} ${sum > 0 ? 'kam' : 'zyada'} ho jaayega.\n` : '') + 'Note se aayi entries dobara publish nahi hongi. Turant "Undo" se wapas la sakte hain.', okText: 'Delete', danger: true });
     if (!ok) return false;
   }
-  const now = new Date().toISOString(); const before = list.map(e => [e, e.src, e.updatedAt]);
+  const now = new Date().toISOString(); const before = new Map(list.map(e => [e.id, e.src]));
   for (const e of list) {
     e.deleted = now; e.updatedAt = now; (e.hist = e.hist || []).push({ at: now, kind: 'removed', amount: e.amount, by: workerName() || undefined });
     if (e.src && !e.src.detached) e.src = Object.assign({}, e.src, { lock: 'del', date: e.src.date || e.date });
   }
   WLog.add('khata', `${list.length} entry delete`);
   await khSave();
-  toast(list.length > 1 ? `${list.length} entry delete hui` : 'Entry delete hui', 6000, { label: 'Undo', run: async () => { for (const [e, src, up] of before) { delete e.deleted; e.src = src; e.updatedAt = up; if (e.hist && e.hist.length && e.hist[e.hist.length - 1].kind === 'removed') e.hist.pop(); } await khSave(); toast('Wapas aa gayi ✓'); } });
+  toast(list.length > 1 ? `${list.length} entry delete hui` : 'Entry delete hui', 6000, { label: 'Undo', run: async () => { const t2 = new Date().toISOString(); for (const e of KH.data.entries) if (before.has(e.id) && e.deleted) { delete e.deleted; e.src = before.get(e.id); e.updatedAt = t2; if (e.hist && e.hist.length && e.hist[e.hist.length - 1].kind === 'removed') e.hist.pop(); } await khSave(); toast('Wapas aa gayi ✓'); } });
   return true;
 }
 function khTrashSheet(p) {
@@ -6448,7 +6708,7 @@ function khTrashSheet(p) {
   const box = el('div', { class: 'kb-rlist' });
   const draw = () => box.replaceChildren(...list.filter(e => e.deleted).map(e => el('div', { class: 'kb-rrow' },
     el('span', { class: 'nm' }, `${khShortDate(e.date)} · ${khReasonOf(e).name} · ${khMoney(e.amount)}`, el('small', { style: 'display:block;font-weight:400;color:var(--text-2)', text: `hataya: ${khAgo(e.deleted)}` })),
-    el('button', { class: 'chip', text: 'Wapas', onclick: async () => { delete e.deleted; if (e.src && e.src.lock === 'del') { e.src = Object.assign({}, e.src); delete e.src.lock; } if (e.hist && e.hist.length && e.hist[e.hist.length - 1].kind === 'removed') e.hist.pop(); await khSave(); toast('✓ Entry wapas aa gayi'); draw(); } }))));
+    el('button', { class: 'chip', text: 'Wapas', onclick: async () => { delete e.deleted; e.updatedAt = new Date().toISOString(); if (e.src && e.src.lock === 'del') { e.src = Object.assign({}, e.src); delete e.src.lock; } if (e.hist && e.hist.length && e.hist[e.hist.length - 1].kind === 'removed') e.hist.pop(); await khSave(); toast('✓ Entry wapas aa gayi'); draw(); } }))));
   draw();
   Sheet.show(el('div', {}, el('h3', { text: '♻ Delete ki gayi entries · ' + p.name }), el('p', { class: 'msg', text: 'Note se aayi entry wapas laane par note ki line phir se khate se jud jaati hai.' }), box,
     el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Band', onclick: () => Sheet.close() }))));
@@ -6464,7 +6724,8 @@ function khWatchRewrite() {
   if (KHW.key !== key) { KHW.key = key; KHW.text = text; KHW.undo = null; return; }
   const prev = KHW.text; if (prev === text) return; KHW.text = text;
   if (KHW.undo && text === KHW.undo.text) {                          // undo of the clear
-    for (const e of KHW.undo.list) if (e.src && e.src.detached === KHW.undo.at) { e.src = Object.assign({}, e.src); delete e.src.detached; delete e.src.cleared; }
+    const ids = new Set(KHW.undo.list.map(e => e.id)), t2 = new Date().toISOString();
+    for (const e of KH.data.entries) if (ids.has(e.id) && e.src && e.src.detached === KHW.undo.at) { e.src = Object.assign({}, e.src); delete e.src.detached; delete e.src.cleared; e.updatedAt = t2; }
     KHW.undo = null; khSave(); toast('↶ Note wapas aaya – entries phir se note se judi'); return;
   }
   const list = khDetectRewrite(state.fileId, sh.id, prev, text); if (!list) return;
@@ -6489,15 +6750,15 @@ function khDetectRewrite(fileId, sheetId, prev, text) {
   const big = justGone.length >= 2 && justGone.length >= pub.length * 0.6;
   if (!empty && !big) return null;
   const list = empty ? gone : justGone; const at = new Date().toISOString();
-  for (const e of list) e.src = Object.assign({}, e.src, { detached: at, cleared: true });
+  for (const e of list) { e.src = Object.assign({}, e.src, { detached: at, cleared: true }); e.updatedAt = at; }
   return { list, at };
 }
 function khRemind(p, ch) {
   if (!khHasPhone(p.phone)) { toast('Pehle mobile number jodein'); khPartyForm(p); return; }
   ch = ch || (khChannel(p) === 'sms' ? 'sms' : 'wa');
-  const ta = el('textarea', { class: 'kp-msg', rows: 5 }); ta.value = khReminder(p);
-  const send = c => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khSendJobs([{ party: p, ch: c, text: ta.value, ids: [] }], '📨 ' + p.name, true), 260); };
-  Sheet.show(el('div', {}, el('h3', { text: `💬 ${p.name} ko yaad dilayein` }), khCardPreview(p, []), ta,
+  const ta = el('textarea', { class: 'kp-msg', rows: 5 }); const first = ta.value = khReminder(p);
+  const send = c => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khSendJobs([{ party: p, ch: c, text: ta.value, ids: [], edited: ta.value !== first }], '📨 ' + p.name, true), 260); };
+  Sheet.show(el('div', {}, el('h3', { text: khBalance(p.id) > 0.5 ? `💬 ${p.name} ko yaad dilayein` : `💬 ${p.name} ko hisaab bhejein` }), khCardPreview(p, []), ta, khSmsHint(p, [], ta),
     el('div', { class: 'kf-send' }, el('button', { class: 'btn ' + (ch === 'sms' ? 'ok' : 'cancel'), id: 'khRemSms', text: '✉️ SMS bhejein', onclick: () => send('sms') }), el('button', { class: 'btn ' + (ch === 'wa' ? 'ok' : 'cancel'), id: 'khRemWa', text: '💬 WhatsApp', onclick: () => send('wa') })),
     el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Cancel', onclick: () => Sheet.close() }))));
 }
@@ -6550,7 +6811,7 @@ function khEntryForm({ pid, effect = 'gave', entry = null }) {
   const p = khParty(pid || (entry && entry.partyId)); if (!p) return;
   const reasons = KH.data.reasons;
   let reason = entry ? entry.reason : (reasons.find(r => r.effect === effect) || reasons[0]).id;
-  let mode = entry ? entry.mode || '' : 'cash';
+  let mode = entry ? entry.mode || '' : effect === 'got' ? 'cash' : '';
   const amt = el('input', { type: 'text', inputmode: 'decimal', placeholder: 'Rakam  (jaise 500 ya 12+7)', autocomplete: 'off', value: entry ? String(entry.amount) : '' });
   const date = el('input', { type: 'date', value: entry ? entry.date : khToday() });
   const note = el('input', { type: 'text', placeholder: 'Note (zaroori nahi)', autocomplete: 'off', value: entry ? entry.note || '' : '' });
@@ -6602,9 +6863,9 @@ function khOfferSend(p, entries, kind) {
   const lines = entries.map(e => ({ kind, date: e.date, reasonName: e.reasonName, amount: e.amount, old: e.hist && e.hist.length ? e.hist[e.hist.length - 1].amount : 0 }));
   const text = khMessage(p, lines); const ids = entries.map(e => e.id);
   const ta = el('textarea', { class: 'kp-msg', rows: 5 }); ta.value = text;
-  const send = ch => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khSendJobs(khJobsFor(p, ta.value, ids, ch), '📨 ' + p.name, true), 260); };
+  const send = ch => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khSendJobs(khJobsFor(p, ta.value, ids, ch, { lines, edited: ta.value !== text }), '📨 ' + p.name, true), 260); };
   const def = khChannel(p);
-  Sheet.show(el('div', {}, el('h3', { text: `📨 ${p.name} ko message bhejein?` }), khCardPreview(p, ids), ta,
+  Sheet.show(el('div', {}, el('h3', { text: `📨 ${p.name} ko message bhejein?` }), khCardPreview(p, ids), ta, khSmsHint(p, lines, ta),
     el('div', { class: 'kf-send' }, el('button', { class: 'btn ' + (def === 'sms' ? 'ok' : 'cancel'), text: '✉️ SMS', onclick: () => send('sms') }), el('button', { class: 'btn ' + (def !== 'sms' ? 'ok' : 'cancel'), text: '💬 WhatsApp', onclick: () => send('wa') })),
     el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Nahi', onclick: () => Sheet.close() }), el('button', { class: 'btn cancel', text: 'Dono', onclick: () => send('both') }))));
 }
@@ -6799,7 +7060,7 @@ function khLineSheet(i) {
     kv('Reason', it.reasonName || ''), kv('Tareekh', khLongDate(it.date)), p && can('khataBalance') ? kv('Abhi ka baaki', `${khMoney(khBalance(p.id))} ${khWord(khBalance(p.id))}`) : null,
     el('button', { class: 'kp-link', text: '⚙ Is tab ki khata setting (reason / formula)', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => khTabSettings(state.sheetIdx), 260); } }),
     el('div', { class: 'sheet-actions' },
-      it.status === 'deleted' && can('khataEdit') ? el('button', { class: 'btn cancel', id: 'khRestoreLine', text: 'Wapas jodein', onclick: async () => { Sheet.close(); const e = it.entry; delete e.deleted; e.src = Object.assign({}, e.src); delete e.src.lock; await khSave(); toast('✓ Entry khate mein wapas aa gayi'); } }) : null,
+      it.status === 'deleted' && can('khataEdit') ? el('button', { class: 'btn cancel', id: 'khRestoreLine', text: 'Wapas jodein', onclick: async () => { Sheet.close(); const e = it.entry; delete e.deleted; e.updatedAt = new Date().toISOString(); e.src = Object.assign({}, e.src); delete e.src.lock; await khSave(); toast('✓ Entry khate mein wapas aa gayi'); } }) : null,
       p ? el('button', { class: 'btn cancel', text: '📒 Khata', onclick: () => { Sheet.close(); setTimeout(async () => { await openKhata(); khOpenParty(p.id); }, 260); } }) : null,
       el('button', { class: 'btn ok', text: '📤 Publish', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(khPublishFlow, 260); } }))));
 }
@@ -6868,10 +7129,19 @@ Object.assign(SETTINGS_PAGES, {
   kparty: { title: () => (khParty(KHU.pid) || {}).name || 'Khata', cls: 'kpage', render: (body, pg) => khRenderParty(body, pg) },
   kreport: { title: 'Report', cls: 'kpage', render: (body, pg) => khRenderReport(body, pg) },
   kreasons: { title: 'Reasons', cls: 'kpage', render: body => khRenderReasons(body) },
+  ksent: { title: '📨 Bheje gaye message', cls: 'kpage', render: body => khRenderSent(body) },
+  waset: { title: '💬 WhatsApp apne aap', render: body => renderWaPage(body) },
   khataset: { title: 'Khata book', items: [
     { t: 'switch', key: 'khataOn', icon: '📒', label: 'Khata book chalu', sub: 'Note ki naam wali entries khate mein jaa sakti hain' },
     { t: 'switch', key: 'khataMarks', icon: '✓', label: 'Note mein ✓ / ↑ / ⚠ nishan', sub: '✓ khate mein hai · ↑ publish baaki · ⚠ naya naam' },
     { t: 'action', icon: 'book', label: 'Khata book kholein', run: () => openKhata() },
+    { t: 'section', label: 'Ek click mein sabko' },
+    { t: 'chips', key: 'khataBulk', icon: '⚡', label: 'Jab 3 se zyada grahak hon', sub: 'SMS SIM se apne aap sabko jaata hai. WhatsApp mein har baar Send dabana padta hai (jab tak neeche wala official WhatsApp set na ho).', options: [opt('', 'Jaisa khate mein hai'), opt('sms', 'Sabko SMS')] },
+    { t: 'nav', page: 'waset', icon: '💬', label: 'WhatsApp apne aap (official)', sub: () => settings.waOn ? '✓ Chalu – ek click mein sabko WhatsApp' : 'Ek baar set karein – phir ek click mein sabko WhatsApp' },
+    { t: 'nav', page: 'ksent', icon: '📨', label: 'Kisko message gaya, kisko nahi' },
+    { t: 'switch', key: 'smsShort', icon: '✉️', label: 'SMS chhota rakhein (1 SMS mein)', sub: 'Naam, entry, baaki aur link – 160 akshar mein. Band = poora message, 2-6 SMS katte hain.' },
+    { t: 'switch', key: 'khataLinkSms', icon: '🔗', label: 'SMS mein link', sub: 'Grahak link se hisaab dekhe aur pay kare', when: () => settings.khataLink },
+    { t: 'chips', key: 'smsLimit', icon: '🛡', label: 'Ek din mein kitne SMS', sub: 'Zyada tar plan mein roz 100 SMS hote hain. Seema poori hone par baaki kal ke liye ruk jaate hain.', options: [opt(100, '100'), opt(200, '200'), opt(300, '300'), opt(1000, 'Koi seema nahi')] },
     { t: 'section', label: 'Message' },
     { t: 'chips', key: 'khataChannel', icon: '📨', label: 'Message kaise jaaye (default)', sub: 'Har khate mein alag bhi chun sakte hain', options: [opt('sms', 'SMS'), opt('wa', 'WhatsApp'), opt('both', 'Dono'), opt('none', 'Koi nahi')] },
     { t: 'chips', key: 'khataWaApp', icon: '💬', label: 'WhatsApp app', options: [opt('auto', 'Apne aap'), opt('wa', 'WhatsApp'), opt('biz', 'WA Business')] },
@@ -6880,8 +7150,8 @@ Object.assign(SETTINGS_PAGES, {
     { t: 'text', key: 'khataUpi', icon: '💳', label: 'Aapki UPI ID', sub: 'Baaki wale message mein apne aap judegi – log seedha pay kar sakein', placeholder: 'jaise: mahi@okaxis' },
     { t: 'switch', key: 'khataCard', icon: '🖼', label: 'WhatsApp par amount + QR wali photo', sub: 'Har entry / reminder ke saath chhoti photo: baaki, entry, UPI QR aur UPI ID' },
     { t: 'switch', key: 'khataLink', icon: '🔗', label: 'Har message ke saath khate ka link', sub: 'Grahak link kholkar poora hisaab dekhe aur PhonePe / GPay se seedha pay kare' },
-    { t: 'switch', key: 'khataLinkSms', icon: '✉️', label: 'SMS mein bhi link', sub: 'Link lamba hai – SMS 2-6 hisson mein jaata hai', when: () => settings.khataLink },
-    { t: 'info', icon: '🌐', label: 'Link page', sub: () => KH.linkState && KH.linkState.ok === false ? '⚠ Link wala page abhi online nahi hai – link nahi bheja jaayega' : 'Link mein hisaab chhupa rehta hai – kisi server pe save nahi hota', when: () => settings.khataLink },
+    { t: 'switch', key: 'khataLive', icon: '⚡', label: 'Chhota link jo hamesha taaza rahe', sub: 'Grahak ka hisaab aapke server par rehta hai – link kholne par aaj ka baaki dikhta hai. Band = lamba link, hisaab link ke andar.', when: () => settings.khataLink && Live.can() },
+    { t: 'info', icon: '🌐', label: 'Link page', sub: () => KH.linkState && KH.linkState.ok === false ? '⚠ Link wala page abhi online nahi hai – link nahi bheja jaayega' : Live.can() && settings.khataLive !== false ? 'Har grahak ka apna gupt link – sirf uska hisaab dikhta hai' : 'Link mein hisaab chhupa rehta hai – kisi server pe save nahi hota', when: () => settings.khataLink },
     { t: 'action', icon: '↻', label: 'Link page check karein', run: async () => { const ok = await khCheckLinkPage(true); toast(ok ? '✓ Link page online hai' : '⚠ Link page online nahi hai'); refreshOpenPage(); }, when: () => settings.khataLink },
     { t: 'chips', key: 'khataLang', icon: '🔤', label: 'Message ki bhasha', options: [opt('hinglish', 'Hinglish'), opt('hindi', 'हिंदी'), opt('english', 'English')] },
     { t: 'note', text: 'Apna message format (khali chhodein to bhasha wala format lagega). Jagah: {naam} {entries} {baaki} {dukaan} {phone} {date}' },
@@ -6905,12 +7175,13 @@ async function khUndoPublish() {
   if (!u || !u.ops || !u.ops.length) { toast('Wapas lene ko koi publish nahi hai'); return false; }
   const ok = await dialogConfirm({ title: 'Pichhla publish wapas lein?', message: `"${u.title}" · ${khLongDate(u.at.slice(0, 10))} ${khTime(u.at)}\n${u.ops.length} badlav khate se hata diye jaayenge. Note ki lines phir se ↑ (publish baaki) dikhengi.\n\nJo SMS / WhatsApp chale gaye wo wapas nahi aate.`, okText: 'Wapas lein', danger: true });
   if (!ok) return false;
+  try { await KhSnap.put(KH.data, 'publish wapas lene se pehle'); } catch (e) { console.error(e); }
   const byId = new Map(KH.data.entries.map(e => [e.id, e]));
   const drop = new Set();
   for (const op of u.ops.slice().reverse()) {
     const e = byId.get(op.id); if (!e) continue;
     if (op.t === 'add') drop.add(e.id);
-    else { const b = op.before; e.hist = (e.hist || []).slice(0, b.histLen); delete b.histLen; Object.assign(e, b); if (op.t === 'rem') delete e.deleted; }
+    else { const b = Object.assign({}, op.before); e.hist = (e.hist || []).slice(0, b.histLen); delete b.histLen; Object.assign(e, b, { updatedAt: new Date().toISOString() }); if (op.t === 'rem') delete e.deleted; }
   }
   KH.data.entries = KH.data.entries.filter(e => !drop.has(e.id));
   if (u.multi) { for (const [f, v] of Object.entries(u.prevPubs || {})) { if (v) KH.data.pub[f] = v; else delete KH.data.pub[f]; } }
@@ -6924,19 +7195,20 @@ async function khUndoPublish() {
 async function khScanNotes() {
   await khLoad();
   const out = []; const D = KH.data;
-  const files = state.files.filter(f => f.id !== state.fileId && (!D.pub[f.id] || f.updatedAt > D.pub[f.id])).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 40);
+  const files = state.files.filter(f => f.id !== state.fileId && (!D.pub[f.id] || f.updatedAt > D.pub[f.id])).sort((a, b) => b.updatedAt.localeCompare(a.updatedAt)).slice(0, 300);
+  let i = 0;
   for (const f of files) {
+    if (++i % 25 === 0) await new Promise(r => setTimeout(r, 0));     // many notes: let the screen breathe
     const rec = await Store.get(f.id); if (!rec) continue;
-    let n = 0, unk = 0; const fb = khISODay(new Date(rec.createdAt || f.createdAt || Date.now()));
-    for (const sh of sheetsFromRecord(rec)) {
-      const items = khSheetItems(sh, sh.text.split('\n'), khCalc(sh.text), fb); if (!items.length && !(KH.maps && khMaps().byFile.get(f.id))) continue;
-      const d = khDiffSheet(f.id, sh.id, items); n += d.adds.length + d.changes.length + d.removes.length; unk += items.filter(i => i.unknown && !i.zero).length;
-    }
-    if (n) out.push({ id: f.id, title: f.title || 'Untitled', n, unk, at: f.updatedAt });
+    const p = khPlanFor(f.id, sheetsFromRecord(rec), null, khNoteDay(rec, f)); const unk = khOpen(p);
+    if (p.count || unk) out.push({ id: f.id, title: f.title || 'Untitled', n: p.count, unk, at: f.updatedAt });
+    else if (KH.data === D) D.pub[f.id] = f.updatedAt;               // looked at, nothing open → not again until it changes
   }
   KH.pendingNotes = { ver: KH.ver, list: out, at: Date.now() };
   return out;
 }
+/* the date for lines that stand above the first date line: the day the note was made */
+const khNoteDay = (rec, f) => { const d = new Date((rec && rec.createdAt) || (f && f.createdAt) || Date.now()); return khISODay(isNaN(d) ? new Date() : d); };
 /* ONE publish list for every note that has something new (the owner's and each worker's): lines of the same
    customer come together with their total, each line shows who wrote it, and the owner ticks + publishes once. */
 const khWhoOf = fid => (typeof teamNoteAuthor === 'function' && teamNoteAuthor(fid)) || '';
@@ -6944,23 +7216,26 @@ const khTitleOf = fid => { if (fid === state.fileId) return displayTitle(); cons
 async function khPublishAll() {
   await khLoad(); if (!need('publish')) return;
   await flushSave(); removeEmptyPendingDate(); render();
+  return khPublishFlow(await khCollect());
+}
+async function khCollect() {
   const D = KH.data;
-  const plan = { fileId: null, fileIds: new Set(), adds: [], changes: [], removes: [], unknown: [], errors: [], sheets: 0, gone: new Set(), count: 0 };
+  const plan = { fileId: null, fileIds: new Set(), adds: [], changes: [], removes: [], unknown: [], errors: [], guess: [], sheets: 0, gone: new Set(), count: 0 };
   const files = state.files.filter(f => f.id === state.fileId || !D.pub[f.id] || f.updatedAt > D.pub[f.id] || (khMaps().byFile.get(f.id) || []).length);
   for (const f of files) {
     let p;
     if (f.id === state.fileId) p = khPlan();
-    else { const rec = await Store.get(f.id); if (!rec) continue; p = khPlanFor(f.id, sheetsFromRecord(rec), null, khISODay(new Date(rec.createdAt || f.createdAt || Date.now()))); }
-    if (!p.count && !p.unknown.length && !p.errors.length) continue;
+    else { const rec = await Store.get(f.id); if (!rec) continue; p = khPlanFor(f.id, sheetsFromRecord(rec), null, khNoteDay(rec, f)); }
+    if (!p.count && !khOpen(p)) continue;
     const who = khWhoOf(f.id) || (typeof teamOn === 'function' && teamOn() ? 'Aap' : '');
     const tag = it => { it._fid = f.id; it._who = who; return it; };
     plan.fileIds.add(f.id); plan.sheets += p.sheets;
     p.adds.forEach(it => plan.adds.push(tag(it))); p.changes.forEach(c => { tag(c[0]); plan.changes.push(c); });
     p.removes.forEach(e => plan.removes.push(e)); p.gone.forEach(id => plan.gone.add(id));
-    p.unknown.forEach(it => plan.unknown.push(tag(it))); p.errors.forEach(it => plan.errors.push(tag(it)));
+    for (const k of ['unknown', 'errors', 'guess']) p[k].forEach(it => plan[k].push(tag(it)));
   }
   plan.count = plan.adds.length + plan.changes.length + plan.removes.length;
-  return khPublishFlow(plan);
+  return plan;
 }
 async function khOpenAndPublish(fileId) { if (fileId !== state.fileId && !need('openOther')) return; closeAllPages(); await new Promise(r => setTimeout(r, 300)); if (state.fileId !== fileId) await openFile(fileId); setTimeout(khPublishFlow, 200); }
 
@@ -6978,7 +7253,7 @@ function khBulkRemind() {
   drawCh(); upd();
   btn.onclick = () => {
     const jobs = []; for (const x of withPh) if (pick.get(x.p.id)) jobs.push(...khJobsFor(x.p, khReminder(x.p), [], ch));
-    Sheet.onClose = null; Sheet.close(); jobs.sort((a, b) => (a.ch === 'sms' ? 0 : 1) - (b.ch === 'sms' ? 0 : 1));
+    Sheet.onClose = null; Sheet.close();
     setTimeout(() => khSendJobs(jobs, '📨 Yaad dilayein', true), 260);
   };
   const total = due.reduce((a, x) => a + x.b, 0);
@@ -6990,8 +7265,9 @@ function khBulkRemind() {
 }
 
 /* ---------------- daily automatic backup (phone app) ---------------- */
-async function khAutoBackup(force) {
+async function khAutoBackup(force, quiet) {
   if (!Native.on || (!settings.autoBackup && !force)) return null;
+  if (typeof teamWorker === 'function' && teamWorker()) { if (force && !quiet) toast('Worker phone par backup nahi banta – dukaan ka data owner ke phone aur server par hai'); return null; }
   const today = khToday(); if (!force && LS.get('cnf_autobk', '') === today) return null;
   try {
     const data = await backupData(true);
@@ -7004,9 +7280,9 @@ async function khAutoBackup(force) {
       const names = (r.files || []).map(f => typeof f === 'string' ? f : f.name).filter(n => /^CalcNote-\d{4}-\d\d-\d\d\.json$/.test(n)).sort();
       for (const n of names.slice(0, Math.max(0, names.length - 7))) await fs.deleteFile({ path: 'CalcNote Freedom/Auto-backup/' + n, directory: 'DOCUMENTS' });
     } catch (e) {}
-    if (force) toast('✓ Backup bana: Documents/CalcNote Freedom/Auto-backup');
+    if (force && !quiet) toast('✓ Backup bana: Documents/CalcNote Freedom/Auto-backup');
     return name;
-  } catch (e) { if (force) toast('Backup nahi bana – Settings → File backup se try karein'); return null; }
+  } catch (e) { if (force && !quiet) toast('Backup nahi bana – Settings → File backup se try karein'); return null; }
 }
 
 /* ---------------- help ---------------- */
@@ -7070,7 +7346,7 @@ async function khResetAll() {
     Sheet.onClose = null; Sheet.close();
     const now = new Date().toISOString(); const M = khMaps();
     KH.resetSnap = JSON.parse(JSON.stringify(D));
-    try { await Store.set('khata_prereset', KH.resetSnap); } catch (e) { console.error(e); }
+    try { await Store.set('khata_prereset', KH.resetSnap); await KhSnap.put(KH.resetSnap, 'reset se pehle'); } catch (e) { console.error(e); toast('Reset nahi kiya – pehle ki copy nahi ban paayi'); return; }
     if (mode === 'carry') for (const p of D.parties) { p.opening = khRound(M.bal.get(p.id) || 0); p.updatedAt = now; }
     if (mode === 'zero') for (const p of D.parties) { p.opening = 0; p.updatedAt = now; }
     const tombs = [];
@@ -7117,7 +7393,8 @@ function khStatementSpec(p, D) {
   const base = { band: { left: settings.khataShop || APP.name, right: APP.name }, generated: docGenerated() };
   if (p) {
     const close = D.opening + D.gave - D.got; const od = new Date(khDate(a)); od.setDate(od.getDate() - 1);
-    const qr = !D.filtered && close > 0.5 && settings.khataUpi ? { canvas: qrCanvas(upiLink(close, p.name), 300), label: `Scan karke ${khMoney(close)} pay karein`, lines: ['PhonePe · Google Pay · Paytm · koi bhi UPI', 'UPI ID: ' + settings.khataUpi] } : null;
+    const due = khBalance(p.id);
+    const qr = !D.filtered && due > 0.5 && settings.khataUpi ? { canvas: qrCanvas(upiLink(due, p.name), 300), label: `Scan karke ${khMoney(due)} pay karein` + (Math.abs(due - close) >= 0.5 ? ' (aaj tak ka baaki)' : ''), lines: ['PhonePe · Google Pay · Paytm · koi bhi UPI', 'UPI ID: ' + settings.khataUpi] } : null;
     return Object.assign(base, {
       head: [`${p.name} Statement`, khHasPhone(p.phone) ? `Phone Number : ${p.phone}` : (p.type === 'supplier' ? 'Supplier' : 'Customer'), period + (D.filtered ? `  ·  khoj: "${KHU.rep.q.trim()}"` : '')],
       summary: [{ label: 'Opening Balance', value: khDrCr(D.opening), bold: true, sub: `( On ${khLongDate(khISODay(od))} )` }, { label: 'Total Debit (-)', value: khAmt(D.gave) }, { label: 'Total Credit (+)', value: khAmt(D.got) }, { label: 'Net Balance', value: D.filtered ? '-' : khDrCr(close), color: khDrCol(close), bold: true }],
@@ -7199,17 +7476,18 @@ async function khResolveLink(text, p) {
   if (settings.khataLink && p && p.id && (await khCheckLinkPage())) { try { link = await khLink(p); } catch (e) { link = ''; } }
   return text.split('\n').map(l => /\{link\}/.test(l) ? (link ? l.replace(/\{link\}/g, link) : null) : l).filter(l => l !== null).join('\n');
 }
-async function khOpenLinkPreview(p) { const l = await khLink(p); openLink(l); }
 
 function khLinkMenu(p) {
   dialogMenu('🔗 ' + p.name + ' ka hisaab link', [
     can('khataBalance') ? { key: 'see', icon: '👁', label: 'Link khol kar dekhein', sub: 'Grahak ko aisa dikhega' } : null,
     khHasPhone(p.phone) ? { key: 'wa', icon: '💬', label: 'WhatsApp pe bhejein' } : null,
     khHasPhone(p.phone) ? { key: 'sms', icon: '✉️', label: 'SMS se bhejein' } : null,
-    can('khataBalance') ? { key: 'copy', icon: '📋', label: 'Link copy karein' } : null
+    can('khataBalance') ? { key: 'copy', icon: '📋', label: 'Link copy karein' } : null,
+    Live.on() && p.lid ? { key: 'new', icon: '🔒', label: 'Purana link band karein, naya banayein', sub: 'Agar link galat aadmi ke paas chala gaya ho' } : null
   ]).then(async k => {
     if (!k) return;
-    const l = await khLink(p);
+    if (k === 'new') { await Live.renew(p); toast('✓ Naya link bana – purana link ab nahi khulega'); return; }
+    const l = (await khLinkFor(p)) || (await khLink(p));
     if (k === 'see') openLink(l);
     else if (k === 'copy') toast((await copyText(l)) ? 'Link copy hua ✓' : 'Copy nahi hua');
     else khSendJobs([{ party: p, ch: k, text: khFill(khWords().tpl.split('\n').filter(x => !/\{entries\}/.test(x)).join('\n'), { naam: p.name, baaki: khBalanceLine(khBalance(p.id)), dukaan: settings.khataShop, phone: settings.khataShopPhone, upi: khUpiLine(khBalance(p.id)), link: '{link}' }), ids: [] }], '🔗 ' + p.name, true);
@@ -7225,6 +7503,297 @@ async function khAskCopy(what) {
   ]);
   return k !== 'no';
 }
+
+/* =====================================================================
+   SENDING – one tap for everybody.
+   · SMS (and WhatsApp through Meta's official API) go into a queue that the phone works off by itself in the
+     background: slowly enough for Android's own limit, with a result for every single customer, and it goes on
+     when the app is closed.  Nothing is ever sent twice by itself.
+   · Ordinary WhatsApp has no such door for apps: there a chat opens with everything filled in and the person
+     presses Send.  That list is kept too, so nobody is forgotten when the app is closed half way.
+   ===================================================================== */
+const SQ_FINAL = new Set(['sent', 'done', 'open', 'fail', 'skip']);
+const SendQ = {
+  items: [], paused: '', today: 0, running: false, timer: null, waOn: null, loaded: null,
+  wa: () => !!settings.waOn && !!khPlugin(),
+  load() { return this.loaded = this.loaded || Store.get('sendq').then(d => { this.items = Array.isArray(d) ? d.filter(x => x && x.id) : []; }).catch(e => { console.error(e); this.items = []; }); },
+  save() { const cut = Date.now() - 45 * 864e5; this.items = this.items.filter(x => x.t > cut || !SQ_FINAL.has(x.st)).slice(-1500); return Store.set('sendq', this.items); },
+  /* on app start and on coming back: what happened meanwhile? */
+  start() {
+    const p = khPlugin(); if (p && p.addListener) { try { p.addListener('queue', () => { clearTimeout(this.evT); this.evT = setTimeout(() => this.sync(), 250); }); } catch (e) {} }
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.sync(); });
+    return this.load().then(() => this.sync()).catch(e => console.error(e));
+  },
+  open() { return this.items.filter(x => !SQ_FINAL.has(x.st)); },
+  batch(b) { return this.items.filter(x => x.b === b); },
+  /* ask the phone how far it is; new results go into the khata ("msg ✓") */
+  async sync() {
+    const p = khPlugin(); if (!p || !p.qState) { this.pill(); return; }
+    let r; try { r = await p.qState(); } catch (e) { if (!khNotImpl(e)) console.error(e); this.pill(); return; }
+    await this.load(); this.running = !!r.running; this.paused = r.paused || ''; this.today = +r.today || 0;
+    const byId = new Map(this.items.map(x => [x.id, x])); let ch = false; const gone = [], logs = new Map();
+    for (const n of r.items || []) {
+      const x = byId.get(n.id); if (!x) { gone.push(n.id); continue; }
+      if (x.st !== n.st || x.why !== (n.why || '')) { if (!(x.st === 'done' && n.st === 'sent')) { x.st = n.st; x.why = n.why || ''; x.t = n.at || x.t; ch = true; } }
+      if (SQ_FINAL.has(x.st) && !x.lg) { x.lg = 1; ch = true; if (x.ids && x.ids.length) logs.set(x, x.st !== 'fail'); if (x.st === 'fail' && x.ch === 'wa' && x.sms) this.fallback(x); }
+      if (x.st === 'done' || x.st === 'fail' || (x.st === 'sent' && Date.now() - x.t > 864e5)) gone.push(n.id);
+    }
+    if (logs.size && KH.data) { for (const [x, ok] of logs) khLogMsg(x.ids, x.ch, ok); await khSave(); }
+    if (ch) await this.save();
+    if (gone.length) { try { await p.qRemove({ ids: gone }); } catch (e) { console.error(e); } }
+    this.pill(); if (this.onChange) this.onChange();
+    clearTimeout(this.timer); if (this.running || (r.items || []).some(n => n.st === 'wait' || n.st === 'busy')) this.timer = setTimeout(() => this.sync(), document.visibilityState !== 'visible' ? 8000 : Date.now() - (this.addedAt || 0) < 6000 ? 300 : 1500);
+  },
+  /* WhatsApp (official) could not deliver: the same message as an SMS */
+  fallback(x) { this.add([{ id: newId('q_'), b: x.b, pid: x.pid, name: x.name, to: x.to, ch: 'sms', text: x.sms, ids: x.ids, st: 'wait', t: Date.now(), auto: 1 }]); },
+  async add(list) {
+    await this.load(); this.items.push(...list); await this.save();
+    const auto = list.filter(x => x.auto); const p = khPlugin();
+    if (auto.length && p) {
+      try { await p.qAdd({ items: auto.map(x => ({ id: x.id, to: x.ch === 'wa' ? khPhone(x.to) : String(x.to).replace(/[^\d+]/g, ''), name: x.name, ch: x.ch, text: x.text || '', body: x.body || null })), gap: 2300, limit: +settings.smsLimit || 100 }); this.running = true; this.addedAt = Date.now(); }
+      catch (e) { console.error(e); for (const x of auto) { x.st = 'fail'; x.why = (e && e.message) || 'Nahi gaya'; } await this.save(); }
+    }
+    this.sync();
+  },
+  async again(ids) {                                               // failed ones once more (new ids: the old result stays in the record)
+    await this.load(); const list = this.items.filter(x => ids.includes(x.id)); for (const x of list) x.st = 'skip';
+    await this.add(list.map(x => Object.assign({}, x, { id: newId('q_'), st: x.auto ? 'wait' : 'todo', why: '', lg: 0, t: Date.now() })));
+  },
+  async stop() { const p = khPlugin(); if (p) { try { await p.qStop(); } catch (e) {} } this.sync(); },
+  async go() { const p = khPlugin(); if (p) { try { await p.qStart(); } catch (e) { toast('Shuru nahi hua'); } } this.sync(); },
+  async drop(ids) { const p = khPlugin(); if (p) { try { await p.qRemove({ ids }); } catch (e) {} } for (const x of this.items) if (ids.includes(x.id) && !SQ_FINAL.has(x.st)) { x.st = 'skip'; x.t = Date.now(); } await this.save(); this.sync(); },
+  /* small round counter that stays on every screen while something is on its way */
+  pill() {
+    let b = $('#sendPill'); const op = this.open(); const auto = op.filter(x => x.auto), man = op.filter(x => !x.auto && Date.now() - x.t < 2 * 864e5);
+    if (!auto.length && !man.length) { if (b) b.remove(); return; }
+    if (!b) { b = el('button', { id: 'sendPill', class: 'send-pill', onclick: () => khSendSheet() }); document.body.append(b); }
+    const B = new Set(auto.map(x => x.b)); const all = this.items.filter(x => B.has(x.b) && x.auto && x.st !== 'skip'); const done = all.filter(x => SQ_FINAL.has(x.st)).length;
+    b.className = 'send-pill' + (this.paused ? ' warn' : this.running ? ' run' : ''); b.textContent = auto.length ? (this.paused ? `⚠ ${auto.length} baaki` : `📨 ${done}/${all.length}`) : `💬 ${man.length} baaki`;
+  },
+  /* on the publish list: how to reach many people with one tap */
+  hint(m, setAll) {
+    if (this.wa() || !khPlugin()) return m.sms > (+settings.smsLimit || 100) - this.today && m.sms ? el('p', { class: 'kp-how', text: `Aaj ${this.today} SMS ja chuke hain – SIM ki roz ki seema ${+settings.smsLimit || 100} hai. Jo bachenge wo kal ek tap mein.` }) : null;
+    if (m.wa < 3) return null;
+    return el('div', { class: 'kp-how' }, el('span', { text: `WhatsApp mein har grahak par khud Send dabana padta hai (${m.wa} baar) – WhatsApp kisi app ko ye apne aap nahi karne deta.` }),
+      el('div', { class: 'chips' }, el('button', { class: 'chip active', id: 'khAllSms', text: `⚡ Sabko SMS – ek click`, onclick: () => { setSetting('khataBulk', 'sms'); setAll('sms'); } }),
+        el('button', { class: 'chip', id: 'khWaAuto', text: '💬 WhatsApp apne aap kaise? ›', onclick: () => { Sheet.onClose = null; Sheet.close(); openPage('waset'); } })));
+  }
+};
+
+/* ---------------- texts ---------------- */
+const GSM7 = /^[@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞÆæßÉ !"#¤%&'()*+,\-./0-9:;<=>?¡A-ZÄÖÑÜ§¿a-zäöñüà^{}\\[~\]|€]*$/;
+const smsParts = t => { if (GSM7.test(t)) { const n = t.length + (t.match(/[\^{}\\[~\]|€]/g) || []).length; return n <= 160 ? 1 : Math.ceil(n / 153); } return t.length <= 70 ? 1 : Math.ceil(t.length / 67); };
+const smsPlain = t => String(t || '').replace(/₹\s?/g, 'Rs').replace(/[·•]/g, ',').replace(/[–—−]/g, '-').replace(/➜/g, '->').replace(/[‘’`´]/g, "'").replace(/[“”]/g, '"').replace(/…/g, '...').replace(/\u00a0/g, ' ').replace(/[\u{1F000}-\u{1FFFF}\u2600-\u27BF\uFE0F\u200D]/gu, '').replace(/[ \t]{2,}/g, ' ').replace(/ +\n/g, '\n').trim();
+/* one customer, one SMS: date, what was written, balance, link – kept to 160 letters */
+function khSmsText(p, lines, link) {
+  const bal = khBalance(p.id), en = settings.khataLang === 'english'; const plain = s => { const t = smsPlain(s); return GSM7.test(t) ? t : ''; };
+  const nm = plain(p.name).slice(0, 24), shop = plain(settings.khataShop).slice(0, 26), ph = String(settings.khataShopPhone || '').replace(/[^\d+]/g, '');
+  const m = v => 'Rs' + fmtNum(khRound(Math.abs(v)));
+  const one = x => { const rs = plain(x.reasonName) || (en ? 'entry' : 'entry'); return `${khShortDate(x.date)} ${rs} ${x.flip ? '-' : ''}${m(x.amount)}` + (x.kind === 'change' ? (en ? ' (changed)' : ' (badla)') : x.kind === 'remove' ? ' (cancel)' : ''); };
+  const L = lines || []; const head = nm ? `${nm} ji, ` : (en ? 'Hello, ' : 'Namaste, ');
+  const balT = Math.abs(bal) < 0.5 ? (en ? 'All settled.' : 'Hisaab barabar.') : bal > 0 ? (en ? `Balance due ${m(bal)}.` : `Kul baaki ${m(bal)}.`) : (en ? `Your advance ${m(bal)}.` : `Aapke jama ${m(bal)}.`);
+  const ask = !L.length && bal > 0.5 ? (en ? ' Please pay soon.' : ' Kripya jaldi jama karein.') : '';
+  const pay = link ? (bal > 0.5 ? (en ? ' Pay/details: ' : ' Hisaab/Pay: ') : (en ? ' Details: ' : ' Hisaab: ')) + link : (bal > 0.5 && settings.khataUpi && GSM7.test(settings.khataUpi) ? ` UPI: ${settings.khataUpi}` : '');
+  const tail = shop || ph ? ` -${shop || ph}` : '';
+  for (let k = Math.min(3, L.length); ; k--) {
+    const body = L.length ? (k ? L.slice(0, k).map(one).join(', ') + (L.length > k ? (en ? ` +${L.length - k} more` : ` +${L.length - k} aur`) : '') : `${L.length} entry`) + '. ' : '';
+    const t = head + body + balT + ask + pay + tail; if (smsParts(t) === 1 || k <= 0) return t;
+  }
+}
+
+/* ---------------- a customer's own page: short link, always today's balance ----------------
+   shops of a team keep the statement at pub/{long random id}; only somebody with the link can open it, only this
+   shop's owner phones can write it.  Without a team the statement travels inside the (long) link as before. */
+const Live = {
+  sent: null, timer: null,
+  can: () => typeof teamOwner === 'function' && teamOwner() && settings.khataLive !== false,
+  on() { return this.can() && !!Team.api && !!Team.uid && Team.status !== 'err'; },
+  url: id => khLinkBase() + '?s=' + id,
+  async state() { return this.sent = this.sent || (await Store.get('live_sent')) || {}; },
+  doc(p) { const d = khLinkData(p, 60); delete d.at; return d; },
+  /* puts the newest statement of these customers online; answers with the ids that are safely there */
+  async put(list, ms = 9000) {
+    const ok = new Set(); if (!this.on() || !list.length || !navigator.onLine) return ok;
+    const S = await this.state(); const ops = [], done = []; let fresh = false;
+    for (const p0 of list) {
+      const p = khParty(p0.id); if (!p) continue;
+      if (!p.lid) { p.lid = Array.from(crypto.getRandomValues(new Uint8Array(14)), x => 'abcdefghijkmnpqrstuvwxyz23456789'[x % 32]).join(''); p.updatedAt = new Date().toISOString(); fresh = true; }
+      const d = this.doc(p), h = p.lid + tHash(d); if (S[p.id] === h) { ok.add(p.id); continue; }
+      const now = new Date(); ops.push({ path: 'pub/' + p.lid, data: { sh: Team.st.shop, j: JSON.stringify(Object.assign(d, { at: `${khToday()} ${pad2(now.getHours())}:${pad2(now.getMinutes())}` })), at: Date.now() } }); done.push([p.id, h]);
+    }
+    if (fresh) await khSave();
+    if (!ops.length) return ok;
+    try { await Promise.race([Team.api.batch(ops), new Promise((_, rej) => setTimeout(() => rej(new Error('timeout')), ms))]); for (const [id, h] of done) { S[id] = h; ok.add(id); } await Store.set('live_sent', S); }
+    catch (e) { console.error('live', e); }
+    return ok;
+  },
+  /* customers who already have a page see every change a moment later (a change that came from another phone: later,
+     that phone has most likely put it online already) */
+  touch() { if (!this.can()) return; const far = typeof Team !== 'undefined' && Team.applying > 0; clearTimeout(this.timer); this.timer = setTimeout(() => this.refresh().catch(e => console.error(e)), far ? 60000 : 15000); },
+  async refresh() {
+    if (!this.on() || !KH.data || !navigator.onLine) return; const S = await this.state();
+    const list = KH.data.parties.filter(p => p.lid && S[p.id] !== p.lid + tHash(this.doc(p))); if (list.length) await this.put(list.slice(0, 300), 20000);
+    const gone = Object.keys(S).filter(id => !khParty(id)); if (!gone.length) return;                // khata deleted → its page too
+    try { await Team.api.batch(gone.map(id => ({ t: 'del', path: 'pub/' + S[id].slice(0, 14) }))); for (const id of gone) delete S[id]; await Store.set('live_sent', S); } catch (e) { console.error(e); }
+  },
+  async drop(p) { if (!p || !p.lid || !this.can() || !Team.api) return; const id = p.lid; try { await Team.api.batch([{ t: 'del', path: 'pub/' + id }]); } catch (e) { console.error(e); } const S = await this.state(); delete S[p.id]; await Store.set('live_sent', S); },
+  async renew(p) { const old = Object.assign({}, p); await this.drop(old); const q = khParty(p.id); if (!q) return; delete q.lid; q.updatedAt = new Date().toISOString(); await khSave(); await this.put([q]); }
+};
+/* the link for one customer: the short live one when it is online, else the long one that carries everything itself */
+async function khLinkFor(p) {
+  if (!settings.khataLink || !p || !p.id) return '';
+  if (Live.on()) { const ok = await Live.put([p]); if (ok.has(p.id)) return Live.url(khParty(p.id).lid); }
+  else if (typeof teamWorker === 'function' && teamWorker() && p.lid) return Live.url(p.lid);
+  return (await khCheckLinkPage()) ? khLink(p) : '';
+}
+
+/* ---------------- a list of messages → on their way ---------------- */
+function khJobsFor(party, text, ids, ch = khChannel(party), extra = {}) {
+  if (!khHasPhone(party.phone) || ch === 'none') return [];
+  return (ch === 'both' ? ['sms', 'wa'] : [ch]).map(c => Object.assign({ party, ch: c, text, ids }, extra));
+}
+async function khSmsAllowed() {
+  const p = khPlugin(); if (!p || !p.qAdd) return false; if (khSmsAsk.denied) return false;
+  try { const i = await p.apps(); if (i.sms === false) return false; if (i.smsPermission) return true; const r = await p.requestSms(); if (r && r.granted) return true; khSmsAsk.denied = true; setTimeout(() => { khSmsAsk.denied = false; }, 60000); toast('SMS ki permission nahi mili – ek-ek karke SMS app khulegi', 4000); } catch (e) { console.error(e); }
+  return false;
+}
+async function khSendJobs(jobs, title = '📨 Messages', auto = false) {
+  if (!jobs.length) return;
+  const b = newId('b_'), now = Date.now(); const seen = new Set();
+  jobs = jobs.filter(j => { const k = j.ch + '|' + (j.party.id || j.party.phone); if (seen.has(k)) return false; seen.add(k); return khHasPhone(j.party.phone); });      // one customer, one message
+  const smsAuto = jobs.some(j => j.ch === 'sms') && (await khSmsAllowed()); const waAuto = SendQ.wa();
+  jobs.sort((a, c) => (a.ch === 'sms' ? 0 : 1) - (c.ch === 'sms' ? 0 : 1)); const autoJobs = jobs.filter(j => j.ch === 'sms' ? smsAuto : waAuto);
+  if (autoJobs.length > 3) toast('Message taiyaar ho rahe hain…', 2500);
+  // everybody's page first (one upload), then the texts
+  const live = settings.khataLink && Live.on() ? await Live.put(jobs.map(j => j.party).filter(p => p.id), 8000) : new Set();
+  const linkOf = async (p, sms) => { const q = khParty(p.id); if (!settings.khataLink || !q) return ''; if (live.has(p.id) || (!Live.can() && q.lid)) return Live.url(q.lid); return sms && settings.smsShort !== false ? '' : ((await khCheckLinkPage()) ? khLink(q) : ''); };
+  const list = [];
+  for (const j of jobs) {
+    const p = j.party, isAuto = autoJobs.includes(j); const x = { id: newId('q_'), b, pid: p.id, name: p.name, to: p.phone, ch: j.ch, ids: j.ids || [], t: now, title, st: isAuto ? 'wait' : 'todo' }; if (isAuto) x.auto = 1;
+    if (j.ch === 'sms' && settings.smsShort !== false && !j.edited && KH.data && khParty(p.id)) x.text = khSmsText(khParty(p.id), j.lines, settings.khataLinkSms !== false ? await linkOf(p, true) : '');
+    else { const l = /\{link\}/.test(j.text) ? await linkOf(p, false) : ''; x.text = j.text.split('\n').map(s => /\{link\}/.test(s) ? (l && !(j.ch === 'sms' && settings.khataLinkSms === false) ? s.replace(/\{link\}/g, l) : null) : s).filter(s => s !== null).join('\n'); if (j.ch === 'sms') x.text = smsPlain(x.text); }
+    if (isAuto && j.ch === 'wa') { x.body = waBody(khParty(p.id) || p, j.lines); if (settings.waSms !== false && KH.data && khParty(p.id)) x.sms = khSmsText(khParty(p.id), j.lines, await linkOf(p, true)); }
+    list.push(x);
+  }
+  if (list.some(x => x.auto)) { const p = khPlugin(); if (p && p.askNotify) { try { await p.askNotify(); } catch (e) {} } }
+  await SendQ.add(list);
+  khSendSheet({ batch: b, title, auto });
+}
+
+/* ---------------- the sheet: how far is it ---------------- */
+const SQ_WORD = { wait: '…', busy: '…', sent: '✓ Gaya', done: '✓✓ Pahuncha', open: '✓ Khula', todo: '', skip: 'Chhoda' };
+function khSendSheet(o = {}) {
+  const B = o.batch ? new Set([o.batch]) : new Set(SendQ.open().map(x => x.b)); const items = () => SendQ.items.filter(x => B.has(x.b) && x.st !== 'skip');
+  const prog = el('div', { class: 'kq-prog' }), bar = el('div', { class: 'kq-bar' }, el('i')), list = el('div', { class: 'kq-list' }), msg = el('p', { class: 'msg' }), warn = el('div', {}), foot = el('div', { class: 'sheet-actions' });
+  let paused = false, waiting = null, nextT = null, closed = false;
+  const manual = () => items().filter(x => !x.auto && !SQ_FINAL.has(x.st));
+  const openOne = async x => {
+    if (x.busy) return; x.busy = true; clearTimeout(nextT); draw();
+    const img = x.ch === 'wa' && settings.khataCard !== false && KH.data && khParty(x.pid) ? khPayCardB64(khParty(x.pid), x.ids) : '';   // amount + QR picture with the message
+    let r; try { r = x.ch === 'sms' ? await khSmsOpen(x.to, x.text) : await khWa(x.to, x.text, img); } catch (e) { r = { ok: false, why: 'Nahi khula' }; }
+    delete x.busy; x.st = r.ok ? 'open' : 'fail'; x.why = r.why || ''; x.t = Date.now(); if (r.ok) waiting = x;
+    if (x.ids && x.ids.length && KH.data) { khLogMsg(x.ids, x.ch, r.ok); khSave(); }
+    await SendQ.save(); SendQ.pill(); draw();
+  };
+  const row = x => el('div', { class: 'kq-row ' + (x.st === 'sent' || x.st === 'done' ? 'sent' : x.st === 'open' ? 'opened' : x.st) },
+    el('span', { class: 'kq-ch', text: x.ch === 'sms' ? '✉️' : '💬' }),
+    el('div', { class: 'kq-main' }, el('b', { text: x.name }), el('span', { text: (x.ch === 'sms' ? 'SMS' : 'WhatsApp') + ' · ' + (x.to || '') + (x.st === 'fail' && x.why ? ' · ' + x.why : '') })),
+    x.st === 'fail' ? el('span', { class: 'kq-st', text: '✗ Fail' }) : SQ_WORD[x.st] ? el('span', { class: 'kq-st', text: SQ_WORD[x.st] }) : null,
+    !x.auto || x.st === 'fail' ? el('button', { class: 'kq-btn', text: x.st === 'open' ? 'Dobara' : x.st === 'fail' ? 'Dobara' : 'Bhejo', disabled: !!x.busy, onclick: () => { paused = true; if (x.auto) SendQ.again([x.id]).then(draw); else openOne(x); } }) : null);
+  function draw() {
+    if (closed) return; const L = items(); const auto = L.filter(x => x.auto), man = L.filter(x => !x.auto);
+    const a1 = auto.filter(x => ['sent', 'done'].includes(x.st)).length, a2 = auto.filter(x => x.st === 'done').length, af = auto.filter(x => x.st === 'fail').length, left = auto.filter(x => x.st === 'wait' || x.st === 'busy').length;
+    const m1 = man.filter(x => x.st === 'open').length, mf = man.filter(x => x.st === 'fail').length;
+    prog.textContent = [auto.length ? `${a1}/${auto.length} apne aap gaye` + (a2 ? ` · ${a2} pahunche` : '') : '', man.length ? `${man.every(x => x.ch === 'wa') ? 'WhatsApp' : man.every(x => x.ch === 'sms') ? 'SMS app' : 'Message'} ${m1}/${man.length} khule` : '', af + mf ? `${af + mf} fail` : ''].filter(Boolean).join(' · ');
+    bar.firstChild.style.width = (L.length ? Math.round(100 * L.filter(x => SQ_FINAL.has(x.st)).length / L.length) : 0) + '%';
+    msg.textContent = left ? 'Phone khud bhej raha hai – app band kar dein ya doosra kaam karein, ye chalta rahega.' : man.some(x => !SQ_FINAL.has(x.st)) ? 'Message likha hua khulega – Send dabakar wapas aayein, agla apne aap khulega.' : L.length ? 'Sab nipat gaya.' : 'Abhi koi message nahi.';
+    warn.replaceChildren(left && SendQ.paused ? el('div', { class: 'kp-warn' }, el('b', { text: '⚠ Ruk gaya' }), el('span', { text: SendQ.paused }), el('div', { class: 'chips' }, el('button', { class: 'chip active', id: 'sqGo', text: `▶ Baaki ${left} bhejein`, onclick: () => SendQ.go() }), el('button', { class: 'chip', text: 'Baaki ko chhod dein', onclick: () => SendQ.drop(auto.filter(x => x.st === 'wait').map(x => x.id)).then(draw) }))) : '');
+    const order = { fail: 0, busy: 1, wait: 2, todo: 2, open: 3, sent: 4, done: 5 };
+    list.replaceChildren(...L.slice().sort((a, c) => (order[a.st] ?? 9) - (order[c.st] ?? 9)).slice(0, 200).map(row));
+    const next = manual()[0], fails = L.filter(x => x.st === 'fail');
+    foot.replaceChildren(el('button', { class: 'btn cancel', id: 'sqClose', text: left ? 'Theek hai' : 'Band karein', onclick: () => Sheet.close() }), ...[
+      left && SendQ.running && !SendQ.paused ? el('button', { class: 'btn cancel', id: 'sqStop', text: '✋ Roko', onclick: () => SendQ.stop() }) : null,
+      next ? el('button', { class: 'btn ok', id: 'sqNext', text: `▶ Agla bhejo (${manual().length} baaki)`, onclick: () => { paused = false; openOne(next); } }) : fails.length ? el('button', { class: 'btn ok', id: 'sqAgain', text: `↻ Fail wale dobara (${fails.length})`, onclick: () => { paused = false; SendQ.again(fails.map(x => x.id)).then(draw); } }) : null].filter(Boolean));
+  }
+  // back from WhatsApp → the next chat opens by itself (can be stopped)
+  const onBack = () => {
+    if (document.visibilityState !== 'visible') return; SendQ.sync(); if (!waiting) return; waiting = null; draw();
+    const next = manual()[0]; if (paused || !next) return;
+    toast(`Agla: ${next.name} – khul raha hai…`, 1200, { label: 'Ruko', run: () => { paused = true; clearTimeout(nextT); } });
+    clearTimeout(nextT); nextT = setTimeout(() => { if (!paused && !closed) openOne(next); }, 650);
+  };
+  document.addEventListener('visibilitychange', onBack); SendQ.onChange = draw;
+  const split = khPlugin() && items().some(x => !x.auto && x.ch === 'wa') && items().length > 2 ? el('label', { class: 'kq-split' }, (() => { const c = el('input', { type: 'checkbox' }); c.checked = !!settings.waSplit; c.addEventListener('change', () => setSetting('waSplit', c.checked)); return c; })(), el('span', {}, 'Aadhi screen mein kholein (tez)', el('small', { text: 'Ek taraf WhatsApp, ek taraf ye list – wapas aane ki zaroorat nahi. Har phone mein nahi chalta.' }))) : null;
+  Sheet.show(el('div', { class: 'kq' }, el('h3', { text: o.title || '📨 Messages' }), msg, prog, bar, warn, split, list, foot), () => { closed = true; clearTimeout(nextT); SendQ.onChange = null; document.removeEventListener('visibilitychange', onBack); });
+  draw(); SendQ.sync();
+  if (o.auto && manual().length) { const first = manual()[0]; nextT = setTimeout(() => { if (!paused && !closed) openOne(first); }, items().some(x => x.auto) ? 900 : 50); }      // the user already chose "send" – open the first chat straight away
+}
+async function khSmsOpen(phone, text) { Lock.trip(); openLink('sms:' + String(phone || '').replace(/[^\d+]/g, '') + '?body=' + encodeURIComponent(text)); return { ok: true, opened: true }; }
+
+/* ---------------- record: who got what ---------------- */
+function khRenderSent(body) {
+  const wrap = el('div', { class: 'kk' }); const L = SendQ.items.filter(x => x.st !== 'skip'); const B = new Map(); for (const x of L) { let a = B.get(x.b); if (!a) B.set(x.b, a = []); a.push(x); }
+  const list = [...B.values()].sort((a, b) => b[0].t - a[0].t).slice(0, 80);
+  wrap.append(el('p', { class: 'kk-note', text: `Kis grahak ko message gaya, kisko nahi (pichhle 45 din). Aaj ${SendQ.today} SMS gaye.` }));
+  if (!list.length) wrap.append(el('div', { class: 'kk-empty', text: 'Abhi koi message nahi bheja gaya.' }));
+  for (const a of list) {
+    const n = st => a.filter(x => st.includes(x.st)).length; const f = n(['fail']), w = n(['wait', 'busy', 'todo']); const t = new Date(Math.min(...a.map(x => x.t))).toISOString();
+    wrap.append(el('button', { class: 'kk-row', onclick: () => khSendSheet({ batch: a[0].b, title: a[0].title }) }, el('span', { class: 'kk-av cus', text: String(a.length) }),
+      el('span', { class: 'mid' }, el('b', { text: a.length === 1 ? a[0].name : `${a.length} logon ko` }), el('span', { text: `${khDayHead(khISODay(new Date(t)))} · ${khTime(t)}` })),
+      el('span', { class: 'kk-amt ' + (f ? 'get' : w ? '' : 'give') }, el('b', { text: f ? `${f} fail` : w ? `${w} baaki` : '✓ Sab gaye' }), el('span', { text: [n(['done']) ? n(['done']) + ' pahunche' : '', n(['sent']) ? n(['sent']) + ' gaye' : '', n(['open']) ? n(['open']) + ' khule' : ''].filter(Boolean).join(' · ') }))));
+  }
+  body.replaceChildren(wrap);
+}
+
+/* =====================================================================
+   WhatsApp by itself – only through Meta's official WhatsApp Business Platform (Cloud API).
+   The access token is kept by Android (encrypted with the phone's key store); this page never gets it back.
+   ===================================================================== */
+const WA_VER = 'v23.0', WA_TPL = { hisaab: 'khata_hisaab_1', yaad: 'khata_yaad_1' };
+const waClean = s => String(s || '').replace(/[\n\t\r]+/g, ' ').replace(/ {4,}/g, '   ').trim().slice(0, 700) || '-';                  // Meta refuses new lines and tabs inside a value
+function waBody(p, lines) {
+  const bal = khBalance(p.id), L = lines || []; const txt = t => ({ type: 'text', text: waClean(t) });
+  const ent = L.length ? L.slice(0, 6).map(x => `${khShortDate(x.date)} ${x.reasonName} ${x.flip ? '−' : ''}${khMoney(x.amount)}${x.kind === 'change' ? ' (badla)' : x.kind === 'remove' ? ' (cancel)' : ''}`).join(', ') + (L.length > 6 ? ` +${L.length - 6} aur` : '') : '';
+  const balT = Math.abs(bal) < 0.5 ? 'Hisaab barabar' : bal > 0 ? `${khMoney(bal)} baaki` : `${khMoney(bal)} aapke jama`;
+  const body = ent ? [txt(p.name), txt(ent), txt(balT), txt(settings.khataShop || APP.name)] : [txt(p.name), txt(balT), txt(settings.khataShop || APP.name)];
+  return { messaging_product: 'whatsapp', recipient_type: 'individual', to: khPhone(p.phone), type: 'template', template: { name: ent ? WA_TPL.hisaab : WA_TPL.yaad, language: { code: 'hi' }, components: [{ type: 'body', parameters: body }, { type: 'button', sub_type: 'url', index: '0', parameters: [{ type: 'text', text: p.lid || 'x' }] }] } };
+}
+const waTemplates = () => { const btn = { type: 'BUTTONS', buttons: [{ type: 'URL', text: 'Hisaab / Pay karein', url: khLinkBase() + '?s={{1}}', example: [khLinkBase() + '?s=abcdefghjk2345'] }] };
+  return [{ name: WA_TPL.hisaab, language: 'hi', category: 'UTILITY', components: [{ type: 'BODY', text: 'Namaste {{1}} ji,\nAapke khate mein nayi entry hui hai: {{2}}\nAb kul hisaab: {{3}}\n\nPoora hisaab dekhne ya payment karne ke liye neeche ka button dabayein. Ye message {{4}} ki taraf se hai.', example: { body_text: [['Gopi Kumar', '26 Dec Udhaar ₹850', '₹4,350 baaki', 'Sharma Kirana']] } }, btn] },
+    { name: WA_TPL.yaad, language: 'hi', category: 'UTILITY', components: [{ type: 'BODY', text: 'Namaste {{1}} ji,\nAapke khate ka hisaab: {{2}}\n\nPoora hisaab dekhne ya payment karne ke liye neeche ka button dabayein. Ye message {{3}} ki taraf se hai.', example: { body_text: [['Gopi Kumar', '₹4,350 baaki', 'Sharma Kirana']] } }, btn] }]; };
+async function waCall(method, path, body) {
+  const p = khPlugin(); if (!p || !p.waCall) throw new Error('Ye phone app mein hi chalta hai');
+  const r = await p.waCall({ method, path, body: body || null }); let j = {}; try { j = JSON.parse(r.body || '{}'); } catch (e) {}
+  if (r.status >= 400 || j.error) { const e = j.error || {}; throw new Error(waWhy(+e.code || r.status, (e.error_user_msg || e.message || '') + (e.error_data && e.error_data.details ? ' – ' + e.error_data.details : ''))); } return j;
+}
+function waWhy(code, msg) {
+  const T = { 190: 'Token purana ho gaya ya galat hai – naya token daalein', 10: 'Token ko WhatsApp ki permission nahi hai', 200: 'Token ko WhatsApp ki permission nahi hai', 100: 'Phone number ID / account ID galat hai', 131030: 'Test number hai – sirf Meta mein jode gaye number par jaata hai', 131042: 'Meta account mein payment method jodna baaki hai', 131026: 'Is number par WhatsApp nahi hai', 132000: 'Template ke khaane alag hain – "Template banayein" dobara dabayein', 132001: 'Template abhi bana / pass nahi hua', 133010: 'Number abhi register nahi hua', 130429: 'Bahut tez bheja – thoda rukein', 131048: 'WhatsApp ne kuch der ke liye roka hai', 131056: 'Isi number par bahut jaldi-jaldi bheja' };
+  return (T[code] || msg || 'Nahi hua') + (T[code] ? '' : ` (${code})`);
+}
+function renderWaPage(body) {
+  const wrap = el('div', { class: 'w-page' }); const act = (ic, label, sub, run, id, cls) => el('button', { class: 'p-item' + (cls ? ' ' + cls : ''), id, onclick: run }, pIcon(ic), el('span', { class: 'p-txt' }, label, sub ? el('span', { class: 'p-sub', text: sub }) : null));
+  const inp = (label, sub, ph, id, type) => { const i = el('input', { type: type || 'text', class: 'p-input', placeholder: ph, id, autocomplete: 'off', autocapitalize: 'off', spellcheck: 'false' }); wrap.append(el('div', { class: 'p-item col', style: 'cursor:default' }, el('div', { class: 'p-row' }, pIcon('settings'), el('span', { class: 'p-txt' }, label, el('span', { class: 'p-sub', text: sub }))), i)); return i; };
+  wrap.append(el('div', { class: 'p-note', text: settings.waOn ? '✓ Chalu hai – publish aur reminder ke WhatsApp ab ek click mein sabko apne aap jaate hain.' : 'WhatsApp aam app se apne aap message bhejna mana karta hai (number band ho sakta hai). Ek click mein sabko bhejne ka sahi raasta Meta ka official "WhatsApp Business Platform" hai:\n\n• Ek alag number chahiye jo WhatsApp par na ho (nayi SIM)\n• Meta (Facebook) business account aur payment method\n• India mein ek hisaab wale message ka kharcha lagbhag 12-14 paise\n• Shuru mein roz kai sau logon tak – aapke liye kaafi\n\nTab tak: SMS ek click mein sabko jaata hai, WhatsApp mein har chat apne aap khulti hai aur aap Send dabate hain.' }));
+  if (!khPlugin()) wrap.append(el('div', { class: 'p-note err', text: 'Ye sirf phone app mein set hota hai.' }));
+  wrap.append(el('div', { class: 'p-section', text: 'Meta se mili jaankari' }));
+  const a = inp('Phone number ID', 'Meta → WhatsApp → API Setup mein', 'jaise 1065432…', 'waPhone'), c = inp('WhatsApp Business Account ID', 'Wahin par', 'jaise 1023456…', 'waAcc'), t = inp('Access token', 'System user ka permanent token – phone mein tala laga kar rakha jaata hai, dobara dikhaya nahi jaata', settings.waOn ? '•••••••• (badalna ho to naya daalein)' : 'EAAG…', 'waTok', 'password');
+  const p = khPlugin(); if (p && p.waInfo) p.waInfo().then(i => { if (i) { a.value = i.phoneId || ''; c.value = i.wabaId || ''; } }).catch(() => {});
+  const say = el('div', { class: 'p-note', style: 'display:none' }); const tell = (ok, m) => { say.style.display = ''; say.className = 'p-note ' + (ok ? 'ok' : 'err'); say.textContent = m; };
+  wrap.append(act('save', 'Save aur jaanch karein', 'Number aur token sahi hain ya nahi', async () => {
+    const ph = a.value.replace(/\D/g, ''), ac = c.value.replace(/\D/g, ''); if (!ph || !ac) { tell(false, 'Dono ID daalein'); return; } if (!p) return;
+    try { await p.waSet({ phoneId: ph, wabaId: ac, token: t.value.trim() }); t.value = ''; const r = await waCall('GET', `${WA_VER}/${ph}?fields=display_phone_number,verified_name,quality_rating`); setSetting('waOn', true); tell(true, `✓ Jud gaya: ${r.verified_name || ''} ${r.display_phone_number || ''}`); }
+    catch (e) { setSetting('waOn', false); tell(false, '✗ ' + (e.message || e)); }
+  }, 'waSave'));
+  wrap.append(act('publish', 'Message ke template banayein', 'Ek baar – Meta inhe dekh kar pass karta hai (aam taur par kuch minute)', async () => {
+    const out = []; for (const x of waTemplates()) { try { const r = await waCall('POST', `${WA_VER}/${c.value.replace(/\D/g, '')}/message_templates`, x); out.push(`✓ ${x.name}: ${r.status || 'bheja'}`); } catch (e) { out.push(`✗ ${x.name}: ${e.message}`); } } tell(!out.some(o => o[0] === '✗'), out.join('\n'));
+  }, 'waTpl'));
+  wrap.append(act('info', 'Template pass hue ya nahi', '', async () => { try { const r = await waCall('GET', `${WA_VER}/${c.value.replace(/\D/g, '')}/message_templates?fields=name,status&limit=50`); const L = (r.data || []).filter(x => Object.values(WA_TPL).includes(x.name)); tell(L.length > 0 && L.every(x => x.status === 'APPROVED'), L.length ? L.map(x => `${x.name}: ${{ APPROVED: '✓ pass', PENDING: 'jaanch mein', REJECTED: '✗ mana' }[x.status] || x.status}`).join('\n') : 'Abhi koi template nahi – pehle "Template banayein"'); } catch (e) { tell(false, '✗ ' + e.message); } }, 'waTplSt'));
+  wrap.append(act('send', 'Mujhe test message bhejein', settings.khataShopPhone ? 'Aapke number par: ' + settings.khataShopPhone : 'Pehle Settings → Khata book mein apna number daalein', async () => { if (!khHasPhone(settings.khataShopPhone)) { toast('Pehle apna mobile number daalein'); return; } try { await waCall('POST', `${WA_VER}/${a.value.replace(/\D/g, '')}/messages`, Object.assign(waBody({ id: '_t', name: 'Test', phone: settings.khataShopPhone, lid: 'test' }, [{ date: khToday(), reasonName: 'Test entry', amount: 1 }]))); tell(true, '✓ Bhej diya – WhatsApp dekhein'); } catch (e) { tell(false, '✗ ' + e.message); } }, 'waTest'));
+  wrap.append(say); if (settings.waOn) wrap.append(act('close', 'Band karein aur token mita dein', '', async () => { try { if (p) await p.waClear(); } catch (e) {} setSetting('waOn', false); refreshOpenPage(); toast('WhatsApp auto band'); }, 'waOff', 'danger'));
+  body.replaceChildren(wrap);
+}
+
+/* stub */
 
 /* =====================================================================
    GOOGLE DRIVE BACKUP – the user picks a place once (Google Drive → My Drive)
@@ -7268,7 +7837,7 @@ const Cloud = {
     return ok;
   },
   async run(manual) {
-    const p = this.plugin(); if (!p || !settings.cloudUri) return false;
+    const p = this.plugin(); if (!p || !settings.cloudUri || (typeof teamWorker === 'function' && teamWorker())) return false;      // a worker's phone never copies the shop's data anywhere
     if (this.busy) return this.busy;
     this.busy = (async () => {
       try {
@@ -8855,6 +9424,8 @@ async function teamMyPending(pid) {
   return out;
 }
 
+/* stub */
+
 
 /* ---------------- Wire up UI ---------------- */
 $('#btnMenu').addEventListener('click', openSidebar);
@@ -8892,8 +9463,8 @@ document.addEventListener('touchend', e => {
   else if (open && dx < -70 && Math.abs(dy) < 50) closeSidebar();
 }, { passive: true });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') { flushSave(); Lock.hiddenAt = Date.now(); Cloud.auto(1); }
-  else { applyWakeLock(); setTimeout(() => { khAutoBackup(); Cloud.auto(6); }, 4000); if (settings.lock && settings.lockDelay >= 0 && Lock.hiddenAt && (Date.now() - Lock.hiddenAt) / 1000 >= settings.lockDelay && !$('#lock').classList.contains('open')) Lock.unlock(); }
+  if (document.visibilityState === 'hidden') { flushSave(); Lock.leave(); Cloud.auto(1); }
+  else { applyWakeLock(); setTimeout(() => { khAutoBackup(); Cloud.auto(6); }, 4000); Lock.back(); }
 });
 window.addEventListener('pagehide', () => flushSave());
 if (window.visualViewport) { const vv = window.visualViewport; vv.addEventListener('resize', () => { document.body.style.height = vv.height + 'px'; document.body.classList.toggle('kbd-open', vv.height < window.innerHeight - 140 && document.activeElement === ED); if (document.activeElement === ED) requestAnimationFrame(caretVisible); }); }
@@ -8909,24 +9480,25 @@ function nativeBack() {
 async function init() {
   applySettings(); updateKbSwitch();
   if (settings.lock && settings.pinHash) await Lock.unlock();
-  await loadLists(); await khLoad();
+  await loadLists(); await khLoad(); init.loaded = true;
   try { applyWorker(); } catch (e) { console.error(e); }
   try { await teamLoadState(); } catch (e) { console.error(e); }
   try { startIcons(); const lg = $('.sidebar-header .logo'); if (lg && APP_ICON) lg.style.backgroundImage = `url(${APP_ICON})`; } catch (e) { console.error(e); }
   const last = await Store.get('lastFileId'); let opened = false;
   if (last && state.files.some(f => f.id === last)) opened = await openFile(last);
-  while (!opened && state.files.length) opened = await openFile(sortedFiles()[0].id);
+  for (let i = 0; !opened && state.files.length && i < 60; i++) opened = await openFile(sortedFiles()[Math.min(i, state.files.length - 1)].id);
   if (!opened) await createFile('');
   if (settings.kpStart && settings.keypadEnabled) openKeypad();
   const app = Native.p('App'); if (app) { try { app.addListener('backButton', nativeBack); } catch (e) {} }
   if (!Native.on && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   Updater.auto();
-  setTimeout(() => { khAutoBackup(); Cloud.auto(6); }, 8000);
+  setTimeout(() => { khAutoBackup(); Cloud.auto(6); KhSnap.daily().catch(e => console.error(e)); }, 8000);
+  SendQ.start();
   if (teamOn()) { teamApplyLocalRole(); setTimeout(() => teamConnect(), 600); }
   setTimeout(() => { try { welcomeRestore(); } catch (e) {} }, 1500);
   window.__cnfReady = true;
 }
-init().catch(err => { console.error(err); toast('Something went wrong while starting'); });
+init().catch(err => { if (!init.loaded || (err && err.code === 'STORE')) storageTrouble(err); else { console.error(err); toast('Something went wrong while starting'); } });
 </script>
 </body>
 </html>

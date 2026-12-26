@@ -3,6 +3,8 @@
 
     <application
         android:allowBackup="true"
+        android:dataExtractionRules="@xml/data_rules"
+        android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
         android:label="@string/app_name"
         android:roundIcon="@mipmap/ic_launcher_round"
@@ -34,6 +36,10 @@
                 android:name="android.support.FILE_PROVIDER_PATHS"
                 android:resource="@xml/file_paths"></meta-data>
         </provider>
+
+        <!-- the send list: works in the background with a notification; the phone network answers to the receiver -->
+        <service android:name=".SendService" android:exported="false" android:foregroundServiceType="dataSync" />
+        <receiver android:name=".SmsStatusReceiver" android:exported="false" />
     </application>
 
     <!-- Khata book: open WhatsApp / WhatsApp Business chats -->
@@ -53,5 +59,10 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <!-- Khata book: send entry messages by SMS from your own SIM (asked only when you turn SMS on) -->
     <uses-permission android:name="android.permission.SEND_SMS" />
+    <!-- … and go on sending the list when the app is closed, showing "34 / 50" -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_DATA_SYNC" />
+    <uses-permission android:name="android.permission.WAKE_LOCK" />
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <uses-feature android:name="android.hardware.telephony" android:required="false" />
 </manifest>
