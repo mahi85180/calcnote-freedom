@@ -6,7 +6,7 @@
   "scripts": {
     "build": "node scripts/build.js",
     "sync": "npm run build && npx cap sync android",
-    "test": "node tests/test.js && node tests/team-test.js"
+    "test": "node tests/test.js && node tests/team-test.js && node tests/sync-test.js"
   },
   "dependencies": {
     "@capacitor/android": "^8.0.0",

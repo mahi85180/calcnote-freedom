@@ -7646,6 +7646,11 @@ const SendQ = {
     if (logs.size && KH.data) { for (const [x, ok] of logs) khLogMsg(x.ids, x.ch, ok); await khSave(); }
     if (ch) await this.save();
     if (gone.length) { try { await p.qRemove({ ids: gone }); } catch (e) { console.error(e); } }
+    // the phone (or a restart) ended the app in the middle: a fresh list goes on by itself, an old one waits for a yes
+    const left = (r.items || []).filter(n => n.st === 'wait' || n.st === 'busy');
+    if (left.length && !r.running && !this.paused && Date.now() - (this.kick || 0) > 8000) {
+      this.kick = Date.now(); if (Date.now() - Math.max(...left.map(n => +n.at || 0)) < 12 * 3600e3) { this.running = true; try { await p.qStart(); } catch (e) { console.error(e); } } else this.paused = 'Ye message pehle ke hain – ab bhejein ya chhod dein?';
+    }
     this.pill(); if (this.onChange) this.onChange();
     clearTimeout(this.timer); if (this.running || (r.items || []).some(n => n.st === 'wait' || n.st === 'busy')) this.timer = setTimeout(() => this.sync(), document.visibilityState !== 'visible' ? 8000 : Date.now() - (this.addedAt || 0) < 6000 ? 300 : 1500);
   },

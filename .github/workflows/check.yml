@@ -1,7 +1,7 @@
 name: Check (branches)
 
-# Every push to a dev/… branch: web tests, security rules on the Firestore emulator, Android build and a run on an Android emulator.
-# Nothing is released from here.
+# Every push to a dev/… branch: web tests, security rules + the real sync on the Firebase emulators, Android build and a run on
+# Android emulators (update from the last public release, SMS queue …).  Nothing is released from here.
 on:
   push:
     branches: ['dev/**']
@@ -15,13 +15,13 @@ concurrency:
 
 jobs:
   rules:
-    name: Server rules
+    name: Server rules + real sync
     runs-on: ubuntu-24.04
-    timeout-minutes: 12
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 22 }
+        with: { node-version: 22, cache: npm }
       - uses: actions/setup-java@v4
         with: { distribution: temurin, java-version: '25' }
       - name: Rules test
@@ -31,12 +31,100 @@ jobs:
           npm init -y > /dev/null && npm i --no-audit --no-fund firebase @firebase/rules-unit-testing firebase-tools > npm.log 2>&1 || (tail -20 npm.log; exit 1)
           npx firebase emulators:exec --only firestore --project demo-calcnote "node tests/rules-test.js" 2>&1 | tee "$GITHUB_WORKSPACE/rules.log"
           exit ${PIPESTATUS[0]}
+      - name: Sync with the real Firebase SDK
+        if: always()
+        shell: bash
+        run: |
+          npm ci > /dev/null && npm run build && npx playwright install --with-deps chromium > /dev/null
+          /tmp/r/node_modules/.bin/firebase emulators:exec --only firestore,auth --project demo-calcnote "node tests/live-test.js" 2>&1 | tee live.log
+          exit ${PIPESTATUS[0]}
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: rules-log, path: rules.log, if-no-files-found: ignore }
+        with: { name: rules-log, path: '*.log', if-no-files-found: ignore }
+
+  web:
+    name: Web tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci && npm run build && npx playwright install --with-deps chromium
+      - shell: bash
+        run: npm test > web.log 2>&1; r=$?; tail -40 web.log; exit $r
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: web-log, path: web.log, if-no-files-found: ignore }
+
+  apk:
+    name: Android build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21', cache: gradle }
+      - shell: bash
+        env: { VERSION_CODE: '9001', VERSION_NAME: 'test', BUILD_NUMBER: '9001' }
+        run: |
+          set -o pipefail
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          npm ci > /dev/null && npm run build && npx cap sync android
+          # same key as the release (so it installs over it), but the test may look into the app
+          sed -i 's/"webContentsDebuggingEnabled": *false/"webContentsDebuggingEnabled": true/' android/app/src/main/assets/capacitor.config.json && grep -n Debugging android/app/src/main/assets/capacitor.config.json
+          cd android && chmod +x gradlew && ./gradlew assembleRelease lintVitalRelease --no-daemon --stacktrace 2>&1 | tee ../gradle.log | grep -vE "^$|UP-TO-DATE|NO-SOURCE" | tail -60
+      - run: mkdir -p apk && cp android/app/build/outputs/apk/release/*.apk apk/new.apk && ls -la apk
+      - uses: actions/upload-artifact@v4
+        with: { name: test-apk, path: apk/new.apk }
+      - shell: bash
+        if: always()
+        run: tail -120 gradle.log > gradle-tail.log || true
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: gradle-log, path: gradle-tail.log, if-no-files-found: ignore }
+
+  phone:
+    name: Android ${{ matrix.api }}
+    needs: apk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    strategy:
+      fail-fast: false
+      matrix: { api: [29, 34, 36] }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/download-artifact@v4
+        with: { name: test-apk, path: apk }
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - run: curl -fsSL -o apk/old.apk https://github.com/${{ github.repository }}/releases/download/v4.5.0-build27/CalcNote-Freedom-v4.5.0-build27.apk && ls -la apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        env: { OLD_APK: apk/old.apk, NEW_APK: apk/new.apk, OUT: out-${{ matrix.api }} }
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 4096M
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: node tests/android-test.js 2>&1 | tee android-${{ matrix.api }}.log; exit ${PIPESTATUS[0]}
+      - run: mkdir -p up && cp android-*.log up/ ; for f in out-${{ matrix.api }}/*; do cp "$f" "up/a${{ matrix.api }}-$(basename "$f")"; done; ls -la up
+        if: always()
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'phone-${{ matrix.api }}', path: up, if-no-files-found: ignore }
 
   status:
-    needs: [rules]
+    needs: [rules, web, apk, phone]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -46,8 +134,8 @@ jobs:
       - shell: bash
         run: |
           mkdir -p /tmp/s && cd /tmp/s
-          { echo "commit: ${{ github.sha }}"; echo "rules: ${{ needs.rules.result }}"; echo "time: $(date -u +%FT%TZ)"; } > status.txt
-          find "$GITHUB_WORKSPACE/artifacts" -type f \( -name '*.log' -o -name '*.txt' -o -name '*.png' \) -size -1500k -exec cp {} . \; 2>/dev/null || true
+          { echo "commit: ${{ github.sha }}"; echo "rules: ${{ needs.rules.result }}"; echo "web: ${{ needs.web.result }}"; echo "apk: ${{ needs.apk.result }}"; echo "phone: ${{ needs.phone.result }}"; echo "time: $(date -u +%FT%TZ)"; } > status.txt
+          find "$GITHUB_WORKSPACE/artifacts" -type f \( -name '*.log' -o -name '*.txt' -o -name '*.png' \) -size -2500k -exec cp {} . \; 2>/dev/null || true
           git init -q && git checkout -q -b ci-check
           git config user.name "github-actions" && git config user.email "actions@github.com"
           git add . && git commit -qm "check ${{ github.sha }}"
