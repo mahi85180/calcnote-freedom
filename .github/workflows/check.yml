@@ -87,13 +87,20 @@ jobs:
         with: { name: gradle-log, path: gradle-tail.log, if-no-files-found: ignore }
 
   phone:
-    name: Android ${{ matrix.api }}
+    name: Android ${{ matrix.api }} ${{ matrix.gpu }}
     needs: apk
     runs-on: ubuntu-24.04
     timeout-minutes: 35
     strategy:
       fail-fast: false
-      matrix: { api: [29, 34, 35] }
+      matrix:
+        include:                        # 29 has a WebView from 2019 (the old release does not start there), 35/36 need another way of drawing
+          - { api: 29, gpu: swiftshader_indirect, old: '' }
+          - { api: 34, gpu: swiftshader_indirect, old: apk/old.apk }
+          - { api: 35, gpu: swangle_indirect, old: apk/old.apk }
+          - { api: 35, gpu: guest, old: apk/old.apk }
+          - { api: 36, gpu: swangle_indirect, old: apk/old.apk }
+          - { api: 36, gpu: lavapipe, old: apk/old.apk }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -107,9 +114,9 @@ jobs:
       - run: curl -fsSL -o apk/old.apk https://github.com/${{ github.repository }}/releases/download/v4.5.0-build27/CalcNote-Freedom-v4.5.0-build27.apk && ls -la apk
       - uses: reactivecircus/android-emulator-runner@v2
         env:
-          OLD_APK: apk/old.apk
+          OLD_APK: ${{ matrix.old }}
           NEW_APK: apk/new.apk
-          OUT: out-${{ matrix.api }}
+          OUT: out
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
@@ -118,17 +125,17 @@ jobs:
           cores: 4
           ram-size: 3072M
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: bash tests/android.sh ${{ matrix.api }}
+          emulator-options: -no-window -gpu ${{ matrix.gpu }} -noaudio -no-boot-anim -camera-back none
+          script: bash tests/android.sh ${{ matrix.api }}-${{ matrix.gpu }}
       - name: Collect
         if: always()
         shell: bash
         run: |
           mkdir -p up; cp android-*.log up/ || true
-          for f in out-${{ matrix.api }}/*; do cp "$f" "up/a${{ matrix.api }}-$(basename "$f")"; done; ls -la up
+          for f in out/*; do cp "$f" "up/a${{ matrix.api }}-${{ matrix.gpu }}-$(basename "$f")"; done; ls -la up
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: 'phone-${{ matrix.api }}', path: up, if-no-files-found: ignore }
+        with: { name: 'phone-${{ matrix.api }}-${{ matrix.gpu }}', path: up, if-no-files-found: ignore }
 
   status:
     needs: [rules, web, apk, phone]

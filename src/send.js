@@ -16,16 +16,17 @@ const SendQ = {
   start() {
     const p = khPlugin(); if (p && p.addListener) { try { p.addListener('queue', () => { clearTimeout(this.evT); this.evT = setTimeout(() => this.sync(), 250); }); } catch (e) {} }
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.sync(); });
-    return this.load().then(() => this.sync()).catch(e => console.error(e));
+    return this.load().then(() => this.sync()).then(() => khResumePrep()).catch(e => console.error(e));
   },
   open() { return this.items.filter(x => !SQ_FINAL.has(x.st)); },
   batch(b) { return this.items.filter(x => x.b === b); },
   /* ask the phone how far it is; new results go into the khata ("msg ✓") */
   async sync() {
     const p = khPlugin(); if (!p || !p.qState) { this.pill(); return; }
-    let r; try { r = await p.qState(); } catch (e) { if (!khNotImpl(e)) console.error(e); this.pill(); return; }
+    const seq = this.seq; let r; try { r = await p.qState(); } catch (e) { if (!khNotImpl(e)) console.error(e); this.pill(); return; }
     await this.load(); this.running = !!r.running; this.paused = r.paused || ''; this.today = +r.today || 0;
-    const byId = new Map(this.items.map(x => [x.id, x])); let ch = false; const gone = [], logs = new Map();
+    const byId = new Map(this.items.map(x => [x.id, x])); let ch = false; const gone = [], logs = new Map(), known = new Set((r.items || []).map(n => n.id));
+    if (!this.adding && this.seq === seq) for (const x of this.items) if (x.auto && !SQ_FINAL.has(x.st) && !known.has(x.id) && Date.now() - x.t > 60000) { x.st = 'fail'; x.why = 'Beech mein ruk gaya – gaya ya nahi, pakka nahi'; x.t = Date.now(); x.lg = 1; ch = true; }      // the phone's own list does not know it: never guess, show it
     for (const n of r.items || []) {
       const x = byId.get(n.id); if (!x) { gone.push(n.id); continue; }
       if (x.st !== n.st || x.why !== (n.why || '')) { if (!(x.st === 'done' && n.st === 'sent')) { x.st = n.st; x.why = n.why || ''; x.t = n.at || x.t; ch = true; } }
@@ -37,8 +38,9 @@ const SendQ = {
     if (gone.length) { try { await p.qRemove({ ids: gone }); } catch (e) { console.error(e); } }
     // the phone (or a restart) ended the app in the middle: a fresh list goes on by itself, an old one waits for a yes
     const left = (r.items || []).filter(n => n.st === 'wait' || n.st === 'busy');
-    if (left.length && !r.running && !this.paused && Date.now() - (this.kick || 0) > 8000) {
-      this.kick = Date.now(); if (Date.now() - Math.max(...left.map(n => +n.at || 0)) < 12 * 3600e3) { this.running = true; try { await p.qStart(); } catch (e) { console.error(e); } } else this.paused = 'Ye message pehle ke hain – ab bhejein ya chhod dein?';
+    if (left.length && !r.running && !this.paused) {
+      if (Date.now() - Math.max(...left.map(n => +n.at || 0)) >= 12 * 3600e3) this.paused = 'Ye message pehle ke hain – ab bhejein ya chhod dein?';
+      else if (Date.now() - (this.kick || 0) > 8000) { this.kick = Date.now(); this.running = true; try { await p.qStart({ ids: left.map(n => n.id) }); } catch (e) { console.error(e); } }
     }
     this.pill(); if (this.onChange) this.onChange();
     clearTimeout(this.timer); if (this.running || (r.items || []).some(n => n.st === 'wait' || n.st === 'busy')) this.timer = setTimeout(() => this.sync(), document.visibilityState !== 'visible' ? 8000 : Date.now() - (this.addedAt || 0) < 6000 ? 300 : 1500);
@@ -46,20 +48,29 @@ const SendQ = {
   /* WhatsApp (official) could not deliver: the same message as an SMS */
   fallback(x) { this.add([{ id: newId('q_'), b: x.b, pid: x.pid, name: x.name, to: x.to, ch: 'sms', text: x.sms, ids: x.ids, st: 'wait', t: Date.now(), auto: 1 }]); },
   async add(list) {
-    await this.load(); this.items.push(...list); await this.save();
-    const auto = list.filter(x => x.auto); const p = khPlugin();
+    this.adding = (this.adding || 0) + 1;
+    this.seq = (this.seq || 0) + 1;
+    try { await this.load(); await this.stale(list); for (const x of list) x.t = Date.now(); this.items.push(...list); await this.save(); await this.hand(list.filter(x => x.auto)); } finally { this.adding--; }
+    this.sync();
+  },
+  /* stopped earlier and never sent, and now there is newer news for the same customer: the old text (old balance) must not arrive after it */
+  async stale(list) {
+    const k = x => x.ch + '|' + (x.pid || x.to); const now = new Set(list.map(k)); const old = this.items.filter(x => x.auto && (x.st === 'hold' || (x.st === 'wait' && this.paused)) && now.has(k(x))); if (!old.length) return;
+    const p = khPlugin(); if (p) { try { await p.qRemove({ ids: old.map(x => x.id) }); } catch (e) { console.error(e); } } for (const x of old) { x.st = 'skip'; x.why = 'Naya message bheja gaya'; x.t = Date.now(); }
+  },
+  async hand(auto) {
+    const p = khPlugin();
     if (auto.length && p) {
       try { await p.qAdd({ items: auto.map(x => ({ id: x.id, to: x.ch === 'wa' ? khPhone(x.to) : String(x.to).replace(/[^\d+]/g, ''), name: x.name, ch: x.ch, text: x.text || '', body: x.body || null })), gap: 2300, limit: +settings.smsLimit || 100 }); this.running = true; this.addedAt = Date.now(); }
       catch (e) { console.error(e); for (const x of auto) { x.st = 'fail'; x.why = (e && e.message) || 'Nahi gaya'; } await this.save(); }
     }
-    this.sync();
   },
   async again(ids) {                                               // failed ones once more (new ids: the old result stays in the record)
     await this.load(); const list = this.items.filter(x => ids.includes(x.id)); for (const x of list) x.st = 'skip';
     await this.add(list.map(x => Object.assign({}, x, { id: newId('q_'), st: x.auto ? 'wait' : 'todo', why: '', lg: 0, t: Date.now() })));
   },
   async stop() { const p = khPlugin(); if (p) { try { await p.qStop(); } catch (e) {} } this.sync(); },
-  async go() { const p = khPlugin(); if (p) { try { await p.qStart(); } catch (e) { toast('Shuru nahi hua'); } } this.sync(); },
+  async go(ids) { const p = khPlugin(); if (p) { try { await p.qStart(ids ? { ids } : {}); } catch (e) { toast('Shuru nahi hua'); } } this.sync(); },
   async drop(ids) { const p = khPlugin(); if (p) { try { await p.qRemove({ ids }); } catch (e) {} } for (const x of this.items) if (ids.includes(x.id) && !SQ_FINAL.has(x.st)) { x.st = 'skip'; x.t = Date.now(); } await this.save(); this.sync(); },
   /* small round counter that stays on every screen while something is on its way */
   pill() {
@@ -67,7 +78,7 @@ const SendQ = {
     if (!auto.length && !man.length) { if (b) b.remove(); return; }
     if (!b) { b = el('button', { id: 'sendPill', class: 'send-pill', onclick: () => khSendSheet() }); document.body.append(b); }
     const B = new Set(auto.map(x => x.b)); const all = this.items.filter(x => B.has(x.b) && x.auto && x.st !== 'skip'); const done = all.filter(x => SQ_FINAL.has(x.st)).length;
-    b.className = 'send-pill' + (this.paused ? ' warn' : this.running ? ' run' : ''); b.textContent = auto.length ? (this.paused ? `⚠ ${auto.length} baaki` : `📨 ${done}/${all.length}`) : `💬 ${man.length} baaki`;
+    const halt = this.paused || (!this.running && auto.some(x => x.st === 'hold')); b.className = 'send-pill' + (halt ? ' warn' : this.running ? ' run' : ''); b.textContent = auto.length ? (halt ? `⚠ ${auto.length} baaki` : `📨 ${done}/${all.length}`) : `💬 ${man.length} baaki`;
   },
   /* on the publish list: how to reach many people with one tap */
   hint(m, setAll) {
@@ -151,14 +162,45 @@ function khJobsFor(party, text, ids, ch = khChannel(party), extra = {}) {
   if (!khHasPhone(party.phone) || ch === 'none') return [];
   return (ch === 'both' ? ['sms', 'wa'] : [ch]).map(c => Object.assign({ party, ch: c, text, ids }, extra));
 }
+const khPerm = { sheet: null };
+/* no SMS permission: Android (15+) hides it for apps that did not come from the Play Store until the person allows it once */
+function khSmsHelp(p) {
+  return new Promise(resolve => {
+    let away = false, done = false; const end = v => { if (done) return; done = true; document.removeEventListener('visibilitychange', back); Sheet.onClose = null; Sheet.close(); resolve(v); };
+    const back = async () => { if (document.visibilityState !== 'visible' || !away) return; away = false; try { const i = await p.apps(); if (i.smsPermission) { toast('✓ Permission mil gayi'); end(true); } } catch (e) {} };
+    document.addEventListener('visibilitychange', back);
+    Sheet.show(el('div', { class: 'kf' }, el('h3', { text: '✉️ SMS ki permission chahiye' }), el('p', { class: 'msg', text: 'Iske bina phone khud SMS nahi bhej sakta. Ek baar permission dein – phir hamesha ek click mein sabko jaayega.' }),
+      el('ol', { class: 'kf-steps' }, el('li', { text: '"Settings kholein" dabayein' }), el('li', { text: 'Upar ⋮ (teen dot) dikhe to "Allow restricted settings" dabayein' }), el('li', { text: 'Permissions → SMS → Allow' }), el('li', { text: 'Wapas is app mein aayein – message apne aap jaane lagenge' })),
+      el('div', { class: 'sheet-actions text' }, el('button', { class: 'btn cancel', id: 'khPermNo', text: 'Ek-ek karke bhejein', onclick: () => end(false) }), el('button', { class: 'btn ok', id: 'khPermGo', text: 'Settings kholein', onclick: async () => { away = true; Lock.trip(); try { await p.appSettings(); } catch (e) { away = false; toast('Phone ki Settings → Apps → CalcNote Freedom → Permissions → SMS'); } } }))), () => end(false));
+  });
+}
 async function khSmsAllowed() {
   const p = khPlugin(); if (!p || !p.qAdd) return false; if (khSmsAsk.denied) return false;
-  try { const i = await p.apps(); if (i.sms === false) return false; if (i.smsPermission) return true; Lock.trip(); const r = await p.requestSms(); if (r && r.granted) return true; khSmsAsk.denied = true; setTimeout(() => { khSmsAsk.denied = false; }, 60000); toast('SMS ki permission nahi mili – ek-ek karke SMS app khulegi', 4000); } catch (e) { console.error(e); }
+  try { const i = await p.apps(); if (i.sms === false) return false; if (i.smsPermission) return true; Lock.trip(); const r = await p.requestSms(); if (r && r.granted) return true; if (p.appSettings && await khSmsHelp(p)) return true; khSmsAsk.denied = true; setTimeout(() => { khSmsAsk.denied = false; }, 60000); } catch (e) { console.error(e); }
   return false;
 }
+/* Written down before anything slow happens (permission, upload of the pages): if the app dies in between, it asks at the next start. */
+const khPrepLine = x => ({ date: x.date, reasonName: x.reasonName, amount: x.amount, flip: x.flip, kind: x.kind });
+const khPrep = { mine: new Set(), q: Promise.resolve(), get: async () => { const l = await Store.get('sendprep'); return Array.isArray(l) ? l : []; },
+  edit(fn) { return this.q = this.q.then(async () => { const n = fn(await this.get()); if (n.length) await Store.set('sendprep', n); else await Store.remove('sendprep'); }).catch(e => console.error(e)); } };
+async function khResumePrep() {
+  await SendQ.load(); const d = (await khPrep.get().catch(() => [])).find(x => !khPrep.mine.has(x.b)); if (!d) return; const drop = () => khPrep.edit(l => l.filter(x => x.b !== d.b));
+  if (!Array.isArray(d.jobs) || !d.jobs.length || Date.now() - d.t > 2 * 864e5 || SendQ.items.some(x => x.b === d.b)) { await drop(); return khResumePrep(); }                // too old, or already on the list: nothing to ask
+  if (Sheet.isOpen || pageStack.length || $('#lock').classList.contains('open') || $('#trouble') || !KH.data) { clearTimeout(khResumePrep.t); khResumePrep.t = setTimeout(() => khResumePrep().catch(e => console.error(e)), 3000); return; }
+  const n = new Set(d.jobs.map(j => j.pid || j.phone)).size;
+  const yes = await dialogConfirm({ title: '📨 Message bhejna reh gaya', message: `${n} logon ko message bhejne se pehle app band ho gayi thi (${khAgo(new Date(d.t).toISOString())}). Khate mein entry ho chuki hai, sirf message baaki hai. Ab bhejein?`, okText: `Haan, ${n} ko bhejein` });
+  await drop(); if (!yes) return;
+  await khSendJobs(d.jobs.map(j => ({ party: khParty(j.pid) || { id: '', name: j.name, phone: j.phone }, ch: j.ch, text: j.text, ids: j.ids, lines: j.lines || undefined, edited: j.edited })), d.title, true);
+}
 async function khSendJobs(jobs, title = '📨 Messages', auto = false) {
-  if (!jobs.length) return;
-  const b = newId('b_'), now = Date.now(); const seen = new Set();
+  if (!jobs.length) return; const b = newId('b_'); khPrep.mine.add(b);
+  try {
+    await khPrep.edit(l => [...l, { b, t: Date.now(), title, jobs: jobs.map(j => ({ pid: j.party.id || '', name: j.party.name, phone: j.party.phone, ch: j.ch, text: j.text, ids: j.ids || [], lines: j.lines ? j.lines.map(khPrepLine) : null, edited: !!j.edited })) }]);
+    await khSendList(jobs, title, auto, b);
+  } finally { khPrep.edit(l => l.filter(x => x.b !== b)); }
+}
+async function khSendList(jobs, title, auto, b) {
+  const now = Date.now(); const seen = new Set();
   jobs = jobs.filter(j => { const k = j.ch + '|' + (j.party.id || j.party.phone); if (seen.has(k)) return false; seen.add(k); return khHasPhone(j.party.phone); });      // one customer, one message
   const smsAuto = jobs.some(j => j.ch === 'sms') && (await khSmsAllowed()); const waAuto = SendQ.wa();
   jobs.sort((a, c) => (a.ch === 'sms' ? 0 : 1) - (c.ch === 'sms' ? 0 : 1)); const autoJobs = jobs.filter(j => j.ch === 'sms' ? smsAuto : waAuto);
@@ -180,7 +222,7 @@ async function khSendJobs(jobs, title = '📨 Messages', auto = false) {
 }
 
 /* ---------------- the sheet: how far is it ---------------- */
-const SQ_WORD = { wait: '…', busy: '…', sent: '✓ Gaya', done: '✓✓ Pahuncha', open: '✓ Khula', todo: '', skip: 'Chhoda' };
+const SQ_WORD = { wait: '…', busy: '…', hold: 'Ruka hai', sent: '✓ Gaya', done: '✓✓ Pahuncha', open: '✓ Khula', todo: '', skip: 'Chhoda' };
 function khSendSheet(o = {}) {
   const B = o.batch ? new Set([o.batch]) : new Set(SendQ.open().map(x => x.b)); const items = () => SendQ.items.filter(x => B.has(x.b) && x.st !== 'skip');
   const prog = el('div', { class: 'kq-prog' }), bar = el('div', { class: 'kq-bar' }, el('i')), list = el('div', { class: 'kq-list' }), msg = el('p', { class: 'msg' }), warn = el('div', {}), foot = el('div', { class: 'sheet-actions' });
@@ -201,14 +243,14 @@ function khSendSheet(o = {}) {
     !x.auto || x.st === 'fail' ? el('button', { class: 'kq-btn', text: x.st === 'open' ? 'Dobara' : x.st === 'fail' ? 'Dobara' : 'Bhejo', disabled: !!x.busy, onclick: () => { paused = true; if (x.auto) SendQ.again([x.id]).then(draw); else openOne(x); } }) : null);
   function draw() {
     if (closed) return; const L = items(); const auto = L.filter(x => x.auto), man = L.filter(x => !x.auto);
-    const a1 = auto.filter(x => ['sent', 'done'].includes(x.st)).length, a2 = auto.filter(x => x.st === 'done').length, af = auto.filter(x => x.st === 'fail').length, left = auto.filter(x => x.st === 'wait' || x.st === 'busy').length;
+    const a1 = auto.filter(x => ['sent', 'done'].includes(x.st)).length, a2 = auto.filter(x => x.st === 'done').length, af = auto.filter(x => x.st === 'fail').length, left = auto.filter(x => x.st === 'wait' || x.st === 'busy').length, held = auto.filter(x => x.st === 'hold' || (x.st === 'wait' && SendQ.paused));
     const m1 = man.filter(x => x.st === 'open').length, mf = man.filter(x => x.st === 'fail').length;
     prog.textContent = [auto.length ? `${a1}/${auto.length} apne aap gaye` + (a2 ? ` · ${a2} pahunche` : '') : '', man.length ? `${man.every(x => x.ch === 'wa') ? 'WhatsApp' : man.every(x => x.ch === 'sms') ? 'SMS app' : 'Message'} ${m1}/${man.length} khule` : '', af + mf ? `${af + mf} fail` : ''].filter(Boolean).join(' · ');
     bar.firstChild.style.width = (L.length ? Math.round(100 * L.filter(x => SQ_FINAL.has(x.st)).length / L.length) : 0) + '%';
-    msg.textContent = left ? 'Phone khud bhej raha hai – app band kar dein ya doosra kaam karein, ye chalta rahega.' : man.some(x => !SQ_FINAL.has(x.st)) ? 'Message likha hua khulega – Send dabakar wapas aayein, agla apne aap khulega.' : L.length ? 'Sab nipat gaya.' : 'Abhi koi message nahi.';
-    warn.replaceChildren(left && SendQ.paused ? el('div', { class: 'kp-warn' }, el('b', { text: '⚠ Ruk gaya' }), el('span', { text: SendQ.paused }), el('div', { class: 'chips' }, el('button', { class: 'chip active', id: 'sqGo', text: `▶ Baaki ${left} bhejein`, onclick: () => SendQ.go() }), el('button', { class: 'chip', text: 'Baaki ko chhod dein', onclick: () => SendQ.drop(auto.filter(x => x.st === 'wait').map(x => x.id)).then(draw) }))) : '');
-    const order = { fail: 0, busy: 1, wait: 2, todo: 2, open: 3, sent: 4, done: 5 };
-    list.replaceChildren(...L.slice().sort((a, c) => (order[a.st] ?? 9) - (order[c.st] ?? 9)).slice(0, 200).map(row));
+    msg.textContent = held.length ? 'Ye message abhi ruke hue hain – aap batayein.' : left ? 'Phone khud bhej raha hai – app band kar dein ya doosra kaam karein, ye chalta rahega.' : man.some(x => !SQ_FINAL.has(x.st)) ? 'Message likha hua khulega – Send dabakar wapas aayein, agla apne aap khulega.' : L.length ? 'Sab nipat gaya.' : 'Abhi koi message nahi.';
+    warn.replaceChildren(held.length ? el('div', { class: 'kp-warn' }, el('b', { text: '⚠ Ruk gaya' }), el('span', { text: SendQ.paused || 'Ye pehle roke gaye the' }), el('div', { class: 'chips' }, el('button', { class: 'chip active', id: 'sqGo', text: `▶ Baaki ${held.length} bhejein`, onclick: () => SendQ.go(held.map(x => x.id)) }), el('button', { class: 'chip', id: 'sqDrop', text: 'Baaki ko chhod dein', onclick: () => SendQ.drop(held.map(x => x.id)).then(draw) }))) : '');
+    const order = { fail: 0, busy: 1, hold: 2, wait: 2, todo: 2, open: 3, sent: 4, done: 5 }, ord = x => x.st in order ? order[x.st] : 9;
+    list.replaceChildren(...L.slice().sort((a, c) => ord(a) - ord(c)).slice(0, 200).map(row));
     const next = manual()[0], fails = L.filter(x => x.st === 'fail');
     foot.replaceChildren(el('button', { class: 'btn cancel', id: 'sqClose', text: left ? 'Theek hai' : 'Band karein', onclick: () => Sheet.close() }), ...[
       left && SendQ.running && !SendQ.paused ? el('button', { class: 'btn cancel', id: 'sqStop', text: '✋ Roko', onclick: () => SendQ.stop() }) : null,
@@ -236,7 +278,7 @@ function khRenderSent(body) {
   wrap.append(el('p', { class: 'kk-note', text: `Kis grahak ko message gaya, kisko nahi (pichhle 45 din). Aaj ${SendQ.today} SMS gaye.` }));
   if (!list.length) wrap.append(el('div', { class: 'kk-empty', text: 'Abhi koi message nahi bheja gaya.' }));
   for (const a of list) {
-    const n = st => a.filter(x => st.includes(x.st)).length; const f = n(['fail']), w = n(['wait', 'busy', 'todo']); const t = new Date(Math.min(...a.map(x => x.t))).toISOString();
+    const n = st => a.filter(x => st.includes(x.st)).length; const f = n(['fail']), w = n(['wait', 'busy', 'hold', 'todo']); const t = new Date(Math.min(...a.map(x => x.t))).toISOString();
     wrap.append(el('button', { class: 'kk-row', onclick: () => khSendSheet({ batch: a[0].b, title: a[0].title }) }, el('span', { class: 'kk-av cus', text: String(a.length) }),
       el('span', { class: 'mid' }, el('b', { text: a.length === 1 ? a[0].name : `${a.length} logon ko` }), el('span', { text: `${khDayHead(khISODay(new Date(t)))} · ${khTime(t)}` })),
       el('span', { class: 'kk-amt ' + (f ? 'get' : w ? '' : 'give') }, el('b', { text: f ? `${f} fail` : w ? `${w} baaki` : '✓ Sab gaye' }), el('span', { text: [n(['done']) ? n(['done']) + ' pahunche' : '', n(['sent']) ? n(['sent']) + ' gaye' : '', n(['open']) ? n(['open']) + ' khule' : ''].filter(Boolean).join(' · ') }))));

@@ -22,6 +22,8 @@ import java.util.Set;
  * It survives closing the app and restarting the phone. Every message is taken exactly once:
  * wait → busy → sent → done (delivered) | fail. A message that was "busy" when the app died is
  * never sent again by itself – it is marked so that a person decides.
+ * "hold": stopped by the person (or by a problem) and never taken up again without a tap – also not when
+ * new messages come in later.
  */
 final class SendQueue {
     interface Listener { void changed(); }
@@ -78,6 +80,7 @@ final class SendQueue {
             for (int i = 0; i < items.length(); i++) have.add(items.optJSONObject(i).optString("id"));
             int n = 0;
             try {
+                if (!o.optString("paused").isEmpty()) hold(items, null);                    // what was stopped stays stopped, only the new ones go
                 for (int i = 0; i < list.length(); i++) {
                     JSONObject x = list.getJSONObject(i);
                     if (!have.add(x.optString("id"))) continue;
@@ -93,6 +96,38 @@ final class SendQueue {
             save(c);
             return n;
         }
+    }
+
+    /** waiting ones that are not in "keep" are put on hold */
+    private static void hold(JSONArray items, Set<String> keep) throws JSONException {
+        for (int i = 0; i < items.length(); i++) {
+            JSONObject x = items.optJSONObject(i);
+            if ("wait".equals(x.optString("st")) && (keep == null || !keep.contains(x.optString("id")))) x.put("st", "hold");
+        }
+    }
+
+    /** the person said "go on" – for these messages (null = all) */
+    static void resume(Context c, JSONArray ids) {
+        synchronized (LOCK) {
+            JSONObject o = load(c);
+            JSONArray items = o.optJSONArray("items");
+            Set<String> want = null;
+            if (ids != null) { want = new HashSet<>(); for (int i = 0; i < ids.length(); i++) want.add(ids.optString(i)); }
+            try {
+                if (want != null && !o.optString("paused").isEmpty()) hold(items, want);
+                for (int i = 0; i < items.length(); i++) {
+                    JSONObject x = items.optJSONObject(i);
+                    if ("hold".equals(x.optString("st")) && (want == null || want.contains(x.optString("id")))) { x.put("st", "wait"); x.put("at", System.currentTimeMillis()); }
+                }
+                o.put("paused", "");
+            } catch (JSONException ignored) { }
+            save(c);
+        }
+    }
+
+    /** is there something to do right now? */
+    static boolean ready(Context c) {
+        synchronized (LOCK) { return load(c).optString("paused").isEmpty() && count(c, "wait") > 0; }
     }
 
     /** the next waiting message, already marked busy (null = nothing to do) */

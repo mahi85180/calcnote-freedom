@@ -497,7 +497,7 @@ function khFill(tpl, vars) {
   const out = [];
   for (const line of String(tpl || '').split('\n')) {
     const had = RE.test(line); RE.lastIndex = 0;
-    const r = line.replace(RE, (m, k) => { const v = { name: vars.naam, shop: vars.dukaan }[k] ?? vars[k]; return v == null ? '' : String(v); });
+    const r = line.replace(RE, (m, k) => { const al = { name: vars.naam, shop: vars.dukaan }[k], v = al != null ? al : vars[k]; return v == null ? '' : String(v); });
     if (had && /^[\s–\-:·]*$/.test(r)) continue;                    // e.g. "– {dukaan}" with no shop name
     out.push(r);
   }

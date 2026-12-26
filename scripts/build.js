@@ -3,6 +3,7 @@ const fs = require('fs');
 const path = require('path');
 const crypto = require('crypto');
 const root = path.join(__dirname, '..');
+const { oldCss } = require('./old-css');
 const pkg = require(path.join(root, 'package.json'));
 const out = path.join(root, 'docs');
 fs.mkdirSync(out, { recursive: true });
@@ -23,11 +24,12 @@ html = html.replace('/*FB_CONFIG*/null', () => fs.existsSync(fbCfg) ? JSON.strin
 fs.copyFileSync(path.join(root, 'vendor/firebase.bundle.js'), path.join(out, 'fb.js'));
 const icon96 = path.join(root, 'assets/icon-96.png');
 html = html.replace("'/*APP_ICON*/'", () => fs.existsSync(icon96) ? `'data:image/png;base64,${fs.readFileSync(icon96).toString('base64')}'` : "''");
+html = oldCss(html);
 fs.writeFileSync(path.join(out, 'index.html'), html);
 // the page a customer opens from the khata link (data travels inside the link after #)
 fs.mkdirSync(path.join(out, 'k'), { recursive: true });
 const pub = fs.existsSync(fbCfg) ? JSON.parse(fs.readFileSync(fbCfg, 'utf8')) : null;
-fs.writeFileSync(path.join(out, 'k', 'index.html'), fs.readFileSync(path.join(root, 'src/khata-view.html'), 'utf8').replace('/*QR_INLINE*/', () => qrLib).replace('/*FB_PUB*/null', () => pub ? JSON.stringify({ p: pub.projectId, k: pub.apiKey }) : 'null'));
+fs.writeFileSync(path.join(out, 'k', 'index.html'), oldCss(fs.readFileSync(path.join(root, 'src/khata-view.html'), 'utf8').replace('/*QR_INLINE*/', () => qrLib).replace('/*FB_PUB*/null', () => pub ? JSON.stringify({ p: pub.projectId, k: pub.apiKey }) : 'null')));
 fs.writeFileSync(path.join(out, 'k', 'ok.txt'), 'ok\n');
 
 fs.copyFileSync(path.join(root, 'assets/icon.svg'), path.join(out, 'icon.svg'));

@@ -112,7 +112,7 @@ body.divider .rescol{border-left:1.5px solid var(--divider)}
 body.separators .ml,body.separators .g,body.separators .r{box-shadow:inset 0 -1px 0 var(--row-border)}
 body.hl-line.focused .ml.cur,body.hl-line.focused .g.cur,body.hl-line.focused .r.cur{background:var(--row-active)}
 .ed{
-  position:absolute;inset:0;width:100%;height:100%;margin:0;border:0;outline:0;resize:none;overflow:hidden;background:transparent;
+  position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;margin:0;border:0;outline:0;resize:none;overflow:hidden;background:transparent;
   color:transparent;-webkit-text-fill-color:transparent;caret-color:var(--strong);-webkit-user-select:text;user-select:text;display:block;
 }
 .ed::selection{background:color-mix(in srgb,var(--primary) 38%,transparent);color:transparent}
@@ -202,7 +202,7 @@ body.kp-open .keypad{display:block}
 .key.add{background:transparent;border:2px dashed var(--border);box-shadow:none;color:var(--text-2);font-size:14px}
 
 /* OVERLAYS */
-.overlay{position:fixed;inset:0;background:var(--overlay);z-index:60;opacity:0;pointer-events:none;transition:opacity .25s}
+.overlay{position:fixed;top:0;right:0;bottom:0;left:0;background:var(--overlay);z-index:60;opacity:0;pointer-events:none;transition:opacity .25s}
 .overlay.open{opacity:1;pointer-events:auto}
 
 /* SIDEBAR */
@@ -244,7 +244,7 @@ html[data-theme="dark"] .sidebar-header,html[data-theme="black"] .sidebar-header
 .empty-note{padding:10px 18px;color:var(--text-2);font-size:14px}
 
 /* SETTINGS PAGES */
-.page{position:fixed;inset:0;z-index:70;display:flex;flex-direction:column;background:#303030;color:#ECECEC;transform:translateX(100%);transition:transform .22s cubic-bezier(.4,0,.2,1);visibility:hidden}
+.page{position:fixed;top:0;right:0;bottom:0;left:0;z-index:70;display:flex;flex-direction:column;background:#303030;color:#ECECEC;transform:translateX(100%);transition:transform .22s cubic-bezier(.4,0,.2,1);visibility:hidden}
 html[data-theme="black"] .page{background:#000}
 .page.open{transform:none;visibility:visible}
 .page-header{display:flex;align-items:center;gap:6px;height:calc(var(--header-h) + var(--safe-top));padding:var(--safe-top) 6px 0;flex-shrink:0;background:#212121;color:#fff}
@@ -273,7 +273,7 @@ button.p-item:active,label.p-item:active{background:rgba(255,255,255,.07)}
 .p-range b{min-width:52px;text-align:right;font-weight:600;color:#B2DFDB}
 .switch{position:relative;display:inline-block;width:46px;height:26px;flex-shrink:0}
 .switch input{opacity:0;width:0;height:0}
-.slider{position:absolute;inset:0;background:#6B6B6B;transition:.2s;border-radius:26px;cursor:pointer}
+.slider{position:absolute;top:0;right:0;bottom:0;left:0;background:#6B6B6B;transition:.2s;border-radius:26px;cursor:pointer}
 .slider:before{position:absolute;content:"";height:20px;width:20px;left:3px;top:3px;background:#fff;transition:.2s;border-radius:50%}
 .switch input:checked + .slider{background:#26A69A}
 .switch input:checked + .slider:before{transform:translateX(20px)}
@@ -334,12 +334,12 @@ button.p-item:active,label.p-item:active{background:rgba(255,255,255,.07)}
 .progress i{display:block;height:100%;width:0;background:var(--primary);transition:width .2s}
 
 /* LOCK SCREEN */
-.lock{position:fixed;inset:0;z-index:200;background:var(--primary);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:calc(20px + var(--safe-top)) 20px calc(20px + var(--safe-bottom))}
+.lock{position:fixed;top:0;right:0;bottom:0;left:0;z-index:200;background:var(--primary);color:#fff;display:none;flex-direction:column;align-items:center;justify-content:center;gap:18px;padding:calc(20px + var(--safe-top)) 20px calc(20px + var(--safe-bottom))}
 html[data-theme="dark"] .lock,html[data-theme="black"] .lock{background:#121412}
 .lock.open{display:flex}
 .lock-pad .okm svg{display:none}.lock-pad .okm::after{content:'✓';font-size:28px;font-weight:700}
 .lock.cover>*{visibility:hidden}
-.trouble{position:fixed;inset:0;z-index:300;background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center}.trouble b{font-size:20px}.trouble p{max-width:420px;line-height:1.55;color:var(--text-2)}.trouble small{color:var(--text-3)}
+.trouble{position:fixed;top:0;right:0;bottom:0;left:0;z-index:300;background:var(--bg);color:var(--text);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;padding:28px;text-align:center}.trouble b{font-size:20px}.trouble p{max-width:420px;line-height:1.55;color:var(--text-2)}.trouble small{color:var(--text-3)}
 .lock h2{font-size:22px;font-weight:600}
 .lock-dots{display:flex;gap:16px;height:20px}
 .lock-dots span{width:16px;height:16px;border-radius:50%;border:2px solid #fff}
@@ -353,7 +353,7 @@ html[data-theme="dark"] .lock,html[data-theme="black"] .lock{background:#121412}
 .lock-forgot{background:none;border:none;color:#fff;opacity:.8;font-size:14px;text-decoration:underline;cursor:pointer}
 
 /* SHARE MODAL */
-.share-modal{position:fixed;inset:0;background:rgba(0,0,0,.92);z-index:90;display:none;flex-direction:column;align-items:center;padding:calc(12px + var(--safe-top)) 12px calc(12px + var(--safe-bottom));gap:10px}
+.share-modal{position:fixed;top:0;right:0;bottom:0;left:0;background:rgba(0,0,0,.92);z-index:90;display:none;flex-direction:column;align-items:center;padding:calc(12px + var(--safe-top)) 12px calc(12px + var(--safe-bottom));gap:10px}
 .share-modal.open{display:flex}
 .share-scroll{flex:1;min-height:0;width:100%;overflow:auto;display:flex;justify-content:center;align-items:flex-start}
 .share-preview{max-width:100%;border-radius:8px;box-shadow:0 8px 32px rgba(0,0,0,.5);background:#fff}
@@ -383,7 +383,7 @@ html[data-theme="dark"],html[data-theme="black"]{--kk-get:#FF8A80;--kk-get-soft:
 /* note marks before the answers */
 .r.has-kb{position:relative}
 .kb-b{position:absolute;left:2px;top:50%;transform:translateY(-50%);min-width:1.35em;padding:0 4px;border-radius:7px;font-size:.62em;line-height:1.6;font-weight:900;text-align:center;cursor:pointer;font-style:normal}
-.kb-b::after{content:'';position:absolute;inset:-10px -8px}
+.kb-b::after{content:'';position:absolute;top:-10px;right:-8px;bottom:-10px;left:-8px}
 .r.has-kb{padding-left:calc(7px + 1.05em)}
 .kb-b.ok{color:var(--kk-give);background:var(--kk-give-soft)}
 .kb-b.new,.kb-b.chg{color:#fff;background:#EF6C00}
@@ -658,8 +658,8 @@ button.kk-today{width:calc(100% - 8px);font-family:inherit;cursor:pointer;border
 .kv-b{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--kk-line);background:var(--surface-2);color:var(--strong);border-radius:10px;padding:8px 4px;font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit}
 .kd-nav{display:flex;gap:8px;align-items:stretch;margin-bottom:12px}.kd-nav .kk-fbtn{width:46px;font-size:20px}.kd-nav .kk-fbtn:disabled{opacity:.35}
 .kd-pick{flex:1;min-width:0;position:relative;display:flex;align-items:center;justify-content:center;padding:12px 8px;border:1.5px solid var(--kk-line);border-radius:12px;background:var(--kk-card);color:var(--kk-ink);font-size:16px;font-weight:800;cursor:pointer}
-.kd-pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
-.kd-pick input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.kd-pick input{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.kd-pick input::-webkit-calendar-picker-indicator{position:absolute;top:0;right:0;bottom:0;left:0;width:100%;height:100%;cursor:pointer}
 .trouble .btn{flex:0 0 auto;padding:14px 26px}
 .kd-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .kd-tile{background:var(--kk-card);border:1px solid var(--kk-line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
@@ -692,6 +692,7 @@ html[data-theme="dark"] .kk-off,html[data-theme="black"] .kk-off{background:#2A1
 html[data-theme="dark"] .kp-guess .kp-gr,html[data-theme="black"] .kp-guess .kp-gr{border-top-color:rgba(255,255,255,.12)}
 html[data-theme="dark"] .kp-line .kp-dup.ask,html[data-theme="black"] .kp-line .kp-dup.ask,html[data-theme="dark"] .kp-line.hot>.kp-dup,html[data-theme="black"] .kp-line.hot>.kp-dup,html[data-theme="dark"] .kp-hot b,html[data-theme="black"] .kp-hot b,html[data-theme="dark"] .kp-lim,html[data-theme="black"] .kp-lim,html[data-theme="dark"] .chip.late,html[data-theme="black"] .chip.late,html[data-theme="dark"] .kv-main .mid .kv-d.late,html[data-theme="black"] .kv-main .mid .kv-d.late{color:#FDBA74}
 html[data-theme="dark"] .kh-a,html[data-theme="black"] .kh-a{color:#93B4FF}
+.kf-steps{margin:4px 0 14px;padding-left:22px;display:grid;gap:8px;font-size:15px;line-height:1.4}
 
 /* =====================================================================
    DESIGN 4.0 – one calm, professional look for the whole app.
@@ -987,8 +988,74 @@ html[data-theme="dark"] .tm-st.ok,html[data-theme="black"] .tm-st.ok{background:
 .kp-photo small{display:block;margin-top:6px;color:var(--text-3);font-size:12.5px}
 .kk-acts button{font-size:12.5px;white-space:nowrap}
 
+
+@supports not (color:color-mix(in srgb,red,blue)){
+:root{--row-active:var(--bg);--key-op-bg:#fff}
+html[data-theme="dark"],html[data-theme="black"]{--row-active:var(--bg);--key-op-bg:#111}
+html[data-theme="dark"] .header,html[data-theme="black"] .header{background:#101210}
+html[data-theme="dark"] .gutter,html[data-theme="black"] .gutter{color:var(--primary)}
+.ed::selection{background:rgba(90,130,240,.35)}
+html[data-theme="dark"] .t-lbl,html[data-theme="black"] .t-lbl{color:var(--item-dark,var(--primary))}
+.tab:active{background:transparent}
+.tabbar .tbb:active{background:transparent}
+.tab-list .ti.on{background:transparent}
+.sg:active{background:var(--surface)}
+.total-bar.sel{background:#fff}
+html[data-theme="dark"] .sidebar-header,html[data-theme="black"] .sidebar-header{background:#101210}
+.file.active{background:transparent}
+.chip.active{background:transparent}
+.kk-sum-rep{background:var(--kk-card)}
+.kk-pend{background:var(--kk-card)}
+.kk-showing{background:var(--kk-card)}
+.kk-type{background:transparent}
+.kf-pick{background:transparent}
+.kp-err{background:var(--surface)}
+.sg.kh{background:var(--surface)}
+.kk-cloud{background:var(--kk-card)}
+.kp-line.hot{background:transparent}
+.kp-hot{background:var(--surface)}
+.kv-row.late{background:transparent}
+.kv-row.today{background:transparent}
+.kh-row.warn .kh-i{background:transparent}
+.kn-n .ic{background:transparent}
+html[data-theme="dark"] .dmark:not(.none),html[data-theme="black"] .dmark:not(.none){background:var(--surface);color:#fff;box-shadow:.35em 0 0 var(--surface),-.35em 0 0 var(--surface)}
+.tab.active{background:var(--surface)}
+.total-bar.sel{background:var(--surface)}
+.sheet input:focus,.sheet textarea:focus{box-shadow:0 0 0 3px transparent}
+.chip.active{background:var(--surface)}
+.menu-item .ic{background:var(--surface)}
+.menu-item.danger .ic{background:var(--surface)}
+.file.active{background:transparent}
+button.p-item:active,label.p-item:active{background:transparent}
+.p-item .p-ic{background:var(--surface)}
+.p-chip.active{background:var(--surface)}
+.kk-pend{border:1px solid var(--border);background:var(--surface)}
+.kk-cloud{border-color:var(--border);background:var(--surface)}
+.kk-av{background:var(--surface)}
+.kk-fab{box-shadow:0 8px 20px transparent}
+.kk-type{background:var(--surface)}
+.kk-acts button span{background:var(--surface)}
+.kk-e.sel{background:var(--surface)}
+.kr-mode.on{background:var(--surface)}
+html[data-theme="dark"] .kk-e .c.gave,html[data-theme="black"] .kk-e .c.gave{background:var(--surface)}
+html[data-theme="dark"] .kk-e .c.got,html[data-theme="black"] .kk-e .c.got{background:var(--surface)}
+.tm-hero{background:var(--surface);border:1px solid var(--border)}
+.side-pub{border:1px solid var(--border);background:var(--surface)}
+.kp-by{background:var(--surface)}
+.kk-pall{border-color:var(--border)!important;background:var(--surface)!important}
+.kk-mine{border:1px solid var(--border);background:var(--surface)}
+}
 </style>
 <style id="userCss"></style>
+<script>
+/* Written for very old engines too: when this phone's WebView cannot read the app, say what to do instead of a dead white screen */
+window.addEventListener('load', function () {
+  if (window.__cnfBoot || document.getElementById('oldweb')) return;
+  var d = document.createElement('div'); d.id = 'oldweb'; d.setAttribute('style', 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:999;background:#fff;color:#111;font:16px/1.5 sans-serif;padding:70px 24px;text-align:center');
+  d.innerHTML = '<h2 style="margin:0 0 12px">Phone ka engine purana hai</h2><p>Play Store mein <b>Android System WebView</b> aur <b>Chrome</b> update karein, phir ye app dobara kholein.</p><p>Aapka data surakshit hai.</p><p style="margin-top:24px"><a href="market://details?id=com.google.android.webview" style="display:inline-block;background:#2F5FE8;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none">Update karein</a></p>';
+  document.body.appendChild(d);
+});
+</script>
 <script>/*! Capacitor: https://capacitorjs.com/ - MIT License */
 var capacitorExports=function(e){"use strict";var t;e.ExceptionCode=void 0,(t=e.ExceptionCode||(e.ExceptionCode={})).Unimplemented="UNIMPLEMENTED",t.Unavailable="UNAVAILABLE";class n extends Error{constructor(e,t,n){super(e),this.message=e,this.code=t,this.data=n}}const s=t=>{const s=t.CapacitorCustomPlatform||null,r=t.Capacitor||{},i=r.Plugins=r.Plugins||{},a=()=>null!==s?s.name:(e=>{var t,n;return(null==e?void 0:e.androidBridge)?"android":(null===(n=null===(t=null==e?void 0:e.webkit)||void 0===t?void 0:t.messageHandlers)||void 0===n?void 0:n.bridge)?"ios":"web"})(t),o=e=>{var t;return null===(t=r.PluginHeaders)||void 0===t?void 0:t.find(t=>t.name===e)},c=new Map;return r.convertFileSrc||(r.convertFileSrc=e=>e),r.getPlatform=a,r.handleError=e=>t.console.error(e),r.isNativePlatform=()=>"web"!==a(),r.isPluginAvailable=e=>{const t=c.get(e);return!!(null==t?void 0:t.platforms.has(a()))||!!o(e)},r.registerPlugin=(t,l={})=>{const d=c.get(t);if(d)return console.warn(`Capacitor plugin "${t}" already registered. Cannot register plugins twice.`),d.proxy;const u=a(),p=o(t);let m;const h=i=>{let a;const o=(...o)=>{const c=(async()=>(!m&&u in l?m=m="function"==typeof l[u]?await l[u]():l[u]:null!==s&&!m&&"web"in l&&(m=m="function"==typeof l.web?await l.web():l.web),m))().then(s=>{const c=((s,i)=>{var a,o;if(!p){if(s)return null===(o=s[i])||void 0===o?void 0:o.bind(s);throw new n(`"${t}" plugin is not implemented on ${u}`,e.ExceptionCode.Unimplemented)}{const e=null==p?void 0:p.methods.find(e=>i===e.name);if(e)return"promise"===e.rtype?e=>r.nativePromise(t,i.toString(),e):(e,n)=>r.nativeCallback(t,i.toString(),e,n);if(s)return null===(a=s[i])||void 0===a?void 0:a.bind(s)}})(s,i);if(c){const e=c(...o);return a=null==e?void 0:e.remove,e}throw new n(`"${t}.${i}()" is not implemented on ${u}`,e.ExceptionCode.Unimplemented)});return"addListener"===i&&(c.remove=async()=>a()),c};return o.toString=()=>`${i.toString()}() { [capacitor code] }`,Object.defineProperty(o,"name",{value:i,writable:!1,configurable:!1}),o},w=h("addListener"),g=h("removeListener"),v=(e,t)=>{const n=w({eventName:e},t),s=async()=>{const s=await n;g({eventName:e,callbackId:s},t)},r=new Promise(e=>n.then(()=>e({remove:s})));return r.remove=async()=>{console.warn("Using addListener() without 'await' is deprecated."),await s()},r},y=new Proxy({},{get(e,t){switch(t){case"$$typeof":return;case"toJSON":return()=>({});case"addListener":return p?v:w;case"removeListener":return g;default:return h(t)}}});return i[t]=y,c.set(t,{name:t,proxy:y,platforms:new Set([...Object.keys(l),...p?[u]:[]])}),y},r.Exception=n,r.DEBUG=!!r.DEBUG,r.isLoggingEnabled=!!r.isLoggingEnabled,r},r=(e=>e.Capacitor=s(e))("undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:"undefined"!=typeof window?window:"undefined"!=typeof global?global:{}),i=r.registerPlugin;class a{constructor(){this.listeners={},this.retainedEventArguments={},this.windowListeners={}}addListener(e,t){let n=!1;this.listeners[e]||(this.listeners[e]=[],n=!0),this.listeners[e].push(t);const s=this.windowListeners[e];s&&!s.registered&&this.addWindowListener(s),n&&this.sendRetainedArgumentsForEvent(e);return Promise.resolve({remove:async()=>this.removeListener(e,t)})}async removeAllListeners(){this.listeners={};for(const e in this.windowListeners)this.removeWindowListener(this.windowListeners[e]);this.windowListeners={}}notifyListeners(e,t,n){const s=this.listeners[e];if(s)s.forEach(e=>e(t));else if(n){let n=this.retainedEventArguments[e];n||(n=[]),n.push(t),this.retainedEventArguments[e]=n}}hasListeners(e){var t;return!!(null===(t=this.listeners[e])||void 0===t?void 0:t.length)}registerWindowListener(e,t){this.windowListeners[t]={registered:!1,windowEventName:e,pluginEventName:t,handler:e=>{this.notifyListeners(t,e)}}}unimplemented(t="not implemented"){return new r.Exception(t,e.ExceptionCode.Unimplemented)}unavailable(t="not available"){return new r.Exception(t,e.ExceptionCode.Unavailable)}async removeListener(e,t){const n=this.listeners[e];if(!n)return;const s=n.indexOf(t);-1!==s&&this.listeners[e].splice(s,1),this.listeners[e].length||this.removeWindowListener(this.windowListeners[e])}addWindowListener(e){window.addEventListener(e.windowEventName,e.handler),e.registered=!0}removeWindowListener(e){e&&(window.removeEventListener(e.windowEventName,e.handler),e.registered=!1)}sendRetainedArgumentsForEvent(e){const t=this.retainedEventArguments[e];t&&(delete this.retainedEventArguments[e],t.forEach(t=>{this.notifyListeners(e,t)}))}}const o=i("WebView"),c=e=>encodeURIComponent(e).replace(/%(2[346B]|5E|60|7C)/g,decodeURIComponent).replace(/[()]/g,escape),l=e=>e.replace(/(%[\dA-F]{2})+/gi,decodeURIComponent);class d extends a{async getCookies(){const e=document.cookie,t={};return e.split(";").forEach(e=>{if(e.length<=0)return;let[n,s]=e.replace(/=/,"CAP_COOKIE").split("CAP_COOKIE");n=l(n).trim(),s=l(s).trim(),t[n]=s}),t}async setCookie(e){try{const t=c(e.key),n=c(e.value),s=e.expires?`; expires=${e.expires.replace("expires=","")}`:"",r=(e.path||"/").replace("path=",""),i=null!=e.url&&e.url.length>0?`domain=${e.url}`:"";document.cookie=`${t}=${n||""}${s}; path=${r}; ${i};`}catch(e){return Promise.reject(e)}}async deleteCookie(e){try{document.cookie=`${e.key}=; Max-Age=0`}catch(e){return Promise.reject(e)}}async clearCookies(){try{const e=document.cookie.split(";")||[];for(const t of e)document.cookie=t.replace(/^ +/,"").replace(/=.*/,`=;expires=${(new Date).toUTCString()};path=/`)}catch(e){return Promise.reject(e)}}async clearAllCookies(){try{await this.clearCookies()}catch(e){return Promise.reject(e)}}}const u=i("CapacitorCookies",{web:()=>new d}),p=(e,t={})=>{const n=Object.assign({method:e.method||"GET",headers:e.headers},t),s=((e={})=>{const t=Object.keys(e);return Object.keys(e).map(e=>e.toLocaleLowerCase()).reduce((n,s,r)=>(n[s]=e[t[r]],n),{})})(e.headers)["content-type"]||"";if("string"==typeof e.data)n.body=e.data;else if(s.includes("application/x-www-form-urlencoded")){const t=new URLSearchParams;for(const[n,s]of Object.entries(e.data||{}))t.set(n,s);n.body=t.toString()}else if(s.includes("multipart/form-data")||e.data instanceof FormData){const t=new FormData;if(e.data instanceof FormData)e.data.forEach((e,n)=>{t.append(n,e)});else for(const n of Object.keys(e.data))t.append(n,e.data[n]);n.body=t;const s=new Headers(n.headers);s.delete("content-type"),n.headers=s}else(s.includes("application/json")||"object"==typeof e.data)&&(n.body=JSON.stringify(e.data));return n};class m extends a{async request(e){const t=p(e,e.webFetchExtra),n=((e,t=!0)=>e?Object.entries(e).reduce((e,n)=>{const[s,r]=n;let i,a;return Array.isArray(r)?(a="",r.forEach(e=>{i=t?encodeURIComponent(e):e,a+=`${s}=${i}&`}),a.slice(0,-1)):(i=t?encodeURIComponent(r):r,a=`${s}=${i}`),`${e}&${a}`},"").substr(1):null)(e.params,e.shouldEncodeUrlParams),s=n?`${e.url}?${n}`:e.url,r=await fetch(s,t),i=r.headers.get("content-type")||"";let a,o,{responseType:c="text"}=r.ok?e:{};switch(i.includes("application/json")&&(c="json"),c){case"arraybuffer":case"blob":o=await r.blob(),a=await(async e=>new Promise((t,n)=>{const s=new FileReader;s.onload=()=>{const e=s.result;t(e.indexOf(",")>=0?e.split(",")[1]:e)},s.onerror=e=>n(e),s.readAsDataURL(e)}))(o);break;case"json":a=await r.json();break;default:a=await r.text()}const l={};return r.headers.forEach((e,t)=>{l[t]=e}),{data:a,headers:l,status:r.status,url:r.url}}async get(e){return this.request(Object.assign(Object.assign({},e),{method:"GET"}))}async post(e){return this.request(Object.assign(Object.assign({},e),{method:"POST"}))}async put(e){return this.request(Object.assign(Object.assign({},e),{method:"PUT"}))}async patch(e){return this.request(Object.assign(Object.assign({},e),{method:"PATCH"}))}async delete(e){return this.request(Object.assign(Object.assign({},e),{method:"DELETE"}))}}const h=i("CapacitorHttp",{web:()=>new m});var w,g;e.SystemBarsStyle=void 0,(w=e.SystemBarsStyle||(e.SystemBarsStyle={})).Dark="DARK",w.Light="LIGHT",w.Default="DEFAULT",e.SystemBarType=void 0,(g=e.SystemBarType||(e.SystemBarType={})).StatusBar="StatusBar",g.NavigationBar="NavigationBar";class v extends a{async setStyle(){this.unavailable("not available for web")}async setAnimation(){this.unavailable("not available for web")}async show(){this.unavailable("not available for web")}async hide(){this.unavailable("not available for web")}}const y=i("SystemBars",{web:()=>new v});return e.Capacitor=r,e.CapacitorCookies=u,e.CapacitorException=n,e.CapacitorHttp=h,e.SystemBars=y,e.WebPlugin=a,e.WebView=o,e.buildRequestInit=p,e.registerPlugin=i,Object.defineProperty(e,"__esModule",{value:!0}),e}({});
 
@@ -3399,6 +3466,8 @@ var qrcode = function() {
 
 <script>
 'use strict';
+window.__cnfBoot = 1;
+if (!Element.prototype.replaceChildren) Element.prototype.replaceChildren = function (...n) { while (this.firstChild) this.removeChild(this.firstChild); this.append(...n); };      // WebView before 86
 /* =====================================================================
    CalcNote Freedom – notepad calculator
    ===================================================================== */
@@ -5309,12 +5378,12 @@ async function importBackupText(text) {
   await saveFolders();
   let added = 0, skipped = 0;
   for (const f of incoming) {
-    const rowsData = f.rows.map((r, i) => ({ id: 'row_' + (i + 1), text: String((r && (r.text ?? r)) || '').slice(0, 5000) }));
+    const rowsData = f.rows.map((r, i) => ({ id: 'row_' + (i + 1), text: String((r && (r.text != null ? r.text : r)) || '').slice(0, 5000) }));
     const existing = state.files.find(m => m.id === f.id);
-    if (existing) { const cur = await Store.get(f.id); const sig = x => JSON.stringify([(x.rows || []).map(r => r.text), (x.sheets || []).map(sh => (sh.rows || []).map(r => r && (r.text ?? r)))]); if (cur && sig(cur) === sig(f)) { skipped++; continue; } }
+    if (existing) { const cur = await Store.get(f.id); const sig = x => JSON.stringify([(x.rows || []).map(r => r.text), (x.sheets || []).map(sh => (sh.rows || []).map(r => r && (r.text != null ? r.text : r)))]); if (cur && sig(cur) === sig(f)) { skipped++; continue; } }
     const rec = { id: existing ? newId() : f.id, title: String(f.title || '').slice(0, 120) + (existing ? ' (restored)' : ''), folder: folderMap[f.folder] || '', pinned: !!f.pinned, rows: rowsData, totalSettings: normTotal(f.totalSettings), createdAt: f.createdAt || new Date().toISOString(), updatedAt: f.updatedAt || new Date().toISOString() };
     if (Array.isArray(f.sheets) && f.sheets.length) {
-      rec.sheets = f.sheets.filter(sh => sh && Array.isArray(sh.rows)).slice(0, 200).map((sh, i) => ({ id: String(sh.id || newId('sh_')), name: String(sh.name || 'Sheet ' + (i + 1)).slice(0, 40), color: String(sh.color || ''), rows: sh.rows.map((r, j) => ({ id: 'row_' + (j + 1), text: String((r && (r.text ?? r)) || '').slice(0, 5000) })), totalSettings: normTotal(sh.totalSettings), khata: sh.khata && typeof sh.khata === 'object' ? { on: sh.khata.on !== false, reason: String(sh.khata.reason || 'udhaar'), formula: String(sh.khata.formula || 'x').slice(0, 200), round: !!sh.khata.round } : undefined }));
+      rec.sheets = f.sheets.filter(sh => sh && Array.isArray(sh.rows)).slice(0, 200).map((sh, i) => ({ id: String(sh.id || newId('sh_')), name: String(sh.name || 'Sheet ' + (i + 1)).slice(0, 40), color: String(sh.color || ''), rows: sh.rows.map((r, j) => ({ id: 'row_' + (j + 1), text: String((r && (r.text != null ? r.text : r)) || '').slice(0, 5000) })), totalSettings: normTotal(sh.totalSettings), khata: sh.khata && typeof sh.khata === 'object' ? { on: sh.khata.on !== false, reason: String(sh.khata.reason || 'udhaar'), formula: String(sh.khata.formula || 'x').slice(0, 200), round: !!sh.khata.round } : undefined }));
       rec.activeSheet = Math.min(f.activeSheet | 0, rec.sheets.length - 1);
     }
     if (existing) {                                                   // a restored copy must not post the same khata entries again
@@ -6315,7 +6384,7 @@ function khFill(tpl, vars) {
   const out = [];
   for (const line of String(tpl || '').split('\n')) {
     const had = RE.test(line); RE.lastIndex = 0;
-    const r = line.replace(RE, (m, k) => { const v = { name: vars.naam, shop: vars.dukaan }[k] ?? vars[k]; return v == null ? '' : String(v); });
+    const r = line.replace(RE, (m, k) => { const al = { name: vars.naam, shop: vars.dukaan }[k], v = al != null ? al : vars[k]; return v == null ? '' : String(v); });
     if (had && /^[\s–\-:·]*$/.test(r)) continue;                    // e.g. "– {dukaan}" with no shop name
     out.push(r);
   }
@@ -7655,16 +7724,17 @@ const SendQ = {
   start() {
     const p = khPlugin(); if (p && p.addListener) { try { p.addListener('queue', () => { clearTimeout(this.evT); this.evT = setTimeout(() => this.sync(), 250); }); } catch (e) {} }
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') this.sync(); });
-    return this.load().then(() => this.sync()).catch(e => console.error(e));
+    return this.load().then(() => this.sync()).then(() => khResumePrep()).catch(e => console.error(e));
   },
   open() { return this.items.filter(x => !SQ_FINAL.has(x.st)); },
   batch(b) { return this.items.filter(x => x.b === b); },
   /* ask the phone how far it is; new results go into the khata ("msg ✓") */
   async sync() {
     const p = khPlugin(); if (!p || !p.qState) { this.pill(); return; }
-    let r; try { r = await p.qState(); } catch (e) { if (!khNotImpl(e)) console.error(e); this.pill(); return; }
+    const seq = this.seq; let r; try { r = await p.qState(); } catch (e) { if (!khNotImpl(e)) console.error(e); this.pill(); return; }
     await this.load(); this.running = !!r.running; this.paused = r.paused || ''; this.today = +r.today || 0;
-    const byId = new Map(this.items.map(x => [x.id, x])); let ch = false; const gone = [], logs = new Map();
+    const byId = new Map(this.items.map(x => [x.id, x])); let ch = false; const gone = [], logs = new Map(), known = new Set((r.items || []).map(n => n.id));
+    if (!this.adding && this.seq === seq) for (const x of this.items) if (x.auto && !SQ_FINAL.has(x.st) && !known.has(x.id) && Date.now() - x.t > 60000) { x.st = 'fail'; x.why = 'Beech mein ruk gaya – gaya ya nahi, pakka nahi'; x.t = Date.now(); x.lg = 1; ch = true; }      // the phone's own list does not know it: never guess, show it
     for (const n of r.items || []) {
       const x = byId.get(n.id); if (!x) { gone.push(n.id); continue; }
       if (x.st !== n.st || x.why !== (n.why || '')) { if (!(x.st === 'done' && n.st === 'sent')) { x.st = n.st; x.why = n.why || ''; x.t = n.at || x.t; ch = true; } }
@@ -7676,8 +7746,9 @@ const SendQ = {
     if (gone.length) { try { await p.qRemove({ ids: gone }); } catch (e) { console.error(e); } }
     // the phone (or a restart) ended the app in the middle: a fresh list goes on by itself, an old one waits for a yes
     const left = (r.items || []).filter(n => n.st === 'wait' || n.st === 'busy');
-    if (left.length && !r.running && !this.paused && Date.now() - (this.kick || 0) > 8000) {
-      this.kick = Date.now(); if (Date.now() - Math.max(...left.map(n => +n.at || 0)) < 12 * 3600e3) { this.running = true; try { await p.qStart(); } catch (e) { console.error(e); } } else this.paused = 'Ye message pehle ke hain – ab bhejein ya chhod dein?';
+    if (left.length && !r.running && !this.paused) {
+      if (Date.now() - Math.max(...left.map(n => +n.at || 0)) >= 12 * 3600e3) this.paused = 'Ye message pehle ke hain – ab bhejein ya chhod dein?';
+      else if (Date.now() - (this.kick || 0) > 8000) { this.kick = Date.now(); this.running = true; try { await p.qStart({ ids: left.map(n => n.id) }); } catch (e) { console.error(e); } }
     }
     this.pill(); if (this.onChange) this.onChange();
     clearTimeout(this.timer); if (this.running || (r.items || []).some(n => n.st === 'wait' || n.st === 'busy')) this.timer = setTimeout(() => this.sync(), document.visibilityState !== 'visible' ? 8000 : Date.now() - (this.addedAt || 0) < 6000 ? 300 : 1500);
@@ -7685,20 +7756,29 @@ const SendQ = {
   /* WhatsApp (official) could not deliver: the same message as an SMS */
   fallback(x) { this.add([{ id: newId('q_'), b: x.b, pid: x.pid, name: x.name, to: x.to, ch: 'sms', text: x.sms, ids: x.ids, st: 'wait', t: Date.now(), auto: 1 }]); },
   async add(list) {
-    await this.load(); this.items.push(...list); await this.save();
-    const auto = list.filter(x => x.auto); const p = khPlugin();
+    this.adding = (this.adding || 0) + 1;
+    this.seq = (this.seq || 0) + 1;
+    try { await this.load(); await this.stale(list); for (const x of list) x.t = Date.now(); this.items.push(...list); await this.save(); await this.hand(list.filter(x => x.auto)); } finally { this.adding--; }
+    this.sync();
+  },
+  /* stopped earlier and never sent, and now there is newer news for the same customer: the old text (old balance) must not arrive after it */
+  async stale(list) {
+    const k = x => x.ch + '|' + (x.pid || x.to); const now = new Set(list.map(k)); const old = this.items.filter(x => x.auto && (x.st === 'hold' || (x.st === 'wait' && this.paused)) && now.has(k(x))); if (!old.length) return;
+    const p = khPlugin(); if (p) { try { await p.qRemove({ ids: old.map(x => x.id) }); } catch (e) { console.error(e); } } for (const x of old) { x.st = 'skip'; x.why = 'Naya message bheja gaya'; x.t = Date.now(); }
+  },
+  async hand(auto) {
+    const p = khPlugin();
     if (auto.length && p) {
       try { await p.qAdd({ items: auto.map(x => ({ id: x.id, to: x.ch === 'wa' ? khPhone(x.to) : String(x.to).replace(/[^\d+]/g, ''), name: x.name, ch: x.ch, text: x.text || '', body: x.body || null })), gap: 2300, limit: +settings.smsLimit || 100 }); this.running = true; this.addedAt = Date.now(); }
       catch (e) { console.error(e); for (const x of auto) { x.st = 'fail'; x.why = (e && e.message) || 'Nahi gaya'; } await this.save(); }
     }
-    this.sync();
   },
   async again(ids) {                                               // failed ones once more (new ids: the old result stays in the record)
     await this.load(); const list = this.items.filter(x => ids.includes(x.id)); for (const x of list) x.st = 'skip';
     await this.add(list.map(x => Object.assign({}, x, { id: newId('q_'), st: x.auto ? 'wait' : 'todo', why: '', lg: 0, t: Date.now() })));
   },
   async stop() { const p = khPlugin(); if (p) { try { await p.qStop(); } catch (e) {} } this.sync(); },
-  async go() { const p = khPlugin(); if (p) { try { await p.qStart(); } catch (e) { toast('Shuru nahi hua'); } } this.sync(); },
+  async go(ids) { const p = khPlugin(); if (p) { try { await p.qStart(ids ? { ids } : {}); } catch (e) { toast('Shuru nahi hua'); } } this.sync(); },
   async drop(ids) { const p = khPlugin(); if (p) { try { await p.qRemove({ ids }); } catch (e) {} } for (const x of this.items) if (ids.includes(x.id) && !SQ_FINAL.has(x.st)) { x.st = 'skip'; x.t = Date.now(); } await this.save(); this.sync(); },
   /* small round counter that stays on every screen while something is on its way */
   pill() {
@@ -7706,7 +7786,7 @@ const SendQ = {
     if (!auto.length && !man.length) { if (b) b.remove(); return; }
     if (!b) { b = el('button', { id: 'sendPill', class: 'send-pill', onclick: () => khSendSheet() }); document.body.append(b); }
     const B = new Set(auto.map(x => x.b)); const all = this.items.filter(x => B.has(x.b) && x.auto && x.st !== 'skip'); const done = all.filter(x => SQ_FINAL.has(x.st)).length;
-    b.className = 'send-pill' + (this.paused ? ' warn' : this.running ? ' run' : ''); b.textContent = auto.length ? (this.paused ? `⚠ ${auto.length} baaki` : `📨 ${done}/${all.length}`) : `💬 ${man.length} baaki`;
+    const halt = this.paused || (!this.running && auto.some(x => x.st === 'hold')); b.className = 'send-pill' + (halt ? ' warn' : this.running ? ' run' : ''); b.textContent = auto.length ? (halt ? `⚠ ${auto.length} baaki` : `📨 ${done}/${all.length}`) : `💬 ${man.length} baaki`;
   },
   /* on the publish list: how to reach many people with one tap */
   hint(m, setAll) {
@@ -7790,14 +7870,45 @@ function khJobsFor(party, text, ids, ch = khChannel(party), extra = {}) {
   if (!khHasPhone(party.phone) || ch === 'none') return [];
   return (ch === 'both' ? ['sms', 'wa'] : [ch]).map(c => Object.assign({ party, ch: c, text, ids }, extra));
 }
+const khPerm = { sheet: null };
+/* no SMS permission: Android (15+) hides it for apps that did not come from the Play Store until the person allows it once */
+function khSmsHelp(p) {
+  return new Promise(resolve => {
+    let away = false, done = false; const end = v => { if (done) return; done = true; document.removeEventListener('visibilitychange', back); Sheet.onClose = null; Sheet.close(); resolve(v); };
+    const back = async () => { if (document.visibilityState !== 'visible' || !away) return; away = false; try { const i = await p.apps(); if (i.smsPermission) { toast('✓ Permission mil gayi'); end(true); } } catch (e) {} };
+    document.addEventListener('visibilitychange', back);
+    Sheet.show(el('div', { class: 'kf' }, el('h3', { text: '✉️ SMS ki permission chahiye' }), el('p', { class: 'msg', text: 'Iske bina phone khud SMS nahi bhej sakta. Ek baar permission dein – phir hamesha ek click mein sabko jaayega.' }),
+      el('ol', { class: 'kf-steps' }, el('li', { text: '"Settings kholein" dabayein' }), el('li', { text: 'Upar ⋮ (teen dot) dikhe to "Allow restricted settings" dabayein' }), el('li', { text: 'Permissions → SMS → Allow' }), el('li', { text: 'Wapas is app mein aayein – message apne aap jaane lagenge' })),
+      el('div', { class: 'sheet-actions text' }, el('button', { class: 'btn cancel', id: 'khPermNo', text: 'Ek-ek karke bhejein', onclick: () => end(false) }), el('button', { class: 'btn ok', id: 'khPermGo', text: 'Settings kholein', onclick: async () => { away = true; Lock.trip(); try { await p.appSettings(); } catch (e) { away = false; toast('Phone ki Settings → Apps → CalcNote Freedom → Permissions → SMS'); } } }))), () => end(false));
+  });
+}
 async function khSmsAllowed() {
   const p = khPlugin(); if (!p || !p.qAdd) return false; if (khSmsAsk.denied) return false;
-  try { const i = await p.apps(); if (i.sms === false) return false; if (i.smsPermission) return true; Lock.trip(); const r = await p.requestSms(); if (r && r.granted) return true; khSmsAsk.denied = true; setTimeout(() => { khSmsAsk.denied = false; }, 60000); toast('SMS ki permission nahi mili – ek-ek karke SMS app khulegi', 4000); } catch (e) { console.error(e); }
+  try { const i = await p.apps(); if (i.sms === false) return false; if (i.smsPermission) return true; Lock.trip(); const r = await p.requestSms(); if (r && r.granted) return true; if (p.appSettings && await khSmsHelp(p)) return true; khSmsAsk.denied = true; setTimeout(() => { khSmsAsk.denied = false; }, 60000); } catch (e) { console.error(e); }
   return false;
 }
+/* Written down before anything slow happens (permission, upload of the pages): if the app dies in between, it asks at the next start. */
+const khPrepLine = x => ({ date: x.date, reasonName: x.reasonName, amount: x.amount, flip: x.flip, kind: x.kind });
+const khPrep = { mine: new Set(), q: Promise.resolve(), get: async () => { const l = await Store.get('sendprep'); return Array.isArray(l) ? l : []; },
+  edit(fn) { return this.q = this.q.then(async () => { const n = fn(await this.get()); if (n.length) await Store.set('sendprep', n); else await Store.remove('sendprep'); }).catch(e => console.error(e)); } };
+async function khResumePrep() {
+  await SendQ.load(); const d = (await khPrep.get().catch(() => [])).find(x => !khPrep.mine.has(x.b)); if (!d) return; const drop = () => khPrep.edit(l => l.filter(x => x.b !== d.b));
+  if (!Array.isArray(d.jobs) || !d.jobs.length || Date.now() - d.t > 2 * 864e5 || SendQ.items.some(x => x.b === d.b)) { await drop(); return khResumePrep(); }                // too old, or already on the list: nothing to ask
+  if (Sheet.isOpen || pageStack.length || $('#lock').classList.contains('open') || $('#trouble') || !KH.data) { clearTimeout(khResumePrep.t); khResumePrep.t = setTimeout(() => khResumePrep().catch(e => console.error(e)), 3000); return; }
+  const n = new Set(d.jobs.map(j => j.pid || j.phone)).size;
+  const yes = await dialogConfirm({ title: '📨 Message bhejna reh gaya', message: `${n} logon ko message bhejne se pehle app band ho gayi thi (${khAgo(new Date(d.t).toISOString())}). Khate mein entry ho chuki hai, sirf message baaki hai. Ab bhejein?`, okText: `Haan, ${n} ko bhejein` });
+  await drop(); if (!yes) return;
+  await khSendJobs(d.jobs.map(j => ({ party: khParty(j.pid) || { id: '', name: j.name, phone: j.phone }, ch: j.ch, text: j.text, ids: j.ids, lines: j.lines || undefined, edited: j.edited })), d.title, true);
+}
 async function khSendJobs(jobs, title = '📨 Messages', auto = false) {
-  if (!jobs.length) return;
-  const b = newId('b_'), now = Date.now(); const seen = new Set();
+  if (!jobs.length) return; const b = newId('b_'); khPrep.mine.add(b);
+  try {
+    await khPrep.edit(l => [...l, { b, t: Date.now(), title, jobs: jobs.map(j => ({ pid: j.party.id || '', name: j.party.name, phone: j.party.phone, ch: j.ch, text: j.text, ids: j.ids || [], lines: j.lines ? j.lines.map(khPrepLine) : null, edited: !!j.edited })) }]);
+    await khSendList(jobs, title, auto, b);
+  } finally { khPrep.edit(l => l.filter(x => x.b !== b)); }
+}
+async function khSendList(jobs, title, auto, b) {
+  const now = Date.now(); const seen = new Set();
   jobs = jobs.filter(j => { const k = j.ch + '|' + (j.party.id || j.party.phone); if (seen.has(k)) return false; seen.add(k); return khHasPhone(j.party.phone); });      // one customer, one message
   const smsAuto = jobs.some(j => j.ch === 'sms') && (await khSmsAllowed()); const waAuto = SendQ.wa();
   jobs.sort((a, c) => (a.ch === 'sms' ? 0 : 1) - (c.ch === 'sms' ? 0 : 1)); const autoJobs = jobs.filter(j => j.ch === 'sms' ? smsAuto : waAuto);
@@ -7819,7 +7930,7 @@ async function khSendJobs(jobs, title = '📨 Messages', auto = false) {
 }
 
 /* ---------------- the sheet: how far is it ---------------- */
-const SQ_WORD = { wait: '…', busy: '…', sent: '✓ Gaya', done: '✓✓ Pahuncha', open: '✓ Khula', todo: '', skip: 'Chhoda' };
+const SQ_WORD = { wait: '…', busy: '…', hold: 'Ruka hai', sent: '✓ Gaya', done: '✓✓ Pahuncha', open: '✓ Khula', todo: '', skip: 'Chhoda' };
 function khSendSheet(o = {}) {
   const B = o.batch ? new Set([o.batch]) : new Set(SendQ.open().map(x => x.b)); const items = () => SendQ.items.filter(x => B.has(x.b) && x.st !== 'skip');
   const prog = el('div', { class: 'kq-prog' }), bar = el('div', { class: 'kq-bar' }, el('i')), list = el('div', { class: 'kq-list' }), msg = el('p', { class: 'msg' }), warn = el('div', {}), foot = el('div', { class: 'sheet-actions' });
@@ -7840,14 +7951,14 @@ function khSendSheet(o = {}) {
     !x.auto || x.st === 'fail' ? el('button', { class: 'kq-btn', text: x.st === 'open' ? 'Dobara' : x.st === 'fail' ? 'Dobara' : 'Bhejo', disabled: !!x.busy, onclick: () => { paused = true; if (x.auto) SendQ.again([x.id]).then(draw); else openOne(x); } }) : null);
   function draw() {
     if (closed) return; const L = items(); const auto = L.filter(x => x.auto), man = L.filter(x => !x.auto);
-    const a1 = auto.filter(x => ['sent', 'done'].includes(x.st)).length, a2 = auto.filter(x => x.st === 'done').length, af = auto.filter(x => x.st === 'fail').length, left = auto.filter(x => x.st === 'wait' || x.st === 'busy').length;
+    const a1 = auto.filter(x => ['sent', 'done'].includes(x.st)).length, a2 = auto.filter(x => x.st === 'done').length, af = auto.filter(x => x.st === 'fail').length, left = auto.filter(x => x.st === 'wait' || x.st === 'busy').length, held = auto.filter(x => x.st === 'hold' || (x.st === 'wait' && SendQ.paused));
     const m1 = man.filter(x => x.st === 'open').length, mf = man.filter(x => x.st === 'fail').length;
     prog.textContent = [auto.length ? `${a1}/${auto.length} apne aap gaye` + (a2 ? ` · ${a2} pahunche` : '') : '', man.length ? `${man.every(x => x.ch === 'wa') ? 'WhatsApp' : man.every(x => x.ch === 'sms') ? 'SMS app' : 'Message'} ${m1}/${man.length} khule` : '', af + mf ? `${af + mf} fail` : ''].filter(Boolean).join(' · ');
     bar.firstChild.style.width = (L.length ? Math.round(100 * L.filter(x => SQ_FINAL.has(x.st)).length / L.length) : 0) + '%';
-    msg.textContent = left ? 'Phone khud bhej raha hai – app band kar dein ya doosra kaam karein, ye chalta rahega.' : man.some(x => !SQ_FINAL.has(x.st)) ? 'Message likha hua khulega – Send dabakar wapas aayein, agla apne aap khulega.' : L.length ? 'Sab nipat gaya.' : 'Abhi koi message nahi.';
-    warn.replaceChildren(left && SendQ.paused ? el('div', { class: 'kp-warn' }, el('b', { text: '⚠ Ruk gaya' }), el('span', { text: SendQ.paused }), el('div', { class: 'chips' }, el('button', { class: 'chip active', id: 'sqGo', text: `▶ Baaki ${left} bhejein`, onclick: () => SendQ.go() }), el('button', { class: 'chip', text: 'Baaki ko chhod dein', onclick: () => SendQ.drop(auto.filter(x => x.st === 'wait').map(x => x.id)).then(draw) }))) : '');
-    const order = { fail: 0, busy: 1, wait: 2, todo: 2, open: 3, sent: 4, done: 5 };
-    list.replaceChildren(...L.slice().sort((a, c) => (order[a.st] ?? 9) - (order[c.st] ?? 9)).slice(0, 200).map(row));
+    msg.textContent = held.length ? 'Ye message abhi ruke hue hain – aap batayein.' : left ? 'Phone khud bhej raha hai – app band kar dein ya doosra kaam karein, ye chalta rahega.' : man.some(x => !SQ_FINAL.has(x.st)) ? 'Message likha hua khulega – Send dabakar wapas aayein, agla apne aap khulega.' : L.length ? 'Sab nipat gaya.' : 'Abhi koi message nahi.';
+    warn.replaceChildren(held.length ? el('div', { class: 'kp-warn' }, el('b', { text: '⚠ Ruk gaya' }), el('span', { text: SendQ.paused || 'Ye pehle roke gaye the' }), el('div', { class: 'chips' }, el('button', { class: 'chip active', id: 'sqGo', text: `▶ Baaki ${held.length} bhejein`, onclick: () => SendQ.go(held.map(x => x.id)) }), el('button', { class: 'chip', id: 'sqDrop', text: 'Baaki ko chhod dein', onclick: () => SendQ.drop(held.map(x => x.id)).then(draw) }))) : '');
+    const order = { fail: 0, busy: 1, hold: 2, wait: 2, todo: 2, open: 3, sent: 4, done: 5 }, ord = x => x.st in order ? order[x.st] : 9;
+    list.replaceChildren(...L.slice().sort((a, c) => ord(a) - ord(c)).slice(0, 200).map(row));
     const next = manual()[0], fails = L.filter(x => x.st === 'fail');
     foot.replaceChildren(el('button', { class: 'btn cancel', id: 'sqClose', text: left ? 'Theek hai' : 'Band karein', onclick: () => Sheet.close() }), ...[
       left && SendQ.running && !SendQ.paused ? el('button', { class: 'btn cancel', id: 'sqStop', text: '✋ Roko', onclick: () => SendQ.stop() }) : null,
@@ -7875,7 +7986,7 @@ function khRenderSent(body) {
   wrap.append(el('p', { class: 'kk-note', text: `Kis grahak ko message gaya, kisko nahi (pichhle 45 din). Aaj ${SendQ.today} SMS gaye.` }));
   if (!list.length) wrap.append(el('div', { class: 'kk-empty', text: 'Abhi koi message nahi bheja gaya.' }));
   for (const a of list) {
-    const n = st => a.filter(x => st.includes(x.st)).length; const f = n(['fail']), w = n(['wait', 'busy', 'todo']); const t = new Date(Math.min(...a.map(x => x.t))).toISOString();
+    const n = st => a.filter(x => st.includes(x.st)).length; const f = n(['fail']), w = n(['wait', 'busy', 'hold', 'todo']); const t = new Date(Math.min(...a.map(x => x.t))).toISOString();
     wrap.append(el('button', { class: 'kk-row', onclick: () => khSendSheet({ batch: a[0].b, title: a[0].title }) }, el('span', { class: 'kk-av cus', text: String(a.length) }),
       el('span', { class: 'mid' }, el('b', { text: a.length === 1 ? a[0].name : `${a.length} logon ko` }), el('span', { text: `${khDayHead(khISODay(new Date(t)))} · ${khTime(t)}` })),
       el('span', { class: 'kk-amt ' + (f ? 'get' : w ? '' : 'give') }, el('b', { text: f ? `${f} fail` : w ? `${w} baaki` : '✓ Sab gaye' }), el('span', { text: [n(['done']) ? n(['done']) + ' pahunche' : '', n(['sent']) ? n(['sent']) + ' gaye' : '', n(['open']) ? n(['open']) + ' khule' : ''].filter(Boolean).join(' · ') }))));
@@ -8504,7 +8615,7 @@ function khCardOrnament(x, cx, cy, R) {                          // simple line-
 }
 /* party + the entry ids this message is about (none → reminder) → canvas */
 function khPayCard(p, ids) {
-  const W0 = KH_CARD[settings.khataLang] || KH_CARD.hinglish; const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? '');
+  const W0 = KH_CARD[settings.khataLang] || KH_CARD.hinglish; const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => v[k] == null ? '' : v[k]);
   const bal = khBalance(p.id); const due = bal > 0.5; const upi = (settings.khataUpi || '').trim(); const withQr = !!(due && upi && typeof qrcode === 'function');
   const shop = settings.khataShop || ''; const ents = (ids || []).map(id => KH.data.entries.find(e => e.id === id)).filter(e => e && !e.deleted);
   const W = 1200, H = 680, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');

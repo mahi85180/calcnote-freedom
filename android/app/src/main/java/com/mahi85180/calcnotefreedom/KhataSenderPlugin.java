@@ -58,6 +58,15 @@ public class KhataSenderPlugin extends Plugin {
         call.resolve(r);
     }
 
+    /** this app's page in the phone settings (permissions, "allow restricted settings") */
+    @PluginMethod
+    public void appSettings(PluginCall call) {
+        try {
+            getActivity().startActivity(new Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", getContext().getPackageName(), null)));
+            call.resolve();
+        } catch (Exception e) { call.reject("Settings nahi khuli"); }
+    }
+
     @PluginMethod
     public void requestSms(PluginCall call) {
         if (getPermissionState("sms") == PermissionState.GRANTED) {
@@ -117,7 +126,7 @@ public class KhataSenderPlugin extends Plugin {
 
     @PluginMethod
     public void qStart(PluginCall call) {
-        SendQueue.pause(getContext(), "");
+        SendQueue.resume(getContext(), call.getArray("ids"));
         if (SendQueue.count(getContext(), "wait") + SendQueue.count(getContext(), "busy") > 0) SendService.start(getContext());
         call.resolve();
     }

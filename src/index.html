@@ -379,6 +379,15 @@ body.kp-open .toast{bottom:auto;top:calc(var(--header-h) + var(--safe-top) + 14p
 /*KHATA_CSS*/
 </style>
 <style id="userCss"></style>
+<script>
+/* Written for very old engines too: when this phone's WebView cannot read the app, say what to do instead of a dead white screen */
+window.addEventListener('load', function () {
+  if (window.__cnfBoot || document.getElementById('oldweb')) return;
+  var d = document.createElement('div'); d.id = 'oldweb'; d.setAttribute('style', 'position:fixed;top:0;left:0;right:0;bottom:0;z-index:999;background:#fff;color:#111;font:16px/1.5 sans-serif;padding:70px 24px;text-align:center');
+  d.innerHTML = '<h2 style="margin:0 0 12px">Phone ka engine purana hai</h2><p>Play Store mein <b>Android System WebView</b> aur <b>Chrome</b> update karein, phir ye app dobara kholein.</p><p>Aapka data surakshit hai.</p><p style="margin-top:24px"><a href="market://details?id=com.google.android.webview" style="display:inline-block;background:#2F5FE8;color:#fff;padding:12px 22px;border-radius:10px;text-decoration:none">Update karein</a></p>';
+  document.body.appendChild(d);
+});
+</script>
 <script>/*CAPACITOR_INLINE*/
 /*QR_INLINE*/</script>
 <script>/*MATHJS_INLINE*/</script>
@@ -485,6 +494,8 @@ body.kp-open .toast{bottom:auto;top:calc(var(--header-h) + var(--safe-top) + 14p
 
 <script>
 'use strict';
+window.__cnfBoot = 1;
+if (!Element.prototype.replaceChildren) Element.prototype.replaceChildren = function (...n) { while (this.firstChild) this.removeChild(this.firstChild); this.append(...n); };      // WebView before 86
 /* =====================================================================
    CalcNote Freedom – notepad calculator
    ===================================================================== */
@@ -2395,12 +2406,12 @@ async function importBackupText(text) {
   await saveFolders();
   let added = 0, skipped = 0;
   for (const f of incoming) {
-    const rowsData = f.rows.map((r, i) => ({ id: 'row_' + (i + 1), text: String((r && (r.text ?? r)) || '').slice(0, 5000) }));
+    const rowsData = f.rows.map((r, i) => ({ id: 'row_' + (i + 1), text: String((r && (r.text != null ? r.text : r)) || '').slice(0, 5000) }));
     const existing = state.files.find(m => m.id === f.id);
-    if (existing) { const cur = await Store.get(f.id); const sig = x => JSON.stringify([(x.rows || []).map(r => r.text), (x.sheets || []).map(sh => (sh.rows || []).map(r => r && (r.text ?? r)))]); if (cur && sig(cur) === sig(f)) { skipped++; continue; } }
+    if (existing) { const cur = await Store.get(f.id); const sig = x => JSON.stringify([(x.rows || []).map(r => r.text), (x.sheets || []).map(sh => (sh.rows || []).map(r => r && (r.text != null ? r.text : r)))]); if (cur && sig(cur) === sig(f)) { skipped++; continue; } }
     const rec = { id: existing ? newId() : f.id, title: String(f.title || '').slice(0, 120) + (existing ? ' (restored)' : ''), folder: folderMap[f.folder] || '', pinned: !!f.pinned, rows: rowsData, totalSettings: normTotal(f.totalSettings), createdAt: f.createdAt || new Date().toISOString(), updatedAt: f.updatedAt || new Date().toISOString() };
     if (Array.isArray(f.sheets) && f.sheets.length) {
-      rec.sheets = f.sheets.filter(sh => sh && Array.isArray(sh.rows)).slice(0, 200).map((sh, i) => ({ id: String(sh.id || newId('sh_')), name: String(sh.name || 'Sheet ' + (i + 1)).slice(0, 40), color: String(sh.color || ''), rows: sh.rows.map((r, j) => ({ id: 'row_' + (j + 1), text: String((r && (r.text ?? r)) || '').slice(0, 5000) })), totalSettings: normTotal(sh.totalSettings), khata: sh.khata && typeof sh.khata === 'object' ? { on: sh.khata.on !== false, reason: String(sh.khata.reason || 'udhaar'), formula: String(sh.khata.formula || 'x').slice(0, 200), round: !!sh.khata.round } : undefined }));
+      rec.sheets = f.sheets.filter(sh => sh && Array.isArray(sh.rows)).slice(0, 200).map((sh, i) => ({ id: String(sh.id || newId('sh_')), name: String(sh.name || 'Sheet ' + (i + 1)).slice(0, 40), color: String(sh.color || ''), rows: sh.rows.map((r, j) => ({ id: 'row_' + (j + 1), text: String((r && (r.text != null ? r.text : r)) || '').slice(0, 5000) })), totalSettings: normTotal(sh.totalSettings), khata: sh.khata && typeof sh.khata === 'object' ? { on: sh.khata.on !== false, reason: String(sh.khata.reason || 'udhaar'), formula: String(sh.khata.formula || 'x').slice(0, 200), round: !!sh.khata.round } : undefined }));
       rec.activeSheet = Math.min(f.activeSheet | 0, rec.sheets.length - 1);
     }
     if (existing) {                                                   // a restored copy must not post the same khata entries again

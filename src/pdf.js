@@ -274,7 +274,7 @@ function khCardOrnament(x, cx, cy, R) {                          // simple line-
 }
 /* party + the entry ids this message is about (none → reminder) → canvas */
 function khPayCard(p, ids) {
-  const W0 = KH_CARD[settings.khataLang] || KH_CARD.hinglish; const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => v[k] ?? '');
+  const W0 = KH_CARD[settings.khataLang] || KH_CARD.hinglish; const fill = (s, v) => s.replace(/\{(\w+)\}/g, (m, k) => v[k] == null ? '' : v[k]);
   const bal = khBalance(p.id); const due = bal > 0.5; const upi = (settings.khataUpi || '').trim(); const withQr = !!(due && upi && typeof qrcode === 'function');
   const shop = settings.khataShop || ''; const ents = (ids || []).map(id => KH.data.entries.find(e => e.id === id)).filter(e => e && !e.deleted);
   const W = 1200, H = 680, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');

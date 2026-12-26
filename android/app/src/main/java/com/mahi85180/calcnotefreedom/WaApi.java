@@ -18,6 +18,9 @@ final class WaApi {
 
     static final class Reply { int status; String body = ""; int code; String msg = ""; }
 
+    /** the request went out but no answer came back – it may or may not have been carried out */
+    static final class Unsure extends java.io.IOException { Unsure(String m) { super(m); } }
+
     private WaApi() { }
 
     static Reply call(Context c, String method, String path, String json) throws Exception {
@@ -31,13 +34,18 @@ final class WaApi {
             con.setConnectTimeout(20000);
             con.setReadTimeout(30000);
             con.setRequestProperty("Authorization", "Bearer " + token);
-            if (json != null && "POST".equals(method)) {
+            boolean out = json != null && "POST".equals(method);
+            if (out) {
+                byte[] data = json.getBytes(StandardCharsets.UTF_8);
                 con.setDoOutput(true);
                 con.setRequestProperty("Content-Type", "application/json; charset=utf-8");
-                try (OutputStream os = con.getOutputStream()) { os.write(json.getBytes(StandardCharsets.UTF_8)); }
+                con.setRequestProperty("Connection", "close");                       // a fresh connection each time, and
+                con.setFixedLengthStreamingMode(data.length);                        // no silent second try by the system: a customer never gets it twice
+                OutputStream os = con.getOutputStream();                             // fails here = no connection, nothing was sent
+                try { os.write(data); os.close(); } catch (java.io.IOException e) { throw new Unsure(e.getMessage()); }
             }
             Reply r = new Reply();
-            r.status = con.getResponseCode();
+            try { r.status = con.getResponseCode(); } catch (java.io.IOException e) { if (out) throw new Unsure(e.getMessage()); throw e; }
             try (InputStream in = r.status >= 400 ? con.getErrorStream() : con.getInputStream()) {
                 if (in != null) {
                     ByteArrayOutputStream bo = new ByteArrayOutputStream();

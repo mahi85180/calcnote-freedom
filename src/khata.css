@@ -314,3 +314,4 @@ html[data-theme="dark"] .kk-off,html[data-theme="black"] .kk-off{background:#2A1
 html[data-theme="dark"] .kp-guess .kp-gr,html[data-theme="black"] .kp-guess .kp-gr{border-top-color:rgba(255,255,255,.12)}
 html[data-theme="dark"] .kp-line .kp-dup.ask,html[data-theme="black"] .kp-line .kp-dup.ask,html[data-theme="dark"] .kp-line.hot>.kp-dup,html[data-theme="black"] .kp-line.hot>.kp-dup,html[data-theme="dark"] .kp-hot b,html[data-theme="black"] .kp-hot b,html[data-theme="dark"] .kp-lim,html[data-theme="black"] .kp-lim,html[data-theme="dark"] .chip.late,html[data-theme="black"] .chip.late,html[data-theme="dark"] .kv-main .mid .kv-d.late,html[data-theme="black"] .kv-main .mid .kv-d.late{color:#FDBA74}
 html[data-theme="dark"] .kh-a,html[data-theme="black"] .kh-a{color:#93B4FF}
+.kf-steps{margin:4px 0 14px;padding-left:22px;display:grid;gap:8px;font-size:15px;line-height:1.4}
