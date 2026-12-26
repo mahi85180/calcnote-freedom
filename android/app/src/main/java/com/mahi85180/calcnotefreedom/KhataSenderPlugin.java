@@ -108,7 +108,7 @@ public class KhataSenderPlugin extends Plugin {
     public void qAdd(PluginCall call) {
         JSArray items = call.getArray("items");
         if (items == null) { call.reject("items missing"); return; }
-        int n = SendQueue.add(getContext(), items, call.getInt("gap", 2300), call.getInt("limit", 100));
+        int n = SendQueue.add(getContext(), items, call.getInt("gap", 4000), call.getInt("limit", 100));
         SendService.start(getContext());
         JSObject r = new JSObject();
         r.put("added", n);

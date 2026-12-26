@@ -7330,7 +7330,7 @@ Object.assign(SETTINGS_PAGES, {
     { t: 'nav', page: 'ksent', icon: '📨', label: 'Kisko message gaya, kisko nahi' },
     { t: 'switch', key: 'smsShort', icon: '✉️', label: 'SMS chhota rakhein (1 SMS mein)', sub: 'Naam, entry, baaki aur link – 160 akshar mein. Band = poora message, 2-6 SMS katte hain.' },
     { t: 'switch', key: 'khataLinkSms', icon: '🔗', label: 'SMS mein link', sub: 'Grahak link se hisaab dekhe aur pay kare', when: () => settings.khataLink },
-    { t: 'chips', key: 'smsLimit', icon: '🛡', label: 'Ek din mein kitne SMS', sub: 'Zyada tar plan mein roz 100 SMS hote hain. Seema poori hone par baaki kal ke liye ruk jaate hain.', options: [opt(100, '100'), opt(200, '200'), opt(300, '300'), opt(1000, 'Koi seema nahi')] },
+    { t: 'chips', key: 'smsLimit', icon: '🛡', label: 'Ek din mein kitne SMS', sub: () => 'Zyada tar plan mein roz 100 SMS hote hain. Seema poori hone par baaki kal ke liye ruk jaate hain. ' + SMS_CARE, options: [opt(100, '100'), opt(200, '200'), opt(300, '300'), opt(1000, 'Koi seema nahi')] },
     { t: 'section', label: 'Message' },
     { t: 'chips', key: 'khataChannel', icon: '📨', label: 'Message kaise jaaye (default)', sub: 'Har khate mein alag bhi chun sakte hain', options: [opt('sms', 'SMS'), opt('wa', 'WhatsApp'), opt('both', 'Dono'), opt('none', 'Koi nahi')] },
     { t: 'chips', key: 'khataWaApp', icon: '💬', label: 'WhatsApp app', options: [opt('auto', 'Apne aap'), opt('wa', 'WhatsApp'), opt('biz', 'WA Business')] },
@@ -7721,7 +7721,9 @@ async function khAskCopy(what) {
    · Ordinary WhatsApp has no such door for apps: there a chat opens with everything filled in and the person
      presses Send.  That list is kept too, so nobody is forgotten when the app is closed half way.
    ===================================================================== */
+const SMS_GAP = 4000;                                                     // ms after each SMS: 15 a minute, half of what Android allows – easy on the SIM, 100 take 7 minutes in the background
 const SQ_FINAL = new Set(['sent', 'done', 'open', 'fail', 'skip']);
+const SMS_CARE = 'SMS aapki apni SIM se jaate hain – sirf apne grahakon ko bhejein. 10 din mein 3-5 log "spam" ki shikayat kar dein to company SIM ki outgoing rok sakti hai (TRAI niyam). Roz bahut SMS jaate hon to iske liye alag SIM rakhna behtar hai.';
 const SendQ = {
   items: [], paused: '', today: 0, running: false, timer: null, waOn: null, loaded: null,
   wa: () => !!settings.waOn && !!khPlugin() && Live.can(),                                    // the button in the message opens the customer's own page
@@ -7776,7 +7778,7 @@ const SendQ = {
   async hand(auto) {
     const p = khPlugin();
     if (auto.length && p) {
-      try { await p.qAdd({ items: auto.map(x => ({ id: x.id, to: x.ch === 'wa' ? khPhone(x.to) : String(x.to).replace(/[^\d+]/g, ''), name: x.name, ch: x.ch, text: x.text || '', body: x.body || null })), gap: 2300, limit: +settings.smsLimit || 100 }); this.running = true; this.addedAt = Date.now(); }
+      try { await p.qAdd({ items: auto.map(x => ({ id: x.id, to: x.ch === 'wa' ? khPhone(x.to) : String(x.to).replace(/[^\d+]/g, ''), name: x.name, ch: x.ch, text: x.text || '', body: x.body || null })), gap: SMS_GAP, limit: +settings.smsLimit || 100 }); this.running = true; this.addedAt = Date.now(); if (auto.filter(x => x.ch === 'sms').length >= 10) LS.set('cnf_smsnote', String((+LS.get('cnf_smsnote', '0') || 0) + 1)); }
       catch (e) { console.error(e); for (const x of auto) { x.st = 'fail'; x.why = (e && e.message) || 'Nahi gaya'; } await this.save(); }
     }
   },
@@ -7797,8 +7799,13 @@ const SendQ = {
   },
   /* on the publish list: how to reach many people with one tap */
   hint(m, setAll) {
-    if (this.wa() || !khPlugin()) return m.sms > (+settings.smsLimit || 100) - this.today && m.sms ? el('p', { class: 'kp-how', text: `Aaj ${this.today} SMS ja chuke hain – SIM ki roz ki seema ${+settings.smsLimit || 100} hai. Jo bachenge wo kal ek tap mein.` }) : null;
-    if (m.wa < 3) return null;
+    if (!khPlugin()) return null; const lim = +settings.smsLimit || 100, left = Math.max(0, lim - this.today), out = [];
+    if (m.sms > left) out.push(el('p', { class: 'kp-how', id: 'khSmsMax', text: `Aaj ${this.today} SMS ja chuke hain, SIM ki roz ki seema ${lim} hai. ${left ? left + ' aaj jaayenge, ' : ''}baaki ${m.sms - left} kal ek tap mein.` }));
+    if (m.sms >= 10 && (+LS.get('cnf_smsnote', '0') || 0) < 4) out.push(el('p', { class: 'kp-how', id: 'khSmsNote', text: SMS_CARE }));
+    if (!this.wa() && m.wa >= 3) out.push(this.hintWa(m, setAll));
+    return out.length ? el('div', {}, ...out) : null;
+  },
+  hintWa(m, setAll) {
     return el('div', { class: 'kp-how' }, el('span', { text: `WhatsApp mein har grahak par khud Send dabana padta hai (${m.wa} baar) – WhatsApp kisi app ko ye apne aap nahi karne deta.` }),
       el('div', { class: 'chips' }, el('button', { class: 'chip active', id: 'khAllSms', text: `⚡ Sabko SMS – ek click`, onclick: () => { setSetting('khataBulk', 'sms'); setAll('sms'); } }),
         el('button', { class: 'chip', id: 'khWaAuto', text: '💬 WhatsApp apne aap kaise? ›', onclick: () => { Sheet.onClose = null; Sheet.close(); openPage('waset'); } })));

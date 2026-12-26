@@ -1436,7 +1436,7 @@ Object.assign(SETTINGS_PAGES, {
     { t: 'nav', page: 'ksent', icon: '📨', label: 'Kisko message gaya, kisko nahi' },
     { t: 'switch', key: 'smsShort', icon: '✉️', label: 'SMS chhota rakhein (1 SMS mein)', sub: 'Naam, entry, baaki aur link – 160 akshar mein. Band = poora message, 2-6 SMS katte hain.' },
     { t: 'switch', key: 'khataLinkSms', icon: '🔗', label: 'SMS mein link', sub: 'Grahak link se hisaab dekhe aur pay kare', when: () => settings.khataLink },
-    { t: 'chips', key: 'smsLimit', icon: '🛡', label: 'Ek din mein kitne SMS', sub: 'Zyada tar plan mein roz 100 SMS hote hain. Seema poori hone par baaki kal ke liye ruk jaate hain.', options: [opt(100, '100'), opt(200, '200'), opt(300, '300'), opt(1000, 'Koi seema nahi')] },
+    { t: 'chips', key: 'smsLimit', icon: '🛡', label: 'Ek din mein kitne SMS', sub: () => 'Zyada tar plan mein roz 100 SMS hote hain. Seema poori hone par baaki kal ke liye ruk jaate hain. ' + SMS_CARE, options: [opt(100, '100'), opt(200, '200'), opt(300, '300'), opt(1000, 'Koi seema nahi')] },
     { t: 'section', label: 'Message' },
     { t: 'chips', key: 'khataChannel', icon: '📨', label: 'Message kaise jaaye (default)', sub: 'Har khate mein alag bhi chun sakte hain', options: [opt('sms', 'SMS'), opt('wa', 'WhatsApp'), opt('both', 'Dono'), opt('none', 'Koi nahi')] },
     { t: 'chips', key: 'khataWaApp', icon: '💬', label: 'WhatsApp app', options: [opt('auto', 'Apne aap'), opt('wa', 'WhatsApp'), opt('biz', 'WA Business')] },

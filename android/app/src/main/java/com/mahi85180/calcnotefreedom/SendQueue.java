@@ -256,7 +256,7 @@ final class SendQueue {
         }
     }
 
-    static long gap(Context c) { synchronized (LOCK) { return load(c).optLong("gap", 2300); } }
+    static long gap(Context c) { synchronized (LOCK) { return load(c).optLong("gap", 4000); } }
 
     /** SMS still allowed today by the owner's own daily limit */
     static int leftToday(Context c) {

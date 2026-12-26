@@ -1,0 +1,18 @@
+📱 **Install:** neeche se `.apk` download karein → kholein → "Install unknown apps" allow karein. Purani app ke **upar** hi install hota hai – saara hisaab rehta hai. Jinke paas app pehle se hai: app khud update dikhayegi (ya Settings → Check for update).
+
+## CalcNote Freedom 5
+
+**Ek click mein sabko message**
+- Publish → "Sabko SMS": phone khud 50-100 logon ko bhejta hai, app band ho tab bhi. Kisko gaya, kisko nahi – sab dikhta hai. Fail wale ek tap mein dobara. Kisi ko do baar nahi jaata.
+- Har SMS mein chhota link: grahak apna taaza hisaab dekhe aur wahin se UPI pay kare.
+- WhatsApp ek ke baad ek chat khud kholta hai; poora apne aap bhejna ho to Meta ka official WhatsApp jod sakte hain (Settings → Khata book).
+
+**Khata book**
+- Vasooli list (kis par kitne din se), "wada" ki tareekh, udhaar limit, din ka hisaab, khata jaanch, do khate jodna, purani copy se wapas lana.
+- Naam milta-julta ho to app pehle poochti hai, khud andaza nahi lagati.
+
+**Worker aur suraksha**
+- Worker ka apna page: aaj ki vasooli, haath mein cash, raseed. Owner ko dikhta hai kisne kya liya, kya badla, kya mitaya.
+- Fingerprint, 4-8 ank ka PIN, screenshot band, emergency code, server par sakht niyam.
+
+**Sync** – poora naya: do phone ek saath likhein tab bhi kisi ki line nahi jaati.

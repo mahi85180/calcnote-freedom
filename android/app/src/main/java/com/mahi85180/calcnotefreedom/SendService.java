@@ -28,7 +28,7 @@ import java.util.ArrayList;
 
 /**
  * Works off the send list in the background, with a small notification ("34 / 50") and a stop button.
- * Android lets an app send at most 30 SMS a minute, so there is a pause after each one.
+ * Android lets an app send at most 30 SMS a minute; there is a pause after each one (the app asks for 4 seconds).
  */
 public class SendService extends Service {
     static final String STOP = "com.mahi85180.calcnotefreedom.SEND_STOP";
