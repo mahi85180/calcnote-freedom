@@ -577,40 +577,74 @@ const Native = {
   bars() { const sb = this.p('SystemBars'); if (sb) { try { sb.setStyle({ style: 'DARK' }).catch(() => {}); } catch (e) {} } }
 };
 
-/* ---------------- Storage: IndexedDB (same DB as older versions → old notes still load) ---------------- */
+/* ---------------- Storage: IndexedDB (same DB as older versions → old notes still load) ----------------
+   Rule number one: "could not read" is never treated as "there is nothing".  get() returns null only when the key
+   really does not exist; a failed read is tried again (with a fresh connection) and then throws, so no caller can
+   mistake a hiccup for an empty khata and write over it. */
 const Store = (() => {
-  const DB = 'CalcNoteDB', OS = 'documents'; const mem = new Map(); let p = null;
+  const DB = 'CalcNoteDB', OS = 'documents'; const mem = new Map(); let p = null, broken = null;
+  const nap = ms => new Promise(r => setTimeout(r, ms));
   function open(version) {
-    return new Promise(resolve => {
+    return new Promise((resolve, reject) => {
       let req;
-      try { req = version ? indexedDB.open(DB, version) : indexedDB.open(DB); } catch (e) { return resolve(null); }
+      try { req = version ? indexedDB.open(DB, version) : indexedDB.open(DB); } catch (e) { return reject(e); }
       req.onupgradeneeded = () => { const d = req.result; if (!d.objectStoreNames.contains(OS)) d.createObjectStore(OS); };
-      req.onsuccess = () => { const d = req.result; if (!d.objectStoreNames.contains(OS)) { const v = d.version + 1; d.close(); open(v).then(resolve); return; } d.onversionchange = () => d.close(); resolve(d); };
-      req.onerror = () => resolve(null); req.onblocked = () => resolve(null);
+      req.onsuccess = () => {
+        const d = req.result; if (!d.objectStoreNames.contains(OS)) { const v = d.version + 1; d.close(); open(v).then(resolve, reject); return; }
+        const gone = () => { if (cur === d) { cur = null; p = null; } };
+        d.onversionchange = () => { d.close(); gone(); }; d.onclose = gone; cur = d; LS.set('cnf_idb', '1'); resolve(d);
+      };
+      req.onerror = () => reject(req.error || new Error('open')); req.onblocked = () => reject(new Error('blocked'));
     });
   }
-  const db = () => (p = p || (typeof indexedDB === 'undefined' ? Promise.resolve(null) : open()));
-  const lk = k => 'calcnote_db_' + k;
+  let cur = null;
+  /* the database, or null when this browser never had one (private windows) – then localStorage is used */
+  function db() {
+    if (typeof indexedDB === 'undefined') return Promise.resolve(null);
+    if (!p) p = (async () => {
+      for (let i = 0; ; i++) {
+        try { return await open(); } catch (e) { broken = e; if (i >= 5) break; await nap(120 * (i + 1) * (i + 1)); }
+      }
+      p = null;
+      if (LS.get('cnf_idb', '') === '1') throw Object.assign(new Error('Storage nahi khula: ' + (broken && (broken.message || broken.name) || '')), { code: 'STORE' });   // it worked before: the data is there, do not go on without it
+      return null;
+    })();
+    return p;
+  }
+  const lk = k => 'calcnote_db_' + k, ov = k => 'cnf_ovr_' + k;
   function tx(d, mode, fn) {
-    return new Promise((res, rej) => { const t = d.transaction(OS, mode); const s = t.objectStore(OS); let out; const r = fn(s); if (r) r.onsuccess = () => { out = r.result; }; t.oncomplete = () => res(out); t.onerror = () => rej(t.error); t.onabort = () => rej(t.error); });
+    return new Promise((res, rej) => { const t = d.transaction(OS, mode); const s = t.objectStore(OS); let out; const r = fn(s); if (r) r.onsuccess = () => { out = r.result; }; t.oncomplete = () => res(out); t.onerror = () => rej(t.error || new Error('tx')); t.onabort = () => rej(t.error || new Error('abort')); });
+  }
+  async function run(mode, fn) {                                   // one more try on a fresh connection (Android closes the DB sometimes)
+    for (let i = 0; ; i++) {
+      const d = await db(); if (!d) return { none: true };
+      try { return { v: await tx(d, mode, fn) }; }
+      catch (e) { if (i >= 2 || (e && e.name === 'QuotaExceededError')) throw e; if (cur === d) { try { d.close(); } catch (x) {} cur = null; p = null; } await nap(80 * (i + 1)); }
+    }
   }
   return {
-    async kind() { return (await db()) ? 'IndexedDB' : 'localStorage'; },
+    async kind() { return (await db().catch(() => null)) ? 'IndexedDB' : 'localStorage'; },
     async get(k) {
-      const d = await db();
-      if (d) { try { const v = await tx(d, 'readonly', s => s.get(k)); return v === undefined ? null : v; } catch (e) {} }
+      try { const o = localStorage.getItem(ov(k)); if (o !== null) return JSON.parse(o).v; } catch (e) {}         // a newer copy that did not fit into the database
+      if (mem.has(k)) return mem.get(k);
+      const r = await run('readonly', s => s.get(k));                // throws when the read really fails
+      if (!r.none && r.v !== undefined) return r.v;
       try { const v = localStorage.getItem(lk(k)); if (v !== null) return JSON.parse(v); } catch (e) {}
-      return mem.has(k) ? mem.get(k) : null;
+      return null;
     },
     async set(k, v) {
-      const d = await db();
-      if (d) { try { await tx(d, 'readwrite', s => { s.put(v, k); }); return; } catch (e) {} }
-      try { localStorage.setItem(lk(k), JSON.stringify(v)); return; } catch (e) {}
-      mem.set(k, v);
-      if (!Store.warned) { Store.warned = true; setTimeout(() => toast('⚠ Phone mein jagah / storage nahi mil raha – data save nahi ho raha. Backup le lein aur jagah khali karein.', 7000), 0); }
+      let err = null;
+      try { const r = await run('readwrite', s => { s.put(v, k); }); if (!r.none) { mem.delete(k); try { localStorage.removeItem(ov(k)); } catch (e) {} return; } }
+      catch (e) { err = e; }
+      if (!err) { try { localStorage.setItem(lk(k), JSON.stringify(v)); return; } catch (e) { err = e; } }
+      console.error('save', k, err);
+      try { localStorage.setItem(ov(k), JSON.stringify({ t: Date.now(), v })); } catch (e) { mem.set(k, v); }
+      if (!Store.warned || Date.now() - Store.warned > 60000) { Store.warned = Date.now(); setTimeout(() => toast('⚠ Phone mein jagah nahi hai – data theek se save nahi ho raha. Turant backup lein aur phone mein jagah khali karein.', 9000), 0); }
     },
-    async remove(k) { const d = await db(); if (d) { try { await tx(d, 'readwrite', s => { s.delete(k); }); } catch (e) {} } try { localStorage.removeItem(lk(k)); } catch (e) {} mem.delete(k); },
-    async clear() { const d = await db(); if (d) { try { await tx(d, 'readwrite', s => { s.clear(); }); } catch (e) {} } mem.clear(); }
+    async remove(k) { mem.delete(k); try { localStorage.removeItem(ov(k)); localStorage.removeItem(lk(k)); } catch (e) {} try { await run('readwrite', s => { s.delete(k); }); } catch (e) { console.error(e); } },
+    async clear() { mem.clear(); try { for (const k of Object.keys(localStorage)) if (k.startsWith('cnf_ovr_') || k.startsWith('calcnote_db_')) localStorage.removeItem(k); } catch (e) {} await run('readwrite', s => { s.clear(); }); },
+    async keys() { const r = await run('readonly', s => s.getAllKeys()); return r.none ? [] : (r.v || []).map(String); },
+    get broken() { return broken; }
   };
 })();
 
