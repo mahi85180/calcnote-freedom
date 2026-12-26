@@ -901,7 +901,7 @@ function teamMemberSheet(m) {
   const ed = m.role === 'worker' ? teamPermEditor(m.perms) : null;
   const name = el('input', { type: 'text', value: m.name || '', autocomplete: 'off' });
   Sheet.show(el('div', { class: 'tm-new' }, el('h3', { text: (m.role === 'owner' ? '🔐 ' : '👤 ') + (m.name || 'Worker') }),
-    el('p', { class: 'msg', text: (m.role === 'owner' ? 'Owner phone' : 'Worker') + (m.lastSeen ? ' · aakhri baar ' + relTime(new Date(m.lastSeen).toISOString()) : '') + (m.uid === Team.uid ? ' · ye phone' : '') + ((m.ver || 0) < TEAM_VER ? ' · purana app' : '') }),
+    el('p', { class: 'msg', text: (m.role === 'owner' ? 'Owner phone' : 'Worker') + (m.lastSeen ? ' · aakhri baar ' + khAgo(new Date(m.lastSeen).toISOString()) : '') + (m.uid === Team.uid ? ' · ye phone' : '') + ((m.ver || 0) < TEAM_VER ? ' · purana app' : '') }),
     m.role === 'worker' ? el('div', { class: 'chips' }, m.active !== false ? el('button', { class: 'chip', text: '📊 Kaam aur cash', onclick: () => { Sheet.onClose = null; Sheet.close(); Staff.uid = m.uid; setTimeout(() => openPage('staff'), 260); } }) : null, el('button', { class: 'chip', text: '📄 Iske notes doosre phone ko dein', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => teamMoveNotes(m), 260); } })) : null,
     el('label', { class: 'lbl', text: 'Naam' }), name,
     ed && m.active !== false ? ed.box : null,
@@ -950,7 +950,7 @@ function renderTeamPage(body) {
     wrap.append(act('🔑', 'Code se judein', 'Kaam wale ka phone, ya owner ka doosra phone', () => teamJoinSheet(), 'teamJoin'));
   } else {
     const [st, cls] = TEAM_STATUS[Team.status] || TEAM_STATUS.off;
-    wrap.append(el('div', { class: 'tm-head' }, el('div', {}, el('b', { text: Team.st.shopName || 'Team' }), el('span', { text: (teamOwner() ? 'Owner' : 'Worker: ' + (Team.st.name || '')) + (Team.lastSync ? ' · sync ' + relTime(new Date(Team.lastSync).toISOString()) : '') })),
+    wrap.append(el('div', { class: 'tm-head' }, el('div', {}, el('b', { text: Team.st.shopName || 'Team' }), el('span', { text: (teamOwner() ? 'Owner' : 'Worker: ' + (Team.st.name || '')) + (Team.lastSync ? ' · sync ' + khAgo(new Date(Team.lastSync).toISOString()) : '') })),
       el('span', { class: 'tm-st ' + cls, id: 'teamStatus', text: st })));
     if (Team.err) wrap.append(el('div', { class: 'p-note err', text: Team.err }));
     for (const t of teamTroubles()) if (t.sub !== Team.err) wrap.append(el('div', { class: 'p-note' + (t.bad ? ' err' : ''), text: t.t + (t.sub ? '\n' + t.sub : '') }));
@@ -961,7 +961,7 @@ function renderTeamPage(body) {
       for (const m of ms) {
         const on = Object.entries(Object.assign({}, PERM_DEFAULT, m.perms || {})).filter(x => x[1]).length;
         wrap.append(el('button', { class: 'p-item tm-m' + (m.active === false ? ' off' : ''), 'data-uid': m.uid, onclick: () => teamMemberSheet(m) }, pIcon(m.role === 'owner' ? '🔐' : '👤'),
-          el('span', { class: 'p-txt' }, (m.name || 'Worker') + (m.uid === Team.uid ? ' (ye phone)' : ''), el('span', { class: 'p-sub', text: m.active === false ? 'Hataya gaya' : (m.role === 'owner' ? 'Owner – sab kuch' : `${on}/${PERM_LIST.length} permission chalu`) + (m.lastSeen ? ' · ' + relTime(new Date(m.lastSeen).toISOString()) : '') }))));
+          el('span', { class: 'p-txt' }, (m.name || 'Worker') + (m.uid === Team.uid ? ' (ye phone)' : ''), el('span', { class: 'p-sub', text: m.active === false ? 'Hataya gaya' : (m.role === 'owner' ? 'Owner – sab kuch' : `${on}/${PERM_LIST.length} permission chalu`) + (m.lastSeen ? ' · ' + khAgo(new Date(m.lastSeen).toISOString()) : '') }))));
       }
       wrap.append(act('＋', 'Naya worker jodein', 'Naam + permissions → ek code', () => teamNewMemberFlow('worker'), 'teamAddWorker'));
       wrap.append(act('📱', 'Apna doosra phone jodein', 'Owner ka code – us phone par bhi sab kuch', () => teamNewMemberFlow('owner'), 'teamAddOwner'));

@@ -1148,7 +1148,7 @@ function khEntryForm({ pid, effect = 'gave', entry = null }) {
 function khCardPreview(p, ids) {
   if (settings.khataCard === false) return null;
   let src = ''; try { src = khPayCard(p, ids).toDataURL('image/jpeg', .8); } catch (e) { return null; }
-  return el('div', { class: 'kp-card' }, el('img', { src, alt: 'Payment photo' }),
+  return el('div', { class: 'kp-photo' }, el('img', { src, alt: 'Payment photo' }),
     el('small', { text: settings.khataUpi ? 'WhatsApp par ye photo (QR + UPI) bhi jaayegi' : 'WhatsApp par ye photo bhi jaayegi · QR ke liye Settings → Khata mein UPI ID daalein' }));
 }
 function khOfferSend(p, entries, kind) {

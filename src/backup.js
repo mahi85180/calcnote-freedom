@@ -89,6 +89,7 @@ function docSheetOnce(done, cancel) {
 /* first start with no data: offer to bring the old data back */
 function welcomeRestore() {
   if (!Native.on || LS.get('cnf_welcome', '')) return;
+  if (Sheet.isOpen || pageStack.length) { setTimeout(welcomeRestore, 5000); return; }          // never over something the user is doing
   LS.set('cnf_welcome', '1');
   const empty = !state.files.some(f => f.lines > 0) && !(KH.data && KH.data.parties.length);
   if (empty) {

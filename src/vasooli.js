@@ -55,7 +55,7 @@ function khRenderVasooli(body) {
     box.append(el('div', { class: 'kv-row' + (x.d && x.d.n <= 0 ? ' ' + x.d.st : ''), 'data-pid': p.id },
       el('button', { class: 'kv-main', onclick: () => khOpenParty(p.id) }, khAvatar(p), el('span', { class: 'mid' }, el('b', { text: p.name }), el('span', { text: [khAgeText(x.a), x.a && x.a.last ? `aakhri payment ${khShortDate(x.a.last)}` : 'abhi tak kuch nahi diya'].filter(Boolean).join(' · ') }), x.d ? el('span', { class: 'kv-d ' + x.d.st, text: khDueText(x.d) + (x.d.amt ? ` · ${khMoney(x.d.amt)}` : '') + (x.d.note ? ` · ${x.d.note}` : '') + (x.d.by ? ` · ${x.d.by}` : '') }) : null), el('b', { class: 'kk-get', text: khMoney(x.b) })),
       el('div', { class: 'kv-acts' }, khHasPhone(p.phone) ? btn('📞', 'Call', () => openLink('tel:' + String(p.phone).replace(/[^\d+]/g, '')), 'call') : can('partyEdit') ? btn('📵', 'Number', () => khPartyForm(p), 'num') : null,
-        khHasPhone(p.phone) && can('messages') ? btn('💬', 'Yaad', () => khRemind(p), 'rem') : null, can('khataAdd') ? btn('⬇', 'Mile', () => khEntryForm({ pid: p.id, effect: 'got' }), 'got') : null, btn('📅', x.d ? 'Wada ✓' : 'Wada', () => khDueSheet(p), 'due'))));
+        khHasPhone(p.phone) && can('messages') ? btn('💬', 'Yaad', () => khRemind(p), 'rem') : null, can('khataAdd') ? btn('⬇', 'Mile', () => khEntryForm({ pid: p.id, effect: 'got' }), 'got') : null, btn('📅', 'Wada', () => khDueSheet(p), 'due'))));
   }
   if (list.length) wrap.append(box); if (list.length > 400) wrap.append(el('p', { class: 'kk-note', text: `…aur ${list.length - 400}` })); body.replaceChildren(wrap);
 }
@@ -76,8 +76,8 @@ function khDayText(R) {
 }
 function khRenderDay(body) {
   const day = KHU.day || khToday(), R = khDayData(day), wrap = el('div', { class: 'kk' }); const go = n => { const d = khDate(day); d.setDate(d.getDate() + n); KHU.day = khISODay(d); refreshKhataPages(); };
-  const pick = el('input', { type: 'date', value: day, class: 'kd-pick' }); pick.addEventListener('change', () => { if (pick.value) { KHU.day = pick.value; refreshKhataPages(); } });
-  wrap.append(el('div', { class: 'kd-nav' }, el('button', { class: 'kk-fbtn', 'aria-label': 'Pichhla din', text: '‹', onclick: () => go(-1) }), pick, el('button', { class: 'kk-fbtn', 'aria-label': 'Agla din', text: '›', disabled: day >= khToday(), onclick: () => go(1) })));
+  const pick = el('input', { type: 'date', value: day, 'aria-label': 'Tareekh' }); pick.addEventListener('change', () => { if (pick.value) { KHU.day = pick.value; refreshKhataPages(); } });
+  wrap.append(el('div', { class: 'kd-nav' }, el('button', { class: 'kk-fbtn', 'aria-label': 'Pichhla din', text: '‹', onclick: () => go(-1) }), el('label', { class: 'kd-pick' }, el('span', { text: khDayHead(day) }), pick), el('button', { class: 'kk-fbtn', 'aria-label': 'Agla din', text: '›', disabled: day >= khToday(), onclick: () => go(1) })));
   const tile = (l, v, c, sub) => el('div', { class: 'kd-tile ' + (c || '') }, el('span', { text: l }), el('b', { text: khMoney(v) }), sub ? el('small', { text: sub }) : null);
   wrap.append(el('div', { class: 'kd-tiles' }, tile('Udhaar diya', R.gave, 'gave'), tile('Paisa mila', R.got, 'got'), tile('Cash', R.cash + R.other, '', R.other && R.cash ? `${khMoney(R.other)} mein cash/UPI nahi likha` : R.other ? 'cash/UPI likha nahi tha' : ''), tile('UPI / bank', R.upi, '', '')));
   if (R.rec.size) wrap.append(el('div', { class: 'kk-rsum' }, ...[...R.rec].map(([k, v]) => el('div', { class: 'r1' }, el('span', { text: k }), el('b', { text: khMoney(v) })))));
@@ -138,7 +138,7 @@ async function khSnapSheet() {
 }
 async function khSnapUse(x) {
   const old = await Store.get(x.id); if (!old) { toast('Ye copy nahi mili'); return; } const S = khNormalize(JSON.parse(JSON.stringify(old))), D = KH.data; const have = new Map(D.entries.map(e => [e.id, e])), pp = new Set(D.parties.map(p => p.id));
-  const lostE = S.entries.filter(e => !e.deleted && (!have.has(e.id) || (have.get(e.id).deleted && !have.get(e.id).undone))), lostP = S.parties.filter(p => !pp.has(p.id));
+  const binned = new Set((D.bin || []).map(b => b.p.id)), lostE = S.entries.filter(e => !e.deleted && !have.has(e.id)), lostP = S.parties.filter(p => !pp.has(p.id) && !binned.has(p.id));      // deleted or joined on purpose is not "lost"
   const k = await dialogMenu(`${khLongDate(khISODay(new Date(x.at)))} ki copy`, [
     { key: 'add', icon: '＋', label: 'Sirf jo kho gaya wo wapas laayein', sub: lostE.length || lostP.length ? `${lostP.length} khate, ${lostE.length} entry – aaj ka baaki sab waise hi rahega` : 'Kuch bhi khoya nahi hai' },
     { key: 'all', icon: '🕘', label: 'Poora khata us din jaisa kar dein', sub: `Uske baad ki entry hat jaayengi · us din: ${S.entries.filter(e => !e.deleted).length} entry`, danger: true }]);
@@ -146,9 +146,9 @@ async function khSnapUse(x) {
   if (k === 'all' && !(await dialogConfirm({ title: 'Pakka?', message: `Khata ${khLongDate(khISODay(new Date(x.at)))} ${khTime(x.at)} jaisa ho jaayega. Aaj ki haalat ki copy bhi rakhi jaayegi, to ye bhi wapas ho sakta hai.`, okText: 'Kar dein', danger: true }))) return;
   try { await KhSnap.put(D, 'purani copy laane se pehle'); } catch (e) { toast('Nahi kiya – abhi ki copy nahi ban paayi'); return; }
   const now = new Date().toISOString();
-  for (const p of S.parties) { const c = D.parties.find(q => q.id === p.id); if (!c) D.parties.push(Object.assign(p, { updatedAt: now })); else if (k === 'all' && JSON.stringify(c) !== JSON.stringify(p)) { for (const f of Object.keys(c)) delete c[f]; Object.assign(c, p, { updatedAt: now }); } }
+  for (const p of k === 'add' ? lostP : S.parties) { const c = D.parties.find(q => q.id === p.id); if (!c) D.parties.push(Object.assign(p, { updatedAt: now })); else if (k === 'all' && JSON.stringify(c) !== JSON.stringify(p)) { for (const f of Object.keys(c)) delete c[f]; Object.assign(c, p, { updatedAt: now }); } }
   const put = (c, e) => { for (const f of Object.keys(c)) delete c[f]; Object.assign(c, e, { updatedAt: now }); };
-  if (k === 'add') for (const e of lostE) { const c = have.get(e.id); if (c) put(c, e); else D.entries.push(Object.assign(e, { updatedAt: now })); }
+  if (k === 'add') for (const e of lostE) D.entries.push(Object.assign(e, { updatedAt: now }));
   else { const keep = new Map(S.entries.map(e => [e.id, e])); for (const e of D.entries) { const o = keep.get(e.id); if (o) { keep.delete(e.id); if (JSON.stringify(o) !== JSON.stringify(e)) put(e, o); } else if (!e.deleted) { e.deleted = now; e.updatedAt = now; if (e.src && !e.src.detached) e.src = Object.assign({}, e.src, { lock: 'del', date: e.src.date || e.date }); } } for (const e of keep.values()) D.entries.push(Object.assign(e, { updatedAt: now })); D.lastPub = null; }
   D.bin = (D.bin || []).filter(b => !D.parties.some(p => p.id === b.p.id)); KH.ver++; khAdopt(); await khSave(); render(true); toast(k === 'add' ? `✓ ${lostP.length} khate, ${lostE.length} entry wapas` : '✓ Khata us din jaisa ho gaya', 5000);
 }

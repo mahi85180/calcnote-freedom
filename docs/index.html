@@ -657,7 +657,10 @@ button.kk-today{width:100%;font-family:inherit;cursor:pointer;border:none}
 .kv-acts{display:flex;gap:6px;padding:4px 12px 10px 68px}
 .kv-b{flex:1;display:flex;align-items:center;justify-content:center;gap:5px;border:1px solid var(--kk-line);background:var(--surface-2);color:var(--strong);border-radius:10px;padding:8px 4px;font-weight:800;font-size:12.5px;cursor:pointer;font-family:inherit}
 .kd-nav{display:flex;gap:8px;align-items:stretch;margin-bottom:12px}.kd-nav .kk-fbtn{width:46px;font-size:20px}.kd-nav .kk-fbtn:disabled{opacity:.35}
-.kd-pick{flex:1;min-width:0;text-align:center;padding:11px;border:1.5px solid var(--kk-line);border-radius:12px;background:var(--kk-card);color:var(--kk-ink);font-size:16px;font-weight:800;font-family:inherit}
+.kd-pick{flex:1;min-width:0;position:relative;display:flex;align-items:center;justify-content:center;padding:12px 8px;border:1.5px solid var(--kk-line);border-radius:12px;background:var(--kk-card);color:var(--kk-ink);font-size:16px;font-weight:800;cursor:pointer}
+.kd-pick input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.kd-pick input::-webkit-calendar-picker-indicator{position:absolute;inset:0;width:100%;height:100%;cursor:pointer}
+.trouble .btn{flex:0 0 auto;padding:14px 26px}
 .kd-tiles{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:12px}
 .kd-tile{background:var(--kk-card);border:1px solid var(--kk-line);border-radius:14px;padding:12px 14px;display:flex;flex-direction:column;gap:3px}
 .kd-tile span{font-size:13px;font-weight:700;color:var(--kk-soft)}.kd-tile b{font-size:21px;font-variant-numeric:tabular-nums}.kd-tile small{font-size:11.5px;color:var(--kk-soft)}
@@ -974,8 +977,8 @@ html[data-theme="dark"] .tm-st.ok{background:#0F2A1E}html[data-theme="dark"] .tm
 .kk-mine:empty{display:none}.kk-mine{margin:0 0 12px;padding:12px 14px;border-radius:14px;border:1px solid color-mix(in srgb,#D97706 35%,var(--border));border-left:4px solid #D97706;background:color-mix(in srgb,#D97706 6%,var(--surface))}
 .kk-mine b{display:block;font-size:14px;color:#B45309;margin-bottom:6px}.kk-mine-r{display:flex;justify-content:space-between;gap:8px;font-size:14px;padding:3px 0}.kk-mine-r small{color:var(--text-3)}
 .kk-mine-t{margin-top:6px;padding-top:6px;border-top:1px dashed var(--border);font-weight:700;font-size:13.5px}
-.kp-card{margin:4px 0 10px;text-align:center}.kp-card img{width:100%;max-width:520px;border-radius:12px;border:1px solid var(--border);display:block;margin:0 auto;background:#fff}
-.kp-card small{display:block;margin-top:6px;color:var(--text-3);font-size:12.5px}
+.kp-photo{margin:4px 0 10px;text-align:center}.kp-photo img{width:100%;max-width:520px;border-radius:12px;border:1px solid var(--border);display:block;margin:0 auto;background:#fff}
+.kp-photo small{display:block;margin-top:6px;color:var(--text-3);font-size:12.5px}
 .kk-acts button{font-size:12.5px;white-space:nowrap}
 
 </style>
@@ -6956,7 +6959,7 @@ function khEntryForm({ pid, effect = 'gave', entry = null }) {
 function khCardPreview(p, ids) {
   if (settings.khataCard === false) return null;
   let src = ''; try { src = khPayCard(p, ids).toDataURL('image/jpeg', .8); } catch (e) { return null; }
-  return el('div', { class: 'kp-card' }, el('img', { src, alt: 'Payment photo' }),
+  return el('div', { class: 'kp-photo' }, el('img', { src, alt: 'Payment photo' }),
     el('small', { text: settings.khataUpi ? 'WhatsApp par ye photo (QR + UPI) bhi jaayegi' : 'WhatsApp par ye photo bhi jaayegi · QR ke liye Settings → Khata mein UPI ID daalein' }));
 }
 function khOfferSend(p, entries, kind) {
@@ -7960,7 +7963,7 @@ function khRenderVasooli(body) {
     box.append(el('div', { class: 'kv-row' + (x.d && x.d.n <= 0 ? ' ' + x.d.st : ''), 'data-pid': p.id },
       el('button', { class: 'kv-main', onclick: () => khOpenParty(p.id) }, khAvatar(p), el('span', { class: 'mid' }, el('b', { text: p.name }), el('span', { text: [khAgeText(x.a), x.a && x.a.last ? `aakhri payment ${khShortDate(x.a.last)}` : 'abhi tak kuch nahi diya'].filter(Boolean).join(' · ') }), x.d ? el('span', { class: 'kv-d ' + x.d.st, text: khDueText(x.d) + (x.d.amt ? ` · ${khMoney(x.d.amt)}` : '') + (x.d.note ? ` · ${x.d.note}` : '') + (x.d.by ? ` · ${x.d.by}` : '') }) : null), el('b', { class: 'kk-get', text: khMoney(x.b) })),
       el('div', { class: 'kv-acts' }, khHasPhone(p.phone) ? btn('📞', 'Call', () => openLink('tel:' + String(p.phone).replace(/[^\d+]/g, '')), 'call') : can('partyEdit') ? btn('📵', 'Number', () => khPartyForm(p), 'num') : null,
-        khHasPhone(p.phone) && can('messages') ? btn('💬', 'Yaad', () => khRemind(p), 'rem') : null, can('khataAdd') ? btn('⬇', 'Mile', () => khEntryForm({ pid: p.id, effect: 'got' }), 'got') : null, btn('📅', x.d ? 'Wada ✓' : 'Wada', () => khDueSheet(p), 'due'))));
+        khHasPhone(p.phone) && can('messages') ? btn('💬', 'Yaad', () => khRemind(p), 'rem') : null, can('khataAdd') ? btn('⬇', 'Mile', () => khEntryForm({ pid: p.id, effect: 'got' }), 'got') : null, btn('📅', 'Wada', () => khDueSheet(p), 'due'))));
   }
   if (list.length) wrap.append(box); if (list.length > 400) wrap.append(el('p', { class: 'kk-note', text: `…aur ${list.length - 400}` })); body.replaceChildren(wrap);
 }
@@ -7981,8 +7984,8 @@ function khDayText(R) {
 }
 function khRenderDay(body) {
   const day = KHU.day || khToday(), R = khDayData(day), wrap = el('div', { class: 'kk' }); const go = n => { const d = khDate(day); d.setDate(d.getDate() + n); KHU.day = khISODay(d); refreshKhataPages(); };
-  const pick = el('input', { type: 'date', value: day, class: 'kd-pick' }); pick.addEventListener('change', () => { if (pick.value) { KHU.day = pick.value; refreshKhataPages(); } });
-  wrap.append(el('div', { class: 'kd-nav' }, el('button', { class: 'kk-fbtn', 'aria-label': 'Pichhla din', text: '‹', onclick: () => go(-1) }), pick, el('button', { class: 'kk-fbtn', 'aria-label': 'Agla din', text: '›', disabled: day >= khToday(), onclick: () => go(1) })));
+  const pick = el('input', { type: 'date', value: day, 'aria-label': 'Tareekh' }); pick.addEventListener('change', () => { if (pick.value) { KHU.day = pick.value; refreshKhataPages(); } });
+  wrap.append(el('div', { class: 'kd-nav' }, el('button', { class: 'kk-fbtn', 'aria-label': 'Pichhla din', text: '‹', onclick: () => go(-1) }), el('label', { class: 'kd-pick' }, el('span', { text: khDayHead(day) }), pick), el('button', { class: 'kk-fbtn', 'aria-label': 'Agla din', text: '›', disabled: day >= khToday(), onclick: () => go(1) })));
   const tile = (l, v, c, sub) => el('div', { class: 'kd-tile ' + (c || '') }, el('span', { text: l }), el('b', { text: khMoney(v) }), sub ? el('small', { text: sub }) : null);
   wrap.append(el('div', { class: 'kd-tiles' }, tile('Udhaar diya', R.gave, 'gave'), tile('Paisa mila', R.got, 'got'), tile('Cash', R.cash + R.other, '', R.other && R.cash ? `${khMoney(R.other)} mein cash/UPI nahi likha` : R.other ? 'cash/UPI likha nahi tha' : ''), tile('UPI / bank', R.upi, '', '')));
   if (R.rec.size) wrap.append(el('div', { class: 'kk-rsum' }, ...[...R.rec].map(([k, v]) => el('div', { class: 'r1' }, el('span', { text: k }), el('b', { text: khMoney(v) })))));
@@ -8043,7 +8046,7 @@ async function khSnapSheet() {
 }
 async function khSnapUse(x) {
   const old = await Store.get(x.id); if (!old) { toast('Ye copy nahi mili'); return; } const S = khNormalize(JSON.parse(JSON.stringify(old))), D = KH.data; const have = new Map(D.entries.map(e => [e.id, e])), pp = new Set(D.parties.map(p => p.id));
-  const lostE = S.entries.filter(e => !e.deleted && (!have.has(e.id) || (have.get(e.id).deleted && !have.get(e.id).undone))), lostP = S.parties.filter(p => !pp.has(p.id));
+  const binned = new Set((D.bin || []).map(b => b.p.id)), lostE = S.entries.filter(e => !e.deleted && !have.has(e.id)), lostP = S.parties.filter(p => !pp.has(p.id) && !binned.has(p.id));      // deleted or joined on purpose is not "lost"
   const k = await dialogMenu(`${khLongDate(khISODay(new Date(x.at)))} ki copy`, [
     { key: 'add', icon: '＋', label: 'Sirf jo kho gaya wo wapas laayein', sub: lostE.length || lostP.length ? `${lostP.length} khate, ${lostE.length} entry – aaj ka baaki sab waise hi rahega` : 'Kuch bhi khoya nahi hai' },
     { key: 'all', icon: '🕘', label: 'Poora khata us din jaisa kar dein', sub: `Uske baad ki entry hat jaayengi · us din: ${S.entries.filter(e => !e.deleted).length} entry`, danger: true }]);
@@ -8051,9 +8054,9 @@ async function khSnapUse(x) {
   if (k === 'all' && !(await dialogConfirm({ title: 'Pakka?', message: `Khata ${khLongDate(khISODay(new Date(x.at)))} ${khTime(x.at)} jaisa ho jaayega. Aaj ki haalat ki copy bhi rakhi jaayegi, to ye bhi wapas ho sakta hai.`, okText: 'Kar dein', danger: true }))) return;
   try { await KhSnap.put(D, 'purani copy laane se pehle'); } catch (e) { toast('Nahi kiya – abhi ki copy nahi ban paayi'); return; }
   const now = new Date().toISOString();
-  for (const p of S.parties) { const c = D.parties.find(q => q.id === p.id); if (!c) D.parties.push(Object.assign(p, { updatedAt: now })); else if (k === 'all' && JSON.stringify(c) !== JSON.stringify(p)) { for (const f of Object.keys(c)) delete c[f]; Object.assign(c, p, { updatedAt: now }); } }
+  for (const p of k === 'add' ? lostP : S.parties) { const c = D.parties.find(q => q.id === p.id); if (!c) D.parties.push(Object.assign(p, { updatedAt: now })); else if (k === 'all' && JSON.stringify(c) !== JSON.stringify(p)) { for (const f of Object.keys(c)) delete c[f]; Object.assign(c, p, { updatedAt: now }); } }
   const put = (c, e) => { for (const f of Object.keys(c)) delete c[f]; Object.assign(c, e, { updatedAt: now }); };
-  if (k === 'add') for (const e of lostE) { const c = have.get(e.id); if (c) put(c, e); else D.entries.push(Object.assign(e, { updatedAt: now })); }
+  if (k === 'add') for (const e of lostE) D.entries.push(Object.assign(e, { updatedAt: now }));
   else { const keep = new Map(S.entries.map(e => [e.id, e])); for (const e of D.entries) { const o = keep.get(e.id); if (o) { keep.delete(e.id); if (JSON.stringify(o) !== JSON.stringify(e)) put(e, o); } else if (!e.deleted) { e.deleted = now; e.updatedAt = now; if (e.src && !e.src.detached) e.src = Object.assign({}, e.src, { lock: 'del', date: e.src.date || e.date }); } } for (const e of keep.values()) D.entries.push(Object.assign(e, { updatedAt: now })); D.lastPub = null; }
   D.bin = (D.bin || []).filter(b => !D.parties.some(p => p.id === b.p.id)); KH.ver++; khAdopt(); await khSave(); render(true); toast(k === 'add' ? `✓ ${lostP.length} khate, ${lostE.length} entry wapas` : '✓ Khata us din jaisa ho gaya', 5000);
 }
@@ -8184,6 +8187,7 @@ function docSheetOnce(done, cancel) {
 /* first start with no data: offer to bring the old data back */
 function welcomeRestore() {
   if (!Native.on || LS.get('cnf_welcome', '')) return;
+  if (Sheet.isOpen || pageStack.length) { setTimeout(welcomeRestore, 5000); return; }          // never over something the user is doing
   LS.set('cnf_welcome', '1');
   const empty = !state.files.some(f => f.lines > 0) && !(KH.data && KH.data.parties.length);
   if (empty) {
@@ -9793,7 +9797,7 @@ function teamMemberSheet(m) {
   const ed = m.role === 'worker' ? teamPermEditor(m.perms) : null;
   const name = el('input', { type: 'text', value: m.name || '', autocomplete: 'off' });
   Sheet.show(el('div', { class: 'tm-new' }, el('h3', { text: (m.role === 'owner' ? '🔐 ' : '👤 ') + (m.name || 'Worker') }),
-    el('p', { class: 'msg', text: (m.role === 'owner' ? 'Owner phone' : 'Worker') + (m.lastSeen ? ' · aakhri baar ' + relTime(new Date(m.lastSeen).toISOString()) : '') + (m.uid === Team.uid ? ' · ye phone' : '') + ((m.ver || 0) < TEAM_VER ? ' · purana app' : '') }),
+    el('p', { class: 'msg', text: (m.role === 'owner' ? 'Owner phone' : 'Worker') + (m.lastSeen ? ' · aakhri baar ' + khAgo(new Date(m.lastSeen).toISOString()) : '') + (m.uid === Team.uid ? ' · ye phone' : '') + ((m.ver || 0) < TEAM_VER ? ' · purana app' : '') }),
     m.role === 'worker' ? el('div', { class: 'chips' }, m.active !== false ? el('button', { class: 'chip', text: '📊 Kaam aur cash', onclick: () => { Sheet.onClose = null; Sheet.close(); Staff.uid = m.uid; setTimeout(() => openPage('staff'), 260); } }) : null, el('button', { class: 'chip', text: '📄 Iske notes doosre phone ko dein', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => teamMoveNotes(m), 260); } })) : null,
     el('label', { class: 'lbl', text: 'Naam' }), name,
     ed && m.active !== false ? ed.box : null,
@@ -9842,7 +9846,7 @@ function renderTeamPage(body) {
     wrap.append(act('🔑', 'Code se judein', 'Kaam wale ka phone, ya owner ka doosra phone', () => teamJoinSheet(), 'teamJoin'));
   } else {
     const [st, cls] = TEAM_STATUS[Team.status] || TEAM_STATUS.off;
-    wrap.append(el('div', { class: 'tm-head' }, el('div', {}, el('b', { text: Team.st.shopName || 'Team' }), el('span', { text: (teamOwner() ? 'Owner' : 'Worker: ' + (Team.st.name || '')) + (Team.lastSync ? ' · sync ' + relTime(new Date(Team.lastSync).toISOString()) : '') })),
+    wrap.append(el('div', { class: 'tm-head' }, el('div', {}, el('b', { text: Team.st.shopName || 'Team' }), el('span', { text: (teamOwner() ? 'Owner' : 'Worker: ' + (Team.st.name || '')) + (Team.lastSync ? ' · sync ' + khAgo(new Date(Team.lastSync).toISOString()) : '') })),
       el('span', { class: 'tm-st ' + cls, id: 'teamStatus', text: st })));
     if (Team.err) wrap.append(el('div', { class: 'p-note err', text: Team.err }));
     for (const t of teamTroubles()) if (t.sub !== Team.err) wrap.append(el('div', { class: 'p-note' + (t.bad ? ' err' : ''), text: t.t + (t.sub ? '\n' + t.sub : '') }));
@@ -9853,7 +9857,7 @@ function renderTeamPage(body) {
       for (const m of ms) {
         const on = Object.entries(Object.assign({}, PERM_DEFAULT, m.perms || {})).filter(x => x[1]).length;
         wrap.append(el('button', { class: 'p-item tm-m' + (m.active === false ? ' off' : ''), 'data-uid': m.uid, onclick: () => teamMemberSheet(m) }, pIcon(m.role === 'owner' ? '🔐' : '👤'),
-          el('span', { class: 'p-txt' }, (m.name || 'Worker') + (m.uid === Team.uid ? ' (ye phone)' : ''), el('span', { class: 'p-sub', text: m.active === false ? 'Hataya gaya' : (m.role === 'owner' ? 'Owner – sab kuch' : `${on}/${PERM_LIST.length} permission chalu`) + (m.lastSeen ? ' · ' + relTime(new Date(m.lastSeen).toISOString()) : '') }))));
+          el('span', { class: 'p-txt' }, (m.name || 'Worker') + (m.uid === Team.uid ? ' (ye phone)' : ''), el('span', { class: 'p-sub', text: m.active === false ? 'Hataya gaya' : (m.role === 'owner' ? 'Owner – sab kuch' : `${on}/${PERM_LIST.length} permission chalu`) + (m.lastSeen ? ' · ' + khAgo(new Date(m.lastSeen).toISOString()) : '') }))));
       }
       wrap.append(act('＋', 'Naya worker jodein', 'Naam + permissions → ek code', () => teamNewMemberFlow('worker'), 'teamAddWorker'));
       wrap.append(act('📱', 'Apna doosra phone jodein', 'Owner ka code – us phone par bhi sab kuch', () => teamNewMemberFlow('owner'), 'teamAddOwner'));
@@ -10075,8 +10079,8 @@ async function teamCollect(p, r, amount, date, mode, note) {
     });
     await saveFileList();
   }
-  toast(`✓ ${p.name}: ${r.name} ${khMoney(amount)} – likh liya. Owner publish karega.`, 4000); refreshKhataPages();
-  if (can('messages') && khHasPhone(p.phone)) setTimeout(() => staffReceipt(p, r, amount, date, mode), 350);
+  const said = `✓ ${p.name}: ${r.name} ${khMoney(amount)} – likh liya. Owner publish karega.`; refreshKhataPages(); teamRefreshPage();
+  if (can('messages') && khHasPhone(p.phone)) setTimeout(() => staffReceipt(p, r, amount, date, mode, said), 350); else toast(said, 4000);
 }
 function staffReceiptText(p, r, amount, date, mode) {
   const en = settings.khataLang === 'english', hi = settings.khataLang === 'hindi', who = [Team.st.name, settings.khataShop || Team.st.shopName].filter(Boolean).join(', ') + (settings.khataShopPhone ? ' ' + settings.khataShopPhone : ''); const got = r.effect === 'got', m = mode === 'upi' ? 'UPI' : mode === 'cash' ? 'cash' : '';
@@ -10084,11 +10088,11 @@ function staffReceiptText(p, r, amount, date, mode) {
   if (en) return `Hello ${p.name},\n${got ? `Received ${khMoney(amount)} ${m} on ${khShortDate(date)}. Thank you 🙏` : `${r.name} ${khMoney(amount)} noted on ${khShortDate(date)}.`}\n– ${who}`;
   return `Namaste ${p.name} ji,\n${khShortDate(date)} ko aapse ${khMoney(amount)} ${m} ${got ? 'mile. Dhanyavaad 🙏' : `(${r.name}) likha gaya.`}`.replace(/ {2,}/g, ' ') + `\n– ${who}`;
 }
-function staffReceipt(p, r, amount, date, mode) {
+function staffReceipt(p, r, amount, date, mode, said) {
   const text = staffReceiptText(p, r, amount, date, mode), job = ch => [{ party: p, ch, text, ids: [], edited: true }];
   if (settings.autoReceipt && khPlugin()) { khSendJobs(job('sms'), '🧾 Raseed', false).then(() => { Sheet.onClose = null; Sheet.close(); toast(`✓ Raseed ka SMS ${p.name} ko ja raha hai`); }); return; }
   const auto = el('input', { type: 'checkbox' }); const send = ch => { if (auto.checked) setSetting('autoReceipt', true); Sheet.onClose = null; Sheet.close(); setTimeout(() => khSendJobs(job(ch), '🧾 Raseed', true), 260); };
-  Sheet.show(el('div', { class: 'kf' }, el('h3', { text: `🧾 ${p.name} ko raseed bhejein?` }), el('pre', { class: 'kb-prev', text }), khPlugin() ? el('label', { class: 'kq-split' }, auto, el('span', {}, 'Aage se SMS apne aap bhejein', el('small', { text: 'Har vasooli par – bina pooche' }))) : null,
+  Sheet.show(el('div', { class: 'kf' }, el('h3', { text: `🧾 ${p.name} ko raseed bhejein?` }), said ? el('p', { class: 'msg', text: said }) : null, el('pre', { class: 'kb-prev', text }), khPlugin() ? el('label', { class: 'kq-split' }, auto, el('span', {}, 'Aage se SMS apne aap bhejein', el('small', { text: 'Har vasooli par – bina pooche' }))) : null,
     el('div', { class: 'kf-send' }, el('button', { class: 'btn ok', id: 'stRecSms', text: '✉️ SMS', onclick: () => send('sms') }), el('button', { class: 'btn cancel', text: '💬 WhatsApp', onclick: () => send('wa') })), el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Nahi', onclick: () => Sheet.close() }))));
 }
 /* worker phone, customer page: what he wrote for this customer that the owner has not published yet */
@@ -10106,7 +10110,7 @@ function staffQuick() {
 /* ---------------- pages ---------------- */
 const STAFF_PER = [['today', 'Aaj'], ['yday', 'Kal'], ['week', '7 din'], ['month', 'Is mahine']];
 function staffRange(k) { const t = khToday(), d = new Date(); if (k === 'yday') { d.setDate(d.getDate() - 1); const y = khISODay(d); return [y, y]; } if (k === 'week') { d.setDate(d.getDate() - 6); return [khISODay(d), t]; } if (k === 'month') return [khISODay(new Date(d.getFullYear(), d.getMonth(), 1)), t]; return [t, t]; }
-const staffTiles = S => el('div', { class: 'kd-tiles' }, ...[['Cash mila', S.cash, 'got'], ['UPI mila', S.upi, 'got'], ['Udhaar diya', S.gave, 'gave'], S.sale || S.cost ? ['Nagad bikri − kharcha', S.sale - S.cost, ''] : null].filter(Boolean).map(([l, v, c]) => el('div', { class: 'kd-tile ' + c }, el('span', { text: l }), el('b', { text: khMoney(v) }))));
+const staffTiles = S => el('div', { class: 'kd-tiles' }, ...[['Cash mila', S.cash, 'got'], ['UPI mila', S.upi, 'got'], ['Udhaar diya', S.gave, 'gave'], S.sale || S.cost ? ['Nagad bikri − kharcha', S.sale - S.cost, ''] : ['Kul line', S.n, '', 1]].map(([l, v, c, plain]) => el('div', { class: 'kd-tile ' + c }, el('span', { text: l }), el('b', { text: plain ? String(v || 0) : khMoney(v) }))));
 const staffRowEl = r => el('div', { class: 'st-r ' + r.st }, el('span', { class: 'mid' }, el('b', { text: `${r.name} · ${r.reason || ''}` }), el('small', { text: [khShortDate(r.date), r.mode === 'upi' ? 'UPI' : r.mode === 'cash' ? 'cash' : '', r.st === 'ok' ? '✓ khate mein' : r.st === 'ask' ? '? naam pakka nahi' : '⏳ publish baaki', r.note].filter(Boolean).join(' · ') })), el('b', { class: r.effect === 'got' ? 'kk-give' : r.effect === 'gave' ? 'kk-get' : '', text: khMoney(r.amount) }));
 function staffCashCard(C, uid) {
   if (!C) return teamOwner() ? el('button', { class: 'kk-pend kk-cloud', id: 'stCashStart', onclick: () => staffCashStart(uid) }, el('span', { text: '💵' }), el('span', { class: 'm' }, el('b', { text: 'Cash ka hisaab chalu karein' }), el('small', { text: 'Kitna cash uske paas hai aur kitna aapko diya – hamesha saamne' })), el('span', { text: '›' })) : '';
@@ -10128,15 +10132,15 @@ async function staffRenderAll(body) {                               // the owner
   const per = Staff.per || 'today', [a, b] = staffRange(per); const chips = el('div', { class: 'chips kk-per' }, ...STAFF_PER.map(([k, l]) => el('button', { class: 'chip' + (per === k ? ' active' : ''), 'data-sper': k, text: l, onclick: () => { Staff.per = k; teamRefreshPage(); } })));
   const wrap = el('div', { class: 'kk' }), slot = el('div', {}); const W = Team.members.filter(m => m.role === 'worker' && m.active !== false).sort((x, y) => String(x.name).localeCompare(String(y.name))); const one = Staff.uid && Team.members.find(m => m.uid === Staff.uid);
   if (one) {
-    wrap.append(el('div', { class: 'st-me' }, el('div', {}, el('b', { text: one.name || 'Worker' }), el('span', { text: one.lastSeen ? 'aakhri baar ' + relTime(new Date(one.lastSeen).toISOString()) : '' })), el('button', { class: 'chip', text: '‹ Sab', onclick: () => { Staff.uid = ''; teamRefreshPage(); } }), el('button', { class: 'chip', text: '🔐 Permission', onclick: () => teamMemberSheet(one) })), chips, slot); body.replaceChildren(wrap);
+    wrap.append(el('div', { class: 'st-me' }, el('div', {}, el('b', { text: one.name || 'Worker' }), el('span', { text: one.lastSeen ? 'aakhri baar ' + khAgo(new Date(one.lastSeen).toISOString()) : '' })), el('button', { class: 'chip', text: '‹ Sab', onclick: () => { Staff.uid = ''; teamRefreshPage(); } }), el('button', { class: 'chip', text: '🔐 Permission', onclick: () => teamMemberSheet(one) })), chips, slot); body.replaceChildren(wrap);
     const rows = await staffRows(one.uid, a, b), S = staffSum(rows), C = await staffCash(one.uid); slot.replaceChildren(staffTiles(S), staffCashCard(C, one.uid), S.wait + S.ask ? el('button', { class: 'btn ok kf-wide', id: 'stPub', text: `📤 ${S.wait + S.ask} line publish karein`, onclick: () => { closeAllPages(); setTimeout(khPublishAll, 280); } }) : '', el('div', { class: 'kk-pend-h', text: rows.length ? `Likha (${rows.length})` : 'Is samay mein kuch nahi likha' }), ...rows.slice(0, 200).map(staffRowEl));
     const lg = el('div', {}); slot.append(lg); const L = (await staffLoadLog()).filter(x => x.uid === one.uid); const ev = L.flatMap(x => (x.ev || []).map(e => Object.assign({ at: x.at }, e))).slice(0, 60);
     lg.replaceChildren(el('div', { class: 'kk-pend-h', text: 'Baad mein badli / hatayi gayi lines' }), ...(ev.length ? ev.map(e => el('div', { class: 'st-r log' }, el('span', { class: 'mid' }, el('b', { text: e.t === 'c' ? `${e.o}  ➜  ${e.l}` : e.t === 'x' ? `Note "${e.n}" hataya` : `✕ ${e.o}` }), el('small', { text: `${khShortDate(khISODay(new Date(e.at)))} ${khTime(new Date(e.at).toISOString())} · ${e.n || ''}` })))) : [el('p', { class: 'kk-note', text: Staff.log && Staff.log.err ? 'Internet chahiye – dobara kholein.' : 'Kuch nahi badla (pichhle 60 din). Ye list server par sirf jud sakti hai – worker isse mita nahi sakta.' })])); return;
   }
   if (!W.length) { body.replaceChildren(el('div', { class: 'kk' }, el('div', { class: 'kk-empty' }, el('b', { text: 'Abhi koi worker nahi juda' }), el('p', { text: 'Team mein worker jodein – phir yahan uska roz ka kaam aur cash dikhega.' }), el('button', { class: 'btn ok', text: '👤 Worker jodein', onclick: () => openPage('team') })))); return; }
-  wrap.append(chips, slot); body.replaceChildren(wrap); const cards = []; let T = { cash: 0, upi: 0, gave: 0, sale: 0, cost: 0 };
+  wrap.append(chips, slot); body.replaceChildren(wrap); const cards = []; let T = { cash: 0, upi: 0, gave: 0, sale: 0, cost: 0, n: 0 };
   for (const m of W) { const rows = await staffRows(m.uid, a, b), S = staffSum(rows), C = await staffCash(m.uid); for (const k in T) T[k] += S[k];
-    cards.push(el('button', { class: 'kk-row st-w', 'data-uid': m.uid, onclick: () => { Staff.uid = m.uid; teamRefreshPage(); } }, el('span', { class: 'kk-av cus', text: khInitials(m.name) }), el('span', { class: 'mid' }, el('b', { text: m.name || 'Worker' }), el('span', { text: [`${S.n} line`, S.wait + S.ask ? `${S.wait + S.ask} publish baaki` : '', m.lastSeen ? relTime(new Date(m.lastSeen).toISOString()) : ''].filter(Boolean).join(' · ') }), C ? el('span', { class: 'st-c', text: `💵 Uske paas ${khMoney(C.left)}` }) : null), el('span', { class: 'kk-amt give' }, el('b', { text: khMoney(S.cash + S.upi) }), el('span', { text: S.upi ? `UPI ${khMoney(S.upi)}` : 'mila' })))); }
+    cards.push(el('button', { class: 'kk-row st-w', 'data-uid': m.uid, onclick: () => { Staff.uid = m.uid; teamRefreshPage(); } }, el('span', { class: 'kk-av cus', text: khInitials(m.name) }), el('span', { class: 'mid' }, el('b', { text: m.name || 'Worker' }), el('span', { text: [`${S.n} line`, S.wait + S.ask ? `${S.wait + S.ask} publish baaki` : '', m.lastSeen ? khAgo(new Date(m.lastSeen).toISOString()) : ''].filter(Boolean).join(' · ') }), C ? el('span', { class: 'st-c', text: `💵 Uske paas ${khMoney(C.left)}` }) : null), el('span', { class: 'kk-amt give' }, el('b', { text: khMoney(S.cash + S.upi) }), el('span', { text: S.upi ? `UPI ${khMoney(S.upi)}` : 'mila' })))); }
   slot.replaceChildren(W.length > 1 ? staffTiles(T) : '', el('div', { class: 'kk-list' }, ...cards), el('p', { class: 'kk-note', text: 'Naam par tap karein: us din ki har line, cash ka hisaab, aur baad mein badli gayi lines.' }));
 }
 SETTINGS_PAGES.staff = { title: () => teamWorker() ? '👷 Mera kaam' : '👷 Staff ka kaam', cls: 'kpage', render: body => { if (!teamOn()) { body.replaceChildren(el('div', { class: 'kk' }, el('div', { class: 'kk-empty', text: 'Pehle Settings → Team / Multi-device mein team banayein.' }))); return; } khLoad().then(() => teamWorker() ? staffRenderMine(body) : staffRenderAll(body)).catch(e => console.error(e)); } };

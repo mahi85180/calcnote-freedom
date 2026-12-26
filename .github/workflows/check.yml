@@ -106,7 +106,10 @@ jobs:
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
       - run: curl -fsSL -o apk/old.apk https://github.com/${{ github.repository }}/releases/download/v4.5.0-build27/CalcNote-Freedom-v4.5.0-build27.apk && ls -la apk
       - uses: reactivecircus/android-emulator-runner@v2
-        env: { OLD_APK: apk/old.apk, NEW_APK: apk/new.apk, OUT: out-${{ matrix.api }} }
+        env:
+          OLD_APK: apk/old.apk
+          NEW_APK: apk/new.apk
+          OUT: out-${{ matrix.api }}
         with:
           api-level: ${{ matrix.api }}
           target: google_apis
@@ -116,9 +119,13 @@ jobs:
           ram-size: 4096M
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
-          script: node tests/android-test.js 2>&1 | tee android-${{ matrix.api }}.log; exit ${PIPESTATUS[0]}
-      - run: mkdir -p up && cp android-*.log up/ ; for f in out-${{ matrix.api }}/*; do cp "$f" "up/a${{ matrix.api }}-$(basename "$f")"; done; ls -la up
+          script: bash tests/android.sh ${{ matrix.api }}
+      - name: Collect
         if: always()
+        shell: bash
+        run: |
+          mkdir -p up; cp android-*.log up/ || true
+          for f in out-${{ matrix.api }}/*; do cp "$f" "up/a${{ matrix.api }}-$(basename "$f")"; done; ls -la up
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: 'phone-${{ matrix.api }}', path: up, if-no-files-found: ignore }
