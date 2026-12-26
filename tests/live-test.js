@@ -4,7 +4,8 @@ const { chromium } = require('playwright'); const path = require('path'); const 
 let pass = 0, fail = 0; const ok = (c, m, x) => { if (c) { pass++; console.log('  ✓ ' + m); } else { fail++; console.log('  ✗ ' + m + (x !== undefined ? '  → ' + JSON.stringify(x).slice(0, 700) : '')); } };
 const DOCS = path.join(__dirname, '..', 'docs'), CFG = { apiKey: 'demo-key', projectId: 'demo-calcnote', appId: '1:1:web:1', emulator: '127.0.0.1' }, REST = 'http://127.0.0.1:8080/v1/projects/demo-calcnote/databases/(default)/documents/';
 (async () => {
-  const browser = await chromium.launch(process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {});
+  const args = ['--disable-features=LocalNetworkAccessChecks,PrivateNetworkAccessSendPreflights,BlockInsecurePrivateNetworkRequests'];         // the page may talk to the emulators on this computer
+  const browser = await chromium.launch(Object.assign({ args }, process.env.PW_CHROMIUM ? { executablePath: process.env.PW_CHROMIUM } : {}));
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const ready = p => p.waitForFunction(() => window.__cnfReady, null, { timeout: 20000 });
   async function phone(name) {

@@ -112,7 +112,7 @@ const Live = {
   doc(p) { const d = khLinkData(p, 60); delete d.at; return d; },
   /* puts the newest statement of these customers online; answers with the ids that are safely there */
   async put(list, ms = 9000) {
-    const ok = new Set(); if (!this.on() || !list.length || !navigator.onLine) return ok;
+    const ok = new Set(); if (!this.on() || !list.length || !teamNet()) return ok;
     const S = await this.state(); const ops = [], done = []; let fresh = false;
     for (const p0 of list) {
       const p = khParty(p0.id); if (!p) continue;
@@ -130,7 +130,7 @@ const Live = {
      that phone has most likely put it online already) */
   touch() { if (!this.can()) return; const far = typeof Team !== 'undefined' && Team.applying > 0; clearTimeout(this.timer); this.timer = setTimeout(() => this.refresh().catch(e => console.error(e)), far ? 60000 : 15000); },
   async refresh() {
-    if (!this.on() || !KH.data || !navigator.onLine) return; const S = await this.state();
+    if (!this.on() || !KH.data || !teamNet()) return; const S = await this.state();
     const list = KH.data.parties.filter(p => p.lid && S[p.id] !== p.lid + tHash(this.doc(p))); if (list.length) await this.put(list.slice(0, 300), 20000);
     const gone = Object.keys(S).filter(id => !khParty(id)); if (!gone.length) return;                // khata deleted → its page too
     try { await Team.api.batch(gone.map(id => ({ t: 'del', path: 'pub/' + S[id].slice(0, 14) }))); for (const id of gone) delete S[id]; await Store.set('live_sent', S); } catch (e) { console.error(e); }

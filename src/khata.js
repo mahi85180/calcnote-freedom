@@ -84,6 +84,9 @@ function khSetIgnore(list) { KH.data.ignore = [...new Set(list)]; KH.data.ignore
    (Khata ⋮ → "Purani copy se wapas") – never on a worker's phone. */
 const KhSnap = {
   async list() { return (await Store.get('khata_snaps')) || []; },
+  /* packed: about a tenth of the size */
+  async pack(data) { const js = JSON.stringify(data); try { return { z: new Uint8Array(await new Response(new Blob([js]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()) }; } catch (e) { return JSON.parse(js); } },
+  async get(id) { const v = await Store.get(id); if (!v || !v.z) return v; return JSON.parse(await new Response(new Blob([v.z]).stream().pipeThrough(new DecompressionStream('gzip'))).text()); },
   async put(data, why) {
     if (!data || !(data.entries || []).length && !(data.parties || []).length) return null;
     if (typeof teamWorker === 'function' && teamWorker()) return null;
@@ -91,7 +94,7 @@ const KhSnap = {
     let due = 0; const bal = new Map(); for (const p of data.parties || []) bal.set(p.id, +p.opening || 0);
     let n = 0; for (const e of data.entries || []) if (!e.deleted) { n++; if (bal.has(e.partyId)) bal.set(e.partyId, bal.get(e.partyId) + (e.effect === 'gave' ? e.amount : e.effect === 'got' ? -e.amount : 0)); }
     for (const b of bal.values()) if (b > 0.5) due += b;
-    await Store.set(id, JSON.parse(JSON.stringify(data)));
+    await Store.set(id, await this.pack(data));
     list.unshift({ id, at: new Date().toISOString(), why: why || '', n, p: (data.parties || []).length, due: khRound(due) });
     const keep = [], days = new Set(); let ev = 0;
     for (const x of list) { const day = khISODay(new Date(x.at)); if (x.why === 'roz') { if (days.size < 7 && !days.has(day)) { days.add(day); keep.push(x); } } else if (ev++ < 8) keep.push(x); }

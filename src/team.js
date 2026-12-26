@@ -197,17 +197,19 @@ function teamListen() {
     on(`${S}/app`, ch => teamDo(() => teamOnApp(ch)), 'app', false);
     on(`${S}/kh`, khata, 'khata', false);
     on(`${S}/notes`, notes, 'notes', false);
-    Team.members = []; Team.invites = [];
-    on(`${S}/members`, ch => { for (const c of ch) { Team.members = Team.members.filter(m => m.uid !== c.id); if (c.data) Team.members.push(Object.assign({ uid: c.id }, c.data)); } teamOwnerDuties(); teamRefreshPage(); }, 'members', false);
+    Team.members = []; Team.invites = []; Team.membersFull = false;
+    on(`${S}/members`, (ch, meta) => { if (!meta || !meta.fromCache) Team.membersFull = true;      // only a complete list from the server counts, not what the phone still had
+      for (const c of ch) { Team.members = Team.members.filter(m => m.uid !== c.id); if (c.data) Team.members.push(Object.assign({ uid: c.id }, c.data)); } teamOwnerDuties(); teamRefreshPage(); }, 'members', false);
     on(`${S}/codes`, ch => { for (const c of ch) { Team.invites = Team.invites.filter(m => m.code !== c.id); if (c.data) Team.invites.push(Object.assign({ code: c.id }, c.data)); } teamRefreshPage(); }, 'codes', false);
   }
   if (typeof staffListen === 'function') staffListen(S, on);
   teamSeen(true);
 }
 function teamMeta(meta) { if (!meta) return; if (!meta.fromCache) { Team.lastSync = Date.now(); if (typeof staffSeen === 'function') staffSeen(); } const s = Team.status; if (s === 'ok' || s === 'offline') teamSetStatus(meta.fromCache && !navigator.onLine ? 'offline' : 'ok', meta.fromCache && !navigator.onLine ? Team.err : ''); }
+const teamNet = () => navigator.onLine || Date.now() - Team.lastSync < 120000;
 /* "this phone was here", its app version, and how far its clock is off */
 async function teamSeen(force) {
-  if (!Team.api || !teamOn() || !navigator.onLine) return; const last = +LS.get('cnf_tseen', '0') || 0; if (!force && Date.now() - last < 10 * 60000) return; LS.set('cnf_tseen', String(Date.now()));
+  if (!Team.api || !teamOn() || !teamNet()) return; const last = +LS.get('cnf_tseen', '0') || 0; if (!force && Date.now() - last < 10 * 60000) return; LS.set('cnf_tseen', String(Date.now()));
   const at = Date.now(), base = { lastSeen: at, device: navigator.userAgent.slice(0, 80), ver: TEAM_VER }, path = `shops/${Team.st.shop}/members/${Team.uid}`;
   try { Team.seen = { at }; await tLimit(Team.api.batch([{ path, data: Object.assign({ srv: Team.api.now() }, base), fields: ['lastSeen', 'device', 'ver', 'srv'] }]), 20000); if (Team.seen && Team.seen.at === at) { Team.seen.took = Date.now() - at; teamClock(Team.member); } }
   catch (e) { if (tPermErr(e)) { try { await Team.api.batch([{ path, data: base, fields: ['lastSeen', 'device'] }]); } catch (x) {} } }
@@ -244,8 +246,9 @@ function teamOnMember(d, meta) {
   teamApplyLocalRole(); teamRefreshPage();
 }
 /* owner phone, when every phone runs the new app: the server gets stricter, and the owner PIN is taken off it */
-function teamOwnerDuties() {
-  if (!teamOwner() || !Team.shop || !Team.members.length || !navigator.onLine) return; const act = Team.members.filter(m => m.active !== false); const path = 'shops/' + Team.st.shop, sh = Team.shop;
+function teamOwnerDuties() { clearTimeout(Team.dutyT); Team.dutyT = setTimeout(teamOwnerDutiesNow, 5000); }
+function teamOwnerDutiesNow() {
+  if (!teamOwner() || !Team.shop || !Team.membersFull || !Team.api) return; const act = Team.members.filter(m => m.active !== false); const path = 'shops/' + Team.st.shop, sh = Team.shop;
   if (!act.length || !act.every(m => (m.ver || 0) >= TEAM_VER)) return; const D = {}, f = [];
   if ((sh.minVer || 0) < TEAM_VER) { D.minVer = TEAM_VER; f.push('minVer'); }
   for (const k of ['ownerHash', 'ownerSalt', 'ownerRec']) if (sh[k] !== undefined) { D[k] = Team.api.del(); f.push(k); }
@@ -527,7 +530,9 @@ function teamKhChanged() { if (!teamOn() || Team.applying || teamWorker()) retur
 const teamReady = () => teamOn() && !!Team.api && !!Team.uid && Team.status !== 'err' && Team.status !== 'connecting' && !Team.leaving;
 function teamPush() { if (Team.pushing) { Team.pushMore = true; return Team.pushing; } return Team.pushing = teamDo(teamPushNow).finally(() => { Team.pushing = null; if (Team.pushMore) { Team.pushMore = false; teamPushSoon(300); } }); }
 async function teamPushNow() {
-  if (!teamReady()) return; if (!navigator.onLine) { teamSetStatus('offline', 'Internet nahi hai – kaam chalta rahega, net aate hi sync'); return; }
+  if (!teamReady()) return;
+  // "no internet" is what the phone believes – some phones are wrong about it, so it is tried once a minute all the same
+  if (!navigator.onLine && Date.now() - (Team.tryAt || 0) < 60000) { teamSetStatus('offline', 'Internet nahi hai – kaam chalta rahega, net aate hi sync'); teamPushSoon(61000); return; } Team.tryAt = Date.now();
   const units = [];
   if (teamOwner()) { if (Team.dirty.kh) units.push(...(await teamKhataUnits())); if (Team.dirty.folders) units.push(...teamFolderUnits()); }
   units.push(...(await teamNoteUnits()));
@@ -541,7 +546,7 @@ async function teamPushNow() {
       await tLimit(Team.api.tx(u.paths, docs => { u.marks = []; u.fresh = []; return u.build(docs, u); }), 30000);
       for (const f of u.marks) f(); if (u.done) await u.done(); delete Team.bad[u.key]; Team.lastSync = Date.now(); for (const [k, x] of u.fresh) fresh[k].push(x);
     } catch (e) {
-      u.back(); if (tNetErr(e) || !navigator.onLine) { net = true; continue; }
+      u.back(); if (tNetErr(e) || (!navigator.onLine && !tPermErr(e))) { net = true; continue; }
       if (tPermErr(e) && u.log && !Team.noLog) { Team.noLog = true; wait = 1500; continue; }      // server still has the old rules: send the note without the activity list
       console.error('send ' + u.key, e); const n = (b ? b.n : 0) + 1; Team.bad[u.key] = { n, code: e.code || '', msg: String(e.message || e).slice(0, 160), what: u.what, at: (b && b.at) || Date.now(), next: Date.now() + Math.min(15 * 60000, 4000 * 2 ** n) }; if (u.split) u.split(); if (e.block && /^e_/.test(e.block) && !Team.full.has(e.block)) { Team.full.add(e.block); delete Team.bad[u.key]; } wait = Math.min(wait || 1e12, 5000);
     }
@@ -608,7 +613,7 @@ function teamKhataUnit(W, key) {
     for (const x of W.e) {
       const r = old(x.k, x.id), q = x.from && old(x.from, x.id), pe = P.e[x.id], known = pe && pe[0], cur = r || q, h = cur && tRH(cur);
       if (cur && h !== x.h && h !== known && !tNewer(x.o, cur)) { news(r ? x.k : x.from); continue; }       // changed on another phone later than here
-      if (!(r && tRH(r) === x.h)) { sh(x.k).d.e[x.id] = Object.assign({}, x.o, { _t: now }); sh(x.k).f.push(['e', x.id]); }
+      if (!(r && tRH(r) === x.h)) { const o = Object.assign({}, x.o, { _t: now }); if (cur && !tGone(cur) && h !== known) { const ms = teamJoinMsgs(x.o, cur); if (ms.length) o.msgs = ms; } sh(x.k).d.e[x.id] = o; sh(x.k).f.push(['e', x.id]); }
       if (q) { sh(x.from).d.e[x.id] = Team.api.del(); sh(x.from).f.push(['e', x.id]); }
       u.marks.push(() => { P.e[x.id] = [x.h, x.k, tEdit(x.o)]; });
     }
@@ -753,14 +758,14 @@ async function teamMakeCode(o) {
   return code;
 }
 async function teamCancelCode(code) { await tLimit(Team.api.batch([{ t: 'del', path: `invites/${code}` }, { t: 'del', path: `shops/${Team.st.shop}/codes/${code}` }]), 20000); }
-async function teamSetMember(uid, patch) { const f = Object.keys(patch); if (!navigator.onLine) throw new Error('Internet nahi hai'); await tLimit(Team.api.batch([{ path: `shops/${Team.st.shop}/members/${uid}`, data: patch, fields: f }]), 20000); }
+async function teamSetMember(uid, patch) { const f = Object.keys(patch); await tLimit(Team.api.batch([{ path: `shops/${Team.st.shop}/members/${uid}`, data: patch, fields: f }]), 20000); }
 
 /* any phone: join with a code.  This phone's own notes / khata are kept aside (can come back on leaving). */
 async function teamJoin(codeIn) {
   const code = teamNormCode(codeIn); if (!/^[A-Z0-9]{4}(-[A-Z0-9]{4}){1,2}$/.test(code)) { toast('Code galat hai – 8 akshar, jaise K7M2-QX9P'); return false; }
   if (!teamConfig()) { toast('Server (Firebase) set nahi hai'); return false; }
   if (teamOn()) { toast('Ye phone pehle se ek team mein hai'); return false; }
-  if (!navigator.onLine || !(await teamConnect())) { toast('Internet chahiye – judne ke liye'); return false; }
+  if (!(await teamConnect())) { toast('Internet chahiye – judne ke liye'); return false; }
   let inv; try { inv = await tLimit(Team.api.get('invites/' + code), 15000); } catch (e) { console.error(e); if (tNetErr(e)) { toast('Internet dheema hai – dobara try karein'); return false; } }
   if (!inv || !inv.active) { toast('Ye code kaam nahi kar raha – owner se naya code lein'); return false; }
   if (inv.exp && Date.now() > inv.exp) { toast('Ye code purana ho gaya (48 ghante) – owner se naya code lein'); return false; }
@@ -864,7 +869,7 @@ async function teamEmergency() {
 /* notes of one phone go to another one (worker got a new phone / the app was installed again) */
 async function teamMoveNotes(from) {
   const files = [...state.files, ...state.trash].filter(f => f.own === from.uid); if (!files.length) { toast('Iske koi notes nahi hain'); return; } const to = Team.members.filter(m => m.uid !== from.uid && m.active !== false); if (!to.length) { toast('Pehle naya phone jodein'); return; }
-  const k = await dialogMenu(`${from.name || 'Worker'} ke ${files.length} notes kisko dein?`, to.map(m => ({ key: m.uid, icon: m.role === 'owner' ? '🔐' : '👤', label: m.name || 'Worker', sub: m.uid === Team.uid ? 'ye phone' : m.role === 'owner' ? 'owner' : 'worker' }))); if (!k) return; const m = to.find(x => x.uid === k); if (!navigator.onLine) { toast('Internet chahiye'); return; }
+  const k = await dialogMenu(`${from.name || 'Worker'} ke ${files.length} notes kisko dein?`, to.map(m => ({ key: m.uid, icon: m.role === 'owner' ? '🔐' : '👤', label: m.name || 'Worker', sub: m.uid === Team.uid ? 'ye phone' : m.role === 'owner' ? 'owner' : 'worker' }))); if (!k) return; const m = to.find(x => x.uid === k);
   try { await tLimit(Team.api.batch(files.filter(f => (Team.pushed.n[f.id] || {}).m).map(f => ({ path: `shops/${Team.st.shop}/notes/${f.id}`, data: { own: m.uid, ownName: m.name || 'Worker' }, fields: ['own', 'ownName'] }))), 25000); toast(`✓ ${files.length} notes ${m.name || ''} ko mil gaye`); } catch (e) { toast('Nahi hua: ' + (e.code || e.message)); }
 }
 async function teamLeaveFlow() {
@@ -877,7 +882,7 @@ async function teamLeaveFlow() {
       if (k === 'close') { if (!(await dialogConfirm({ title: 'Team band karein?', message: 'Workers ke phone turant alag ho jaayenge. Phir se chalane ke liye nayi team banani hogi.', okText: 'Band karein', danger: true }))) return; try { for (const m of workers) await teamSetMember(m.uid, { active: false }); } catch (e) { toast('Nahi hua – internet dekhein'); return; } }
     } else if (!(await dialogConfirm({ title: 'Is phone ko team se hatayein?', message: 'Ye phone team se alag ho jaayega. Data is phone par bana rahega.', okText: 'Hatayein', danger: true }))) return;
   } else if (!(await dialogConfirm({ title: 'Team chhodein?', message: 'Is phone se dukaan ka data hat jaayega aur phone ka apna purana data wapas aa jaayega.' + (un ? `\n\n⚠ ${un} note abhi owner tak nahi pahunche – pehle internet chalu karke sync hone dein.` : ''), okText: 'Chhodein', danger: true }))) return;
-  if (Team.api && Team.uid && navigator.onLine) { try { await teamPush(); await tLimit(Team.api.batch([{ path: `shops/${Team.st.shop}/members/${Team.uid}`, data: { active: false, leftAt: Date.now() }, fields: ['active', 'leftAt'] }]), 10000); } catch (e) { console.error(e); } }
+  if (Team.api && Team.uid) { try { await tLimit(teamPush(), 15000); await tLimit(Team.api.batch([{ path: `shops/${Team.st.shop}/members/${Team.uid}`, data: { active: false, leftAt: Date.now() }, fields: ['active', 'leftAt'] }]), 10000); } catch (e) { console.error(e); } }
   await teamLeaveLocal(); teamRefreshPage();
 }
 async function teamNewMemberFlow(role) {

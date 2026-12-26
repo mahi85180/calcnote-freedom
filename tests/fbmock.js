@@ -10,6 +10,7 @@ function createFbMock() {
   const strip = v => { if (v && v.__now) return Date.now(); if (v && typeof v === 'object' && !Array.isArray(v)) { const o = {}; for (const k in v) if (!(v[k] && v[k].__del)) o[k] = strip(v[k]); return o; } return v; };
   function notify(changed) {
     for (const w of watchers) {
+      if (!w.ready) continue;                                          // the first answer (with everything) is still on its way
       if (!w.page.online) { for (const p of changed) w.missed.add(p); continue; }
       const hit = changed.filter(p => (w.isCol ? parent(p) === w.path : p === w.path) && api.sees(w, p)); if (!hit.length) continue;
       send(w, hit);
@@ -75,8 +76,8 @@ function createFbMock() {
         const w = { id: a.id, path: a.path, isCol: a.path.split('/').length % 2 === 1, page, missed: new Set(), where: a.where }; watchers.push(w);
         if (w.isCol && !w.where && /\/(kh|notes|app|members|codes|log|work)$/.test(a.path) && [...docs.keys()].some(p => parent(p) === a.path && !api.canRead(page, p))) throw api.deny(page, a.path);
         if (!w.isCol && !api.canRead(page, a.path)) throw api.deny(page, a.path);
-        const init = w.isCol ? [...docs.keys()].filter(p => parent(p) === a.path && match(w, docs.get(p))) : [a.path];
-        if (page.online) setTimeout(() => send(w, init), 0); else init.forEach(p => w.missed.add(p));
+        const init = () => w.isCol ? [...docs.keys()].filter(p => parent(p) === a.path && match(w, docs.get(p))) : [a.path];
+        if (page.online) setTimeout(() => { w.ready = true; send(w, init()); }, 0); else { w.ready = true; init().forEach(p => w.missed.add(p)); }
         return true;
       }
       if (op === 'unwatch') { const i = watchers.findIndex(w => w.id === a.id && w.page === page); if (i >= 0) watchers.splice(i, 1); return true; }

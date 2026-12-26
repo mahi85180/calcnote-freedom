@@ -137,7 +137,7 @@ async function khSnapSheet() {
   Sheet.show(el('div', {}, el('h3', { text: '🕘 Purani copy se wapas' }), el('p', { class: 'msg', text: 'App roz (aur har bade badlav se pehle) poore khate ki copy isi phone mein rakhta hai.' }), box, el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Band', onclick: () => Sheet.close() }))));
 }
 async function khSnapUse(x) {
-  const old = await Store.get(x.id); if (!old) { toast('Ye copy nahi mili'); return; } const S = khNormalize(JSON.parse(JSON.stringify(old))), D = KH.data; const have = new Map(D.entries.map(e => [e.id, e])), pp = new Set(D.parties.map(p => p.id));
+  let old = null; try { old = await KhSnap.get(x.id); } catch (e) { console.error(e); } if (!old) { toast('Ye copy nahi mili'); return; } const S = khNormalize(JSON.parse(JSON.stringify(old))), D = KH.data; const have = new Map(D.entries.map(e => [e.id, e])), pp = new Set(D.parties.map(p => p.id));
   const binned = new Set((D.bin || []).map(b => b.p.id)), lostE = S.entries.filter(e => !e.deleted && !have.has(e.id)), lostP = S.parties.filter(p => !pp.has(p.id) && !binned.has(p.id));      // deleted or joined on purpose is not "lost"
   const k = await dialogMenu(`${khLongDate(khISODay(new Date(x.at)))} ki copy`, [
     { key: 'add', icon: '＋', label: 'Sirf jo kho gaya wo wapas laayein', sub: lostE.length || lostP.length ? `${lostP.length} khate, ${lostE.length} entry – aaj ka baaki sab waise hi rahega` : 'Kuch bhi khoya nahi hai' },
