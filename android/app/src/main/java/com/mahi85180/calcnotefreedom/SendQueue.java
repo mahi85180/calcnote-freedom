@@ -197,7 +197,8 @@ final class SendQueue {
                 else {
                     int left = x.optInt("left", 1) - 1;
                     x.put("left", left);
-                    if (left <= 0 && !"fail".equals(x.optString("st"))) x.put("st", "sent");
+                    boolean unsure = "fail".equals(x.optString("st")) && x.optString("why").startsWith("Beech mein");       // the app was closed in between, but here is the answer
+                    if (left <= 0 && (unsure || !"fail".equals(x.optString("st")))) { x.put("st", "sent"); x.put("why", ""); }
                 }
                 x.put("at", System.currentTimeMillis());
             } catch (JSONException ignored) { }

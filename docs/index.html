@@ -7746,9 +7746,9 @@ const SendQ = {
     if (!this.adding && this.seq === seq) for (const x of this.items) if (x.auto && !SQ_FINAL.has(x.st) && !known.has(x.id) && Date.now() - x.t > 60000) { x.st = 'fail'; x.why = 'Beech mein ruk gaya – gaya ya nahi, pakka nahi'; x.t = Date.now(); x.lg = 1; ch = true; }      // the phone's own list does not know it: never guess, show it
     for (const n of r.items || []) {
       const x = byId.get(n.id); if (!x) { gone.push(n.id); continue; }
-      if (x.st !== n.st || x.why !== (n.why || '')) { if (!(x.st === 'done' && n.st === 'sent')) { x.st = n.st; x.why = n.why || ''; x.t = n.at || x.t; ch = true; } }
+      if (x.st !== n.st || x.why !== (n.why || '')) { if (!(x.st === 'done' && n.st === 'sent')) { if (x.st === 'fail' && n.st !== 'fail') x.lg = 0; x.st = n.st; x.why = n.why || ''; x.t = n.at || x.t; ch = true; } }
       if (SQ_FINAL.has(x.st) && !x.lg) { x.lg = 1; ch = true; if (x.ids && x.ids.length) logs.set(x, x.st !== 'fail'); if (x.st === 'fail' && x.ch === 'wa' && x.sms) this.fallback(x); }
-      if (x.st === 'done' || x.st === 'fail' || (x.st === 'sent' && Date.now() - x.t > 864e5)) gone.push(n.id);
+      if (x.st === 'done' || (x.st === 'fail' && !(/^Beech mein/.test(x.why) && Date.now() - x.t < 120000)) || (x.st === 'sent' && Date.now() - x.t > 864e5)) gone.push(n.id);
     }
     if (logs.size && KH.data) { for (const [x, ok] of logs) khLogMsg(x.ids, x.ch, ok); await khSave(); }
     if (ch) await this.save();
