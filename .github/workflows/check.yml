@@ -104,6 +104,8 @@ jobs:
         include:                        # 29 has a WebView from 2019 (the old release does not start there); swiftshader crashes on 35/36
           - { api: 29, gpu: swiftshader_indirect, old: '' }
           - { api: 34, gpu: swangle_indirect, old: apk/old.apk }
+          - { api: 34, gpu: swiftshader_indirect, old: '' }
+          - { api: 31, gpu: swiftshader_indirect, old: apk/old.apk }
           - { api: 35, gpu: swangle_indirect, old: apk/old.apk }
           - { api: 36, gpu: swangle_indirect, old: apk/old.apk }
     steps:
@@ -120,6 +122,7 @@ jobs:
       - uses: reactivecircus/android-emulator-runner@v2
         env:
           OLD_APK: ${{ matrix.old }}
+          GITHUB_TOKEN: ${{ github.token }}
           NEW_APK: apk/new.apk
           OUT: out
         with:
