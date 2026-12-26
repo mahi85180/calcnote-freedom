@@ -100,7 +100,7 @@ function khSmsText(p, lines, link) {
    shop's owner phones can write it.  Without a team the statement travels inside the (long) link as before. */
 const Live = {
   sent: null, timer: null,
-  can: () => typeof teamOwner === 'function' && teamOwner() && settings.khataLive !== false,
+  can: () => typeof teamOwner === 'function' && teamOwner() && settings.khataLive !== false && (!settings.fbConfig || !!window.TeamTestAdapter),        // the page reads from the app's own server, not from a private one
   on() { return this.can() && !!Team.api && !!Team.uid && Team.status !== 'err'; },
   url: id => khLinkBase() + '?s=' + id,
   async state() { return this.sent = this.sent || (await Store.get('live_sent')) || {}; },

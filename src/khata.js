@@ -49,6 +49,7 @@ function khNormalize(d) {
     pub: d.pub && typeof d.pub === 'object' ? d.pub : {},
     lastPub: d.lastPub && Array.isArray(d.lastPub.ops) ? d.lastPub : null,
     bin: Array.isArray(d.bin) ? d.bin.filter(b => b && b.p && b.p.id && b.p.name).slice(0, 300) : [],      // deleted khate (can be brought back)
+    okDup: Array.isArray(d.okDup) ? d.okDup : [],
     resetAt: typeof d.resetAt === 'string' ? d.resetAt : ''
   };
 }
@@ -647,7 +648,7 @@ async function khPublishFlow(multi) {
   if (withPhone.length > 1 && can('messages')) {
     box.append(el('div', { class: 'kp-bulk' }, el('span', { text: 'Sabko:' }), ...CH.map(([v, l]) => el('button', { class: 'chip', 'data-all': v, text: l, onclick: () => setAll(v) }))), how);
   }
-  if (noPhone && can('messages')) box.append(el('p', { class: 'kp-nophone', text: `📵 ${noPhone} khate mein mobile number nahi hai – unko message nahi jaayega (entry phir bhi judegi)` }));
+  if (noPhone && can('messages')) box.append(el('p', { class: 'kp-nophone', text: `📵 ${noPhone} khate mein mobile number nahi hai – unko message nahi jaayega (entry phir bhi judegi). Khata book ⋮ → "Number jodein" se ek saath jod sakte hain.` }));
   const sum = el('div', { class: 'kp-sum' }), hotBox = el('div', {});
   box.append(sum, hotBox, cards);
   const selected = () => { const n = { add: 0, change: 0, remove: 0, gave: 0, got: 0 }; for (const g of G) for (const x of g.lines) if (!x.on && x.kind === 'change') n.add++; else if (x.on) { n[x.kind]++; if (x.kind === 'add') { if (x.ref.effect === 'gave') n.gave += x.amount; else if (x.ref.effect === 'got') n.got += x.amount; } } n.total = n.add + n.change + n.remove; return n; };
@@ -668,7 +669,7 @@ async function khPublishFlow(multi) {
     let res;
     try { res = await khCommit(multi, plan, G); }
     catch (e) { console.error(e); btn.disabled = false; toast('Publish nahi hua – khate mein kuch nahi badla. Dobara try karein.', 6000); return; }
-    const { done, lost, total } = res; KH.sure = null;
+    const { done, lost, total } = res; KH.sure = null; KH.pendingNotes = null;
     Sheet.onClose = null; Sheet.close();
     const jobs = [];
     if (can('messages')) for (const g of G) { const d = done.get(g.party.id); const ls = msgLines(g); const p = khParty(g.party.id); if (!d || !p || !ls.length) continue; jobs.push(...khJobsFor(p, edited.get(p.id) || khMessage(p, ls), d, choice.get(p.id), { lines: ls, edited: edited.has(p.id) })); }
@@ -802,11 +803,14 @@ function khRenderList(body) {
       el('button', { class: 'half', onclick: () => { KHU.filter = KHU.filter === 'get' ? 'all' : 'get'; refreshKhataPages(); } }, el('span', { text: 'Aapko milenge' }), el('b', { class: 'v get', text: khMoney(get) }))),
     el('div', { class: 'kk-sum-btns' },
       el('button', { class: 'kk-sum-rep', text: '📄 Report', onclick: () => { KHU.rep.pid = null; openPage('kreport'); } }),
-      get > 0.5 ? el('button', { class: 'kk-sum-rep', id: 'khRemindAll', text: '📨 Sabko yaad dilayein', onclick: khBulkRemind }) : null)));
+      get > 0.5 ? el('button', { class: 'kk-sum-rep', id: 'khRemindAll', text: '📨 Sabko yaad dilayein', onclick: () => khBulkRemind() }) : null)));
+  if (D.parties.length && can('khataBalance')) { const vn = khDueList().filter(x => x.d && x.d.n <= 0).length, q = (ic, l, pg, n, id) => el('button', { id, onclick: () => openPage(pg) }, el('span', { text: ic }), l, n ? el('i', { class: 'kk-n', text: String(n) }) : '');
+    wrap.append(el('div', { class: 'kk-acts kk-quick' }, q('🏃', 'Vasooli', 'kvasooli', vn, 'khQVas'), q('📅', 'Din ka hisaab', 'kday', 0, 'khQDay'), can('messages') ? q('📨', 'Messages', 'ksent', SendQ.open().length, 'khQMsg') : '', can('khataEdit') ? q('🛡', 'Jaanch', 'khealth', 0, 'khQHealth') : '')); }
+  if (typeof teamTroubles === 'function') { const T = teamTroubles().filter(x => x.bad); if (T.length) wrap.append(el('button', { class: 'kk-pend kk-cloud kk-bad', id: 'khTrouble', onclick: () => openPage('team') }, el('span', { text: '⚠' }), el('span', { class: 'm' }, el('b', { text: T[0].t }), el('small', { text: T[0].sub })), el('span', { text: '›' }))); }
   // today at a glance
   const t = khToday(); let tg = 0, tm = 0, tn = 0;
   for (const e of D.entries) if (!e.deleted && e.date === t && (KHU.type === 'all' || (M.byId.get(e.partyId) || {}).type === KHU.type)) { tn++; if (e.effect === 'gave') tg += e.amount; else if (e.effect === 'got') tm += e.amount; }
-  if (tn) wrap.append(el('div', { class: 'kk-today' }, el('span', { text: `Aaj ${tn} entry` }), el('b', { class: 'kk-get', text: 'Diye ' + khMoney(tg) }), el('b', { class: 'kk-give', text: 'Mile ' + khMoney(tm) })));
+  if (tn) wrap.append(el('button', { class: 'kk-today', onclick: () => { KHU.day = t; openPage('kday'); } }, el('span', { text: `Aaj ${tn} entry` }), el('b', { class: 'kk-get', text: 'Diye ' + khMoney(tg) }), el('b', { class: 'kk-give', text: 'Mile ' + khMoney(tm) })));
   // unpublished changes in the open note
   if (state.fileId && settings.khataOn) { try { const pl = khPlan(); if (pl.count || khOpen(pl)) wrap.append(el('button', { class: 'kk-pend', onclick: () => { closeAllPages(); setTimeout(khPublishFlow, 300); } }, el('span', { text: '📤' }), el('span', { class: 'm' }, el('b', { text: pl.count ? `"${displayTitle()}" mein ${pl.count} badlav publish baaki` : `"${displayTitle()}" mein ${khOpen(pl)} line pakki karni hain` }), khOpen(pl) ? el('small', { text: [pl.unknown.length ? `${new Set(pl.unknown.map(i => i.key)).size} naam ka khata nahi bana (⚠)` : '', pl.guess.length ? `${pl.guess.length} naam pakka karein (?)` : '', pl.errors.length ? `${pl.errors.length} line mein galti (!)` : ''].filter(Boolean).join(' · ') }) : null), el('span', { text: '›' }))); } catch (e) { console.error(e); } }
   const pend = el('div', { class: 'kk-pend-list' });
@@ -864,7 +868,10 @@ function khRenderParty(body, pg) {
     el('div', { class: 'kk-pid' }, khAvatar(p, true), el('div', { class: 'mid' }, el('div', { class: 'nm' }, el('b', { text: p.name }), el('span', { class: 'kk-type', text: p.type === 'supplier' ? 'Supplier' : 'Grahak' })),
       el('button', { class: 'kk-set', text: '⚙ Settings', onclick: () => khPartyMenu(p) })),
       khHasPhone(p.phone) ? el('button', { class: 'kk-call', 'aria-label': 'Call', text: '📞', onclick: () => openLink('tel:' + String(p.phone).replace(/[^\d+]/g, '')) }) : null),
-    el('div', { class: 'kk-pbal ' + c }, el('span', { text: c === 'get' ? 'Aapko milenge' : c === 'give' ? 'Aapko dene hain' : 'Hisaab barabar' }), el('b', { text: khMoney(b) }))));
+    el('div', { class: 'kk-pbal ' + c }, el('span', {}, c === 'get' ? 'Aapko milenge' : c === 'give' ? 'Aapko dene hain' : 'Hisaab barabar', c === 'get' && can('khataBalance') ? el('small', { text: khAgeText(khAges().get(p.id)) }) : ''), el('b', { text: khMoney(b) }))));
+  const due = khDue(p), lim = +p.limit || 0; if (can('khataBalance') && (c === 'get' || lim)) wrap.append(el('div', { class: 'kk-info' },
+    c === 'get' ? el('button', { class: 'chip' + (due ? ' ' + due.st : ''), id: 'khDueBtn', text: due ? '📅 ' + khDueText(due) + (due.amt ? ` · ${khMoney(due.amt)}` : '') : '📅 Kab dega? Wada likhein', onclick: () => khDueSheet(p) }) : '',
+    lim ? el('button', { class: 'chip' + (b > lim + 0.5 ? ' late' : ''), text: b > lim + 0.5 ? `Limit ${khMoney(lim)} se ${khMoney(b - lim)} zyada` : `Limit ${khMoney(lim)} · ${khMoney(lim - Math.max(0, b))} aur de sakte hain`, onclick: () => can('partyEdit') && khPartyForm(p) }) : ''));
   if (typeof teamWorker === 'function' && teamWorker()) {                    // worker: his own lines still waiting for the owner
     const box = el('div', { class: 'kk-mine' }); wrap.append(box);
     teamMyPending(p.id).then(list => { if (!list.length) return; const sum = list.reduce((a2, x) => a2 + (x.it.effect === 'got' ? -x.it.amount : x.it.effect === 'gave' ? x.it.amount : 0), 0);
@@ -933,8 +940,10 @@ function khPartyMenu(p) {
     can('khataEdit') && khPartyEntries(p.id).length ? { key: 'select', icon: '☑', label: 'Entry chun kar delete karein', sub: 'Ya kisi entry ko der tak dabayein' } : null,
     can('khataEdit') && khPartyEntries(p.id).length ? { key: 'clear', icon: '🧹', label: 'Is khate ki sab entry hatayein', sub: 'Khata (naam, number) bana rahega', danger: true } : null,
     can('khataEdit') && KH.data.entries.some(e => e.partyId === p.id && e.deleted && !e.reset && !e.undone) ? { key: 'trash', icon: '♻', label: 'Delete ki gayi entries', sub: 'Galti se hati entry wapas laayein' } : null,
-    can('partyDelete') ? { key: 'del', icon: '🗑', label: 'Khata delete karein', danger: true } : null
+    can('khataEdit') && can('partyDelete') && KH.data.parties.length > 1 ? { key: 'merge', icon: '🔗', label: 'Doosra khata isme jodein', sub: 'Ek aadmi ke do khate ban gaye hon to' } : null,
+    can('partyDelete') ? { key: 'del', icon: '🗑', label: 'Khata delete karein', sub: 'Khata book ⋮ → Delete kiye khate se wapas aa sakta hai', danger: true } : null
   ]).then(k => {
+    if (k === 'merge') { khMergeSheet(p); return; }
     if (k === 'edit') khPartyForm(p);
     else if (k === 'remind') khRemind(p);
     else if (k === 'report') { KHU.rep.pid = p.id; openPage('kreport'); }
@@ -1054,6 +1063,7 @@ function khPartyForm(p, after, prefill = {}) {
   const chChips = el('div', { class: 'chips' }); const drawCh = () => chChips.replaceChildren(...[['', 'Default'], ['sms', 'SMS'], ['wa', 'WhatsApp'], ['both', 'Dono'], ['none', 'Koi nahi']].map(([k, l]) => el('button', { class: 'chip' + (ch === k ? ' active' : ''), text: l, onclick: () => { ch = k; drawCh(); } }))); drawCh();
   const aliases = el('input', { type: 'text', placeholder: 'Jaise: gopi, gopi ji, GK', autocomplete: 'off', value: (v.aliases || []).join(', ') });
   const note = el('input', { type: 'text', placeholder: 'Pata / note (zaroori nahi)', autocomplete: 'off', value: v.note || '' });
+  const limit = el('input', { type: 'text', inputmode: 'decimal', placeholder: 'Koi seema nahi', autocomplete: 'off', value: +v.limit > 0 ? String(v.limit) : '', id: 'khLimit' });
   const err = el('p', { class: 'kf-err' });
   const pick = khPlugin() ? el('button', { class: 'kf-pick', type: 'button', text: '📇 Contacts se', onclick: async () => { try { const r = await khPlugin().pickContact(); if (r && !r.cancelled) { if (r.phone) phone.value = r.phone; if (r.name && !name.value.trim()) name.value = r.name; } } catch (e) { toast('Contacts nahi khule'); } } }) : null;
   const save = async () => {
@@ -1063,7 +1073,9 @@ function khPartyForm(p, after, prefill = {}) {
     const clash = khNameTaken([n, ...al], p && p.id); if (clash) { err.textContent = `"${clash.name}" pehle se "${clash.party.name}" ke khate mein hai`; return; }
     const ph = phone.value.trim(); if (ph && !khHasPhone(ph)) { err.textContent = 'Mobile number poora likhein (10 ank)'; phone.focus(); return; }
     let ob = parseFloat(String(opening.value).replace(/[,₹\s]/g, '')) || 0; if (!Number.isFinite(ob)) ob = 0; ob = khRound(Math.abs(ob)) * (side === 'give' ? -1 : 1);
-    const saved = await khUpsertParty({ name: n, phone: ph, type, aliases: al, opening: ob, channel: ch, note: note.value.trim() }, p && p.id);
+    let lm = parseFloat(String(limit.value).replace(/[,₹\s]/g, '')) || 0; if (!Number.isFinite(lm) || lm < 0) lm = 0;
+    const data = { name: n, phone: ph, type, aliases: al, opening: ob, channel: ch, note: note.value.trim() }; if (lm || (p && p.limit)) data.limit = khRound(lm);
+    const saved = await khUpsertParty(data, p && p.id);
     Sheet.onClose = null; Sheet.close();
     toast(isNew ? `✓ "${n}" ka khata bana` : '✓ Khata update hua');
     if (after) setTimeout(() => after(saved), 260);
@@ -1073,6 +1085,7 @@ function khPartyForm(p, after, prefill = {}) {
     el('div', { class: 'kf-row' }, el('label', { class: 'lbl', text: 'Mobile (SMS / WhatsApp ke liye)' }), pick), phone,
     el('label', { class: 'lbl', text: 'Kaun hai' }), typeChips,
     el('label', { class: 'lbl', text: 'Purana baaki (app se pehle ka)' }), opening, sideChips,
+    el('label', { class: 'lbl', text: 'Udhaar limit (₹) – isse upar jaane par publish se pehle bataya jaayega' }), limit,
     el('label', { class: 'lbl', text: 'Message kaise jaaye' }), chChips,
     el('label', { class: 'lbl', text: 'Doosre naam (note mein aise bhi likhte hain) – comma se alag' }), aliases,
     el('label', { class: 'lbl', text: 'Note' }), note, err,
@@ -1113,7 +1126,7 @@ function khEntryForm({ pid, effect = 'gave', entry = null }) {
     const r = cur(); const now = new Date().toISOString();
     let eff = r.effect, a = khRound(v); if (a < 0) { a = -a; eff = eff === 'gave' ? 'got' : eff === 'got' ? 'gave' : 'none'; }
     if (!entry && typeof teamWorker === 'function' && teamWorker()) {           // team worker: into his Vasooli note, the owner publishes
-      Sheet.onClose = null; Sheet.close(); await teamCollect(p, Object.assign({}, r, { name: r.name }), eff === r.effect ? a : -a, date.value); return;
+      Sheet.onClose = null; Sheet.close(); await teamCollect(p, Object.assign({}, r, { name: r.name }), eff === r.effect ? a : -a, date.value, mode, note.value); return;
     }
     let e = entry; if (e && !KH.data.entries.includes(e)) { err.textContent = 'Ye entry is beech doosre phone se hat gayi – form band karke dobara kholein'; return; }
     if (e) { (e.hist = e.hist || []).push({ at: now, amount: e.amount, effect: e.effect, reasonName: e.reasonName, date: e.date, by: workerName() || undefined }); const src = e.src && !e.src.detached && state.files.some(f => f.id === e.src.fileId) ? Object.assign({}, e.src, { lock: 'edit', date: e.src.date || e.date }) : e.src ? Object.assign({}, e.src, { detached: e.src.detached || now }) : null;
@@ -1518,17 +1531,19 @@ async function khCollect() {
 async function khOpenAndPublish(fileId) { if (fileId !== state.fileId && !need('openOther')) return; closeAllPages(); await new Promise(r => setTimeout(r, 300)); if (state.fileId !== fileId) await openFile(fileId); setTimeout(khPublishFlow, 200); }
 
 /* ---------------- remind everybody who owes money ---------------- */
-function khBulkRemind() {
-  const due = KH.data.parties.map(p => ({ p, b: khBalance(p.id) })).filter(x => x.b > 0.5).sort((a, b) => b.b - a.b);
+function khBulkRemind(ids) {
+  const only = Array.isArray(ids) ? new Set(ids) : null;
+  const due = KH.data.parties.map(p => ({ p, b: khBalance(p.id) })).filter(x => x.b > 0.5 && (!only || only.has(x.p.id))).sort((a, b) => b.b - a.b);
   const withPh = due.filter(x => khHasPhone(x.p.phone));
   if (!due.length) { toast('Kisi par baaki nahi hai ✓'); return; }
-  const pick = new Map(withPh.map(x => [x.p.id, true])); let ch = settings.khataChannel === 'sms' ? 'sms' : settings.khataChannel === 'both' ? 'both' : 'wa';
+  const pick = new Map(withPh.map(x => [x.p.id, true])); let ch = settings.khataChannel === 'sms' || (settings.khataBulk === 'sms' && withPh.length > 3 && !SendQ.wa()) ? 'sms' : settings.khataChannel === 'both' ? 'both' : 'wa';
   const list = el('div', { class: 'kb-rlist' }), chips = el('div', { class: 'chips' }), btn = el('button', { class: 'btn ok', id: 'khBulkSend' });
   const upd = () => { const n = [...pick.values()].filter(Boolean).length; btn.textContent = n ? `📨 ${n} logon ko bhejein` : 'Kisi ko nahi chuna'; btn.disabled = !n; };
   const drawCh = () => chips.replaceChildren(...[['sms', '✉️ SMS'], ['wa', '💬 WhatsApp'], ['both', 'Dono']].map(([v, l]) => el('button', { class: 'chip' + (ch === v ? ' active' : ''), 'data-ch': v, text: l, onclick: () => { ch = v; drawCh(); } })));
   list.replaceChildren(...withPh.map(x => { const cb = el('input', { type: 'checkbox' }); cb.checked = true; cb.addEventListener('change', () => { pick.set(x.p.id, cb.checked); upd(); });
     return el('label', { class: 'kb-rrow' }, cb, khAvatar(x.p), el('span', { class: 'nm', text: x.p.name }), el('b', { class: 'kk-get', text: khMoney(x.b) })); }));
-  drawCh(); upd();
+  const how = el('div', {}); const hint = () => { const n = [...pick.values()].filter(Boolean).length; how.replaceChildren(SendQ.hint({ sms: ch === 'wa' ? 0 : n, wa: ch === 'sms' ? 0 : n }, v => { ch = v; drawCh(); hint(); }) || ''); };
+  chips.addEventListener('click', () => setTimeout(hint, 0)); list.addEventListener('change', hint); drawCh(); upd(); hint();
   btn.onclick = () => {
     const jobs = []; for (const x of withPh) if (pick.get(x.p.id)) jobs.push(...khJobsFor(x.p, khReminder(x.p), [], ch));
     Sheet.onClose = null; Sheet.close();
@@ -1537,7 +1552,7 @@ function khBulkRemind() {
   const total = due.reduce((a, x) => a + x.b, 0);
   Sheet.show(el('div', { class: 'kf' }, el('h3', { text: '📨 Sabko yaad dilayein' }),
     el('p', { class: 'msg', text: `${due.length} logon par kul ${khMoney(total)} baaki hai.` + (due.length > withPh.length ? ` ${due.length - withPh.length} ka mobile number nahi hai.` : '') }),
-    el('label', { class: 'lbl', text: 'Kaise bhejein' }), chips, el('label', { class: 'lbl', text: 'Kisko' }), list,
+    el('label', { class: 'lbl', text: 'Kaise bhejein' }), chips, how, el('label', { class: 'lbl', text: 'Kisko' }), list,
     el('button', { class: 'kp-link', text: 'Message dekhein ▾', onclick: e => { e.currentTarget.replaceWith(el('pre', { class: 'kb-prev', text: withPh[0] ? khReminder(withPh[0].p) : '' })); } }),
     el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Cancel', onclick: () => Sheet.close() }), btn)));
 }
@@ -1593,13 +1608,17 @@ function khMoreMenu() {
     { key: 'remind', icon: '📨', label: 'Sabko yaad dilayein', sub: 'Jin par baaki hai – SMS / WhatsApp' },
     { key: 'undo', icon: '↶', label: 'Pichhla publish wapas lein', sub: u ? `"${u.title}" · ${khAgo(u.at)} · ${u.ops.length} badlav` : 'Abhi kuch nahi' },
     { key: 'pdf', icon: '📄', label: 'Sabka baaki – PDF', sub: 'Saare khate ek list mein' },
+    can('khataEdit') ? { key: 'health', icon: '🛡', label: 'Khata jaanch', sub: 'Do baar entry, ek naam ke do khate, number, backup' } : null,
+    can('partyEdit') && khNoPhone().length ? { key: 'phones', icon: '📵', label: 'Number jodein', sub: `${khNoPhone().length} khate mein number nahi` } : null,
+    can('khataEdit') && (KH.data.bin || []).length ? { key: 'bin', icon: '♻', label: 'Delete kiye khate' } : null,
+    can('khataEdit') ? { key: 'snap', icon: '🕘', label: 'Purani copy se wapas', sub: 'Roz ki copy isi phone mein' } : null,
     { key: 'reasons', icon: '🏷', label: 'Reasons (Udhaar, Jama…)' },
     KH.resetSnap || KH.data.resetAt ? { key: 'unreset', icon: '↶', label: 'Reset wapas lein', sub: KH.data.resetAt ? `Pichhla reset: ${khAgo(KH.data.resetAt)}` : '' } : null,
     { key: 'reset', icon: '🧹', label: 'Naye sire se shuru (sab entry saaf)', sub: 'Sirf owner · pehle backup banta hai', danger: true },
     { key: 'settings', icon: '⚙️', label: 'Khata settings' },
     { key: 'help', icon: '❓', label: 'Kaise use karein' }
   ]).then(k => {
-    if (k === 'remind') khBulkRemind(); else if (k === 'pdf') khBalancesPdf(); else if (k === 'undo') khUndoPublish(); else if (k === 'reasons') openPage('kreasons');
+    if (k === 'health') openPage('khealth'); else if (k === 'phones') khPhonesSheet(); else if (k === 'bin') openPage('kbin'); else if (k === 'snap') khSnapSheet(); else if (k === 'remind') khBulkRemind(); else if (k === 'pdf') khBalancesPdf(); else if (k === 'undo') khUndoPublish(); else if (k === 'reasons') openPage('kreasons');
     else if (k === 'settings') openPage('khataset'); else if (k === 'help') khHelp();
     else if (k === 'reset') khResetAll(); else if (k === 'unreset') khUndoReset();
   });

@@ -26,7 +26,8 @@ html = html.replace("'/*APP_ICON*/'", () => fs.existsSync(icon96) ? `'data:image
 fs.writeFileSync(path.join(out, 'index.html'), html);
 // the page a customer opens from the khata link (data travels inside the link after #)
 fs.mkdirSync(path.join(out, 'k'), { recursive: true });
-fs.writeFileSync(path.join(out, 'k', 'index.html'), fs.readFileSync(path.join(root, 'src/khata-view.html'), 'utf8').replace('/*QR_INLINE*/', () => qrLib));
+const pub = fs.existsSync(fbCfg) ? JSON.parse(fs.readFileSync(fbCfg, 'utf8')) : null;
+fs.writeFileSync(path.join(out, 'k', 'index.html'), fs.readFileSync(path.join(root, 'src/khata-view.html'), 'utf8').replace('/*QR_INLINE*/', () => qrLib).replace('/*FB_PUB*/null', () => pub ? JSON.stringify({ p: pub.projectId, k: pub.apiKey }) : 'null'));
 fs.writeFileSync(path.join(out, 'k', 'ok.txt'), 'ok\n');
 
 fs.copyFileSync(path.join(root, 'assets/icon.svg'), path.join(out, 'icon.svg'));

@@ -232,8 +232,8 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   ok(await q.evaluate(() => state.folders.length === 2 && state.files.filter(f => f.folder).length >= 2), 'Restore keeps folders', await q.evaluate(() => state.folders.map(f => f.name)));
   // app lock
   await openSettingsPage(q, 'security'); await q.click('.page[data-page="security"] label.p-item .slider');
-  for (const d of '1234') await q.click(`#lockPad button:text-is("${d}")`); await q.waitForTimeout(600);
-  for (const d of '1234') await q.click(`#lockPad button:text-is("${d}")`); await q.waitForTimeout(700);
+  for (const d of '1234') await q.click(`#lockPad button:text-is("${d}")`); await q.click('#lockBio'); await q.waitForTimeout(400);
+  for (const d of '1234') await q.click(`#lockPad button:text-is("${d}")`); await q.click('#lockBio'); await q.waitForTimeout(700);
   await closePages(q); await q.reload(); await q.waitForTimeout(500);
   ok(await q.evaluate(() => document.getElementById('lock').classList.contains('open')), 'Lock screen on start');
   for (const d of '1234') await q.click(`#lockPad button:text-is("${d}")`); await q.waitForTimeout(900);
@@ -524,7 +524,7 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   await k.click('#toast .tact'); await k.waitForTimeout(500);
   ok(await k.evaluate(() => Math.abs(khBalance(KH.data.parties[0].id))) < 0.01, 'Undo brings it back');
   // report
-  await k.click('.kk-acts button >> nth=0'); await k.waitForSelector('.page[data-page="kreport"].open'); await k.click('.chip[data-per="all"]'); await k.waitForTimeout(350);
+  await k.click('.page[data-page="kparty"] .kk-acts button >> nth=0'); await k.waitForSelector('.page[data-page="kreport"].open'); await k.click('.chip[data-per="all"]'); await k.waitForTimeout(350);
   ok((await k.textContent('.kk-rsum')).includes('Aakhri baaki') && (await k.$$('.page[data-page="kreport"] .kk-e')).length === 4, 'Report of one khata');
   await k.screenshot({ path: path.join(OUT, 'khata-report.png') });
   const rep = await k.evaluate(() => { const D = khReportData(); const c = khDrawStatement(khParty(KHU.rep.pid), D); return { w: c.width, h: c.height, t: khReportText(khParty(KHU.rep.pid), D) }; });
@@ -824,7 +824,7 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
   });
   ok(kk.pages >= 1 && kk.pdf > 10000 && kk.jpg === 'image/jpeg' && kk.same && kk.t2 < 20 && kk.qr, 'Khata PDF with UPI QR; picture is ready before you tap share', kk);
   await q.evaluate(async () => { await openKhata(); khOpenParty(KH.data.parties.find(p => p.name === 'Gopi').id); }); await q.waitForTimeout(500);
-  await q.click('.kk-acts button >> nth=0'); await q.waitForSelector('#khRepPdf'); await q.waitForTimeout(300);
+  await q.click('.page[data-page="kparty"] .kk-acts button >> nth=0'); await q.waitForSelector('#khRepPdf'); await q.waitForTimeout(300);
   await q.screenshot({ path: path.join(OUT, 'khata-report-pdf.png') });
   const [dl2] = await Promise.all([q.waitForEvent('download'), q.click('#khRepPdf')]);
   ok(/^Khata Gopi .*\.pdf$/.test(dl2.suggestedFilename()), 'Khata report → PDF', dl2.suggestedFilename());

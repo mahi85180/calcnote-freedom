@@ -34,6 +34,8 @@ Object.assign(ICON, {
   table: 'M10 10.02h5V21h-5zM17 21h3c1.1 0 2-.9 2-2v-9h-5v11zm3-18H5c-1.1 0-2 .9-2 2v3h19V5c0-1.1-.9-2-2-2zM3 19c0 1.1.9 2 2 2h3V10H3v9z',
   eye: 'M12 4.5C7 4.5 2.73 7.61 1 12c1.73 4.39 6 7.5 11 7.5s9.27-3.11 11-7.5c-1.73-4.39-6-7.5-11-7.5zM12 17c-2.76 0-5-2.24-5-5s2.24-5 5-5 5 2.24 5 5-2.24 5-5 5zm0-8c-1.66 0-3 1.34-3 3s1.34 3 3 3 3-1.34 3-3-1.34-3-3-3z',
   tabs: 'M21 3H3c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h18c1.1 0 2-.9 2-2V5c0-1.1-.9-2-2-2zm0 16H3V5h10v4h8v10z',
+  run: 'M13.49 5.48c1.1 0 2-.9 2-2s-.9-2-2-2-2 .9-2 2 .9 2 2 2zm-3.6 13.9l1-4.4 2.1 2v6h2v-7.5l-2.1-2 .6-3c1.3 1.5 3.3 2.5 5.5 2.5v-2c-1.9 0-3.5-1-4.3-2.4l-1-1.6c-.4-.6-1-1-1.7-1-.3 0-.5.1-.8.1l-5.2 2.200v4.700h2v-3.400l1.800-.7-1.600 8.100-4.900-1-.4 2 7 1.400z',
+  bolt: 'M7 2v11h3v9l7-12h-4l4-8z',
   backup: 'M19.35 10.04C18.67 6.59 15.64 4 12 4 9.11 4 6.6 5.64 5.35 8.04 2.34 8.36 0 10.91 0 14c0 3.31 2.69 6 6 6h13c2.76 0 5-2.24 5-5 0-2.64-2.05-4.78-4.65-4.96zM14 13v4h-4v-4H7l5-5 5 5h-3z'
 });
 const EMOJI_ICON = {
@@ -42,9 +44,9 @@ const EMOJI_ICON = {
   '⬆': 'update', '❓': 'help', '⋮': 'more', '⚙': 'settings', '🗑': 'delete', '♻': 'delete', '✏': 'edit', '✍': 'edit', '💬': 'chat', '✉': 'sms', '📨': 'send', '📞': 'call',
   '🔗': 'link', '⚠': 'warning', '📵': 'warning', '☁': 'cloud', '🔐': 'lock', '🔒': 'lock', '🔓': 'lock', '📇': 'contacts', '💵': 'wallet', '💰': 'wallet', '📱': 'phone',
   '↶': 'undo', '↷': 'redo', '☑': 'checkbox', '🕘': 'history', '👷': 'person', '🎨': 'palette', '🧩': 'puzzle', '📢': 'bell', '📥': 'import', '⬇': 'download', '📚': 'file',
-  '🔍': 'search', 'ℹ': 'info', '⭐': 'star', '🖨': 'file', '＋': 'add', '👤': 'person', '👥': 'people', '🧾': 'file', '📲': 'phone', '🛡': 'shield', '🔔': 'bell', '⏳': 'history', '🏪': 'wallet'
+  '🔍': 'search', 'ℹ': 'info', '⭐': 'star', '🖨': 'file', '＋': 'add', '👤': 'person', '👥': 'people', '🧾': 'file', '📲': 'phone', '🛡': 'shield', '🔔': 'bell', '⏳': 'history', '🏪': 'wallet', '🏃': 'run', '⚡': 'bolt'
 };
-const EMOJI_RE = /^(\s*)(📒|📘|📤|💾|🔢|📅|🗓|📋|🖼|📄|📃|📝|📊|📈|⌨|🌓|🏷|📁|📂|🧹|📑|▦|⬆|❓|⋮|⚙|🗑|♻|✏|✍|💬|✉|📨|📞|🔗|⚠|📵|☁|🔐|🔒|🔓|📇|💵|💰|📱|↶|↷|☑|🕘|👷|🎨|🧩|📢|📥|⬇|📚|🔍|ℹ|⭐|🖨|＋|👤|👥|🧾|📲|🛡|🔔|⏳|🏪)\uFE0F?\s*/u;
+const EMOJI_RE = /^(\s*)(📒|📘|📤|💾|🔢|📅|🗓|📋|🖼|📄|📃|📝|📊|📈|⌨|🌓|🏷|📁|📂|🧹|📑|▦|⬆|❓|⋮|⚙|🗑|♻|✏|✍|💬|✉|📨|📞|🔗|⚠|📵|☁|🔐|🔒|🔓|📇|💵|💰|📱|↶|↷|☑|🕘|👷|🎨|🧩|📢|📥|⬇|📚|🔍|ℹ|⭐|🖨|＋|👤|👥|🧾|📲|🛡|🔔|⏳|🏪|🏃|⚡)\uFE0F?\s*/u;
 const ICO_SEL = '.p-section,.kk-pend>span,button,h3,.page-title,.lbl,.ic,.p-ic,.kp-warn b,.kp-err b,.kk-pend-h,.kk-acts span,.kp-nophone,.kk-pend b,.kk-off b,.toast,.menu-item>span,.kd-st,.kp-link,.kk-sum-rep,.chip,.sheet p.msg';
 const ICO_SKIP = '.file-title,.kk-row .mid,.kp-nm,.kk-pid .nm,.tab,.p-text,.kq-main,.kb-prev,.w-rec,.sg';
 const icoEl = name => { const s = el('span', { class: 'ico', html: `<svg class="ii" viewBox="0 0 24 24"><path d="${ICON[name]}"/></svg>` }); return s; };

@@ -152,7 +152,6 @@ function teamRefreshPage() { clearTimeout(teamRefreshPage.t); teamRefreshPage.t 
 function teamDo(fn) { return Team.q = (Team.q || Promise.resolve()).then(fn).catch(e => console.error(e)); }
 
 /* ---------------- start / connect ---------------- */
-async function teamStart() { await teamLoadState(); if (!teamOn()) return; teamApplyLocalRole(); teamConnect(); }
 async function teamConnect() {
   const cfg = teamConfig(); if (!cfg) { teamSetStatus('err', 'Server set nahi hai'); return false; }
   if (Team.api && Team.uid) return true;
@@ -205,7 +204,7 @@ function teamListen() {
   if (typeof staffListen === 'function') staffListen(S, on);
   teamSeen(true);
 }
-function teamMeta(meta) { if (!meta) return; if (!meta.fromCache) Team.lastSync = Date.now(); const s = Team.status; if (s === 'ok' || s === 'offline') teamSetStatus(meta.fromCache && !navigator.onLine ? 'offline' : 'ok', meta.fromCache && !navigator.onLine ? Team.err : ''); }
+function teamMeta(meta) { if (!meta) return; if (!meta.fromCache) { Team.lastSync = Date.now(); if (typeof staffSeen === 'function') staffSeen(); } const s = Team.status; if (s === 'ok' || s === 'offline') teamSetStatus(meta.fromCache && !navigator.onLine ? 'offline' : 'ok', meta.fromCache && !navigator.onLine ? Team.err : ''); }
 /* "this phone was here", its app version, and how far its clock is off */
 async function teamSeen(force) {
   if (!Team.api || !teamOn() || !navigator.onLine) return; const last = +LS.get('cnf_tseen', '0') || 0; if (!force && Date.now() - last < 10 * 60000) return; LS.set('cnf_tseen', String(Date.now()));
@@ -543,6 +542,7 @@ async function teamPushNow() {
       for (const f of u.marks) f(); if (u.done) await u.done(); delete Team.bad[u.key]; Team.lastSync = Date.now(); for (const [k, x] of u.fresh) fresh[k].push(x);
     } catch (e) {
       u.back(); if (tNetErr(e) || !navigator.onLine) { net = true; continue; }
+      if (tPermErr(e) && u.log && !Team.noLog) { Team.noLog = true; wait = 1500; continue; }      // server still has the old rules: send the note without the activity list
       console.error('send ' + u.key, e); const n = (b ? b.n : 0) + 1; Team.bad[u.key] = { n, code: e.code || '', msg: String(e.message || e).slice(0, 160), what: u.what, at: (b && b.at) || Date.now(), next: Date.now() + Math.min(15 * 60000, 4000 * 2 ** n) }; if (u.split) u.split(); if (e.block && /^e_/.test(e.block) && !Team.full.has(e.block)) { Team.full.add(e.block); delete Team.bad[u.key]; } wait = Math.min(wait || 1e12, 5000);
     }
   }
@@ -651,11 +651,15 @@ async function teamNoteWork(id) {
   if (!pn.m && !tabs.some(t => t.o.text.split('\n').some(l => l.trim() && !isDateLine(l)))) return null;       // new and still empty: sent once something is written
   const m = tClean(teamNoteMeta(rec, meta)), mh = tHash(m), have = new Set(tabs.map(t => t.sid)), gone = Object.keys(pn.s).filter(sid => !have.has(sid) && pn.s[sid] !== T_DEL);
   const diff = pn.m !== mh || pn.o !== rec.own || gone.length || tabs.some(t => pn.s[t.sid] !== t.h); if (!diff) return null;
-  return { id, pn, own: rec.own, ownName: rec.ownName || '', m, mh, tabs, gone, fresh: !pn.m, bytes: tBytes(tabs.map(t => t.o)), title: rec.title };
+  const ev = []; if (teamWorker() && pn.m && !Team.noLog) {
+    const B = await teamBase(id), n = String(rec.title || 'Untitled').slice(0, 60); for (const t of tabs) if (pn.s[t.sid] !== t.h && B.s[t.sid]) for (const e of staffDiff(B.s[t.sid].text, t.o.text)) ev.push(Object.assign(e, { n }));
+    for (const sid of gone) if (B.s[sid]) for (const l of String(B.s[sid].text || '').split('\n')) if (l.trim() && !isDateLine(l)) ev.push({ t: 'd', o: l.trim().slice(0, 120), n }); if (m.deletedAt && !(B.m && B.m.deletedAt)) ev.unshift({ t: 'x', n });
+  }
+  return { id, pn, own: rec.own, ownName: rec.ownName || '', m, mh, tabs, gone, fresh: !pn.m, bytes: tBytes(tabs.map(t => t.o)), title: rec.title, ev: ev.slice(0, 100) };
 }
 function teamNoteUnit(list) {
   const S = `shops/${Team.st.shop}/notes/`, P = Team.pushed; const save = new Map();
-  return { key: 'note ' + list[0].id, what: 'Note "' + (list[0].title || 'Untitled') + '"' + (list.length > 1 ? ` + ${list.length - 1}` : ''), paths: list.map(w => S + w.id),
+  return { key: 'note ' + list[0].id, log: list.some(w => w.ev && w.ev.length), what: 'Note "' + (list[0].title || 'Untitled') + '"' + (list.length > 1 ? ` + ${list.length - 1}` : ''), paths: list.map(w => S + w.id),
     back: () => list.forEach(w => Team.dirty.notes.add(w.id)), split: list.length > 1 ? () => list.forEach(w => Team.solo.add(w.id)) : null,
     done: async () => { for (const [id, s] of save) { const B = await teamBase(id); for (const [sid, o] of Object.entries(s.s)) { if (o) B.s[sid] = o; else delete B.s[sid]; } if (s.m) B.m = s.m; await teamSaveBase(id, B); } },
     build(docs, u) {
@@ -675,7 +679,7 @@ function teamNoteUnit(list) {
         if (!d || !d.own) { data.own = w.own; data.ownName = w.ownName; f.push(['own'], ['ownName']); }
         if (f.length) {
           const keep = d ? Object.entries(S0).filter(([sid]) => !(sid in data.s)).map(x => x[1]) : []; if (tBytes(keep) + tBytes(data) > T_MAX_DOC) throw Object.assign(new Error('Note bahut bada hai'), { code: 'too-big' });
-          ops.push({ path, data, fields: f });
+          ops.push({ path, data, fields: f }); if (w.ev && w.ev.length) ops.push({ path: `shops/${Team.st.shop}/log/l${now.toString(36)}${Math.random().toString(36).slice(2, 10)}`, data: { uid: Team.uid, who: Team.st.name || '', at: now, ev: w.ev } });
         }
         save.set(w.id, sv); u.marks.push(() => { const cur = P.n[w.id] || {}; const s = Object.assign({}, cur.s || {}, hs); P.n[w.id] = Object.assign({}, cur, { m: sv.m ? w.mh : cur.m || dmh, s, o: (d && d.own) || w.own }); delete P.n[w.id].gone; });
       }
@@ -826,7 +830,7 @@ function teamPermEditor(perms) {
       el('button', { class: 'w-btn', text: '↺ Default', onclick: () => { Object.assign(P, PERM_DEFAULT); P.collect = true; draw(); } }),
       el('button', { class: 'w-btn off', text: '✕ Sab band', onclick: () => { PERM_LIST.forEach(p => { P[p[0]] = false; }); P.collect = false; draw(); } })));
     for (const [title, list0] of PERM_GROUPS) {
-      const list = list0.filter(x => !(x[0] in TEAM_WORKER_OFF)).map(x => x[0] === 'khataAdd' ? ['collect', '💰', 'Vasooli / entry likhna', true, 'Uske "Vasooli" note mein jaati hai – khate mein aap publish karte ho'] : x); if (!list.length) continue;
+      const HELP = { khataView: 'Band ho to us phone par sirf naam jaate hain – number aur hisaab nahi', khataBalance: 'Band ho to us phone par sirf naam jaate hain – number aur hisaab nahi', messages: 'Vasooli ki raseed aur yaad dilana' }; const list = list0.filter(x => !(x[0] in TEAM_WORKER_OFF)).map(x => x[0] === 'khataAdd' ? ['collect', '💰', 'Vasooli / entry likhna', true, 'Uske "Vasooli" note mein jaati hai – khate mein aap publish karte ho'] : HELP[x[0]] ? [x[0], x[1], x[2], x[3], HELP[x[0]]] : x); if (!list.length) continue;
       box.append(el('div', { class: 'p-section', text: title }));
       for (const [key, ic, label, , sub] of list) {
         const input = el('input', { type: 'checkbox', 'data-perm': key }); input.checked = !!P[key];
@@ -839,20 +843,46 @@ function teamPermEditor(perms) {
   return { box, get: () => Object.assign({}, P) };
 }
 function teamCodeSheet(code, who, role) {
-  const msg = `${APP.name} – ${Team.st.shopName || 'dukaan'} ki team mein judne ka code:\n\n${code}\n\nApp kholein → ⚙ Settings → Team / Multi-device → "Code se judein" → ye code daalein.`;
+  const msg = `${APP.name} – ${Team.st.shopName || 'dukaan'} ki team mein judne ka code:\n\n${code}\n\n1. App install karein: ${APP.repo}/releases/latest\n2. App kholein → ⚙ Settings → Team / Multi-device → "Code se judein" → ye code daalein.\n\nCode ek hi phone mein chalega, 48 ghante tak.`;
   let qr = null; try { qr = qrCanvas(code, 220); } catch (e) {}
   Sheet.show(el('div', { class: 'tm-code' },
     el('h3', { text: role === 'owner' ? '🔐 Aapke doosre phone ka code' : `🔑 ${who} ka code` }),
-    el('p', { class: 'msg', text: 'Ye code sirf ek phone ke liye hai. Us phone mein: Settings → Team / Multi-device → "Code se judein".' }),
+    el('p', { class: 'msg', text: 'Ye code sirf ek phone ke liye hai aur 48 ghante chalega. Us phone mein: Settings → Team / Multi-device → "Code se judein". Code sirf usi ko dein jiska phone jodna hai.' }),
     el('div', { class: 'tm-big', id: 'teamCode', text: code }),
     qr ? el('div', { class: 'tm-qr' }, qr) : null,
     el('div', { class: 'sheet-actions' },
       el('button', { class: 'btn cancel', text: '📋 Copy', onclick: () => { copyText(code); toast('Code copy hua'); } }),
       el('button', { class: 'btn ok', text: '💬 WhatsApp', onclick: () => openLink('https://wa.me/?text=' + encodeURIComponent(msg)) }))));
 }
+/* phone lost or broken: with this code any new phone becomes the owner again */
+async function teamEmergency() {
+  if (!teamOwner()) return; let inv = Team.invites.find(i => i.emg && i.active && !Team.members.some(m => m.code === i.code)), code = inv && inv.code;
+  if (!code) { if (!(await dialogConfirm({ title: '🛟 Emergency code banayein?', message: 'Aapka phone kho jaaye ya toot jaaye, to naye phone mein yahi code daal kar aap phir se owner ban jaayenge – sara khata aur notes wapas.\n\nIse kaagaz par likh kar ghar mein rakhein. Jiske paas ye code hoga wo owner ban sakta hai.', okText: 'Banayein' }))) return; try { code = await teamMakeCode({ role: 'owner', name: 'Owner', perms: {}, emergency: true }); } catch (e) { toast('Nahi bana: ' + (e.code || e.message)); return; } }
+  Sheet.show(el('div', { class: 'tm-code' }, el('h3', { text: '🛟 Emergency code' }), el('p', { class: 'msg', text: 'Kaagaz par likh kar surakshit rakhein – kisi ko na dein. Naye phone mein: Settings → Team / Multi-device → "Code se judein". Ek baar chalta hai, uske baad naya banayein.' }), el('div', { class: 'tm-big', id: 'teamEmgCode', style: 'font-size:27px', text: code }),
+    el('div', { class: 'sheet-actions' }, el('button', { class: 'btn danger', text: 'Badlein', onclick: async () => { if (!(await dialogConfirm({ title: 'Naya code banayein?', message: 'Purana code turant band ho jaayega.', okText: 'Naya banayein' }))) return; try { await teamCancelCode(code); setTimeout(teamEmergency, 700); } catch (e) { toast('Nahi hua: ' + (e.code || e.message)); } } }), el('button', { class: 'btn ok', text: 'Likh liya ✓', onclick: () => Sheet.close() }))));
+}
+/* notes of one phone go to another one (worker got a new phone / the app was installed again) */
+async function teamMoveNotes(from) {
+  const files = [...state.files, ...state.trash].filter(f => f.own === from.uid); if (!files.length) { toast('Iske koi notes nahi hain'); return; } const to = Team.members.filter(m => m.uid !== from.uid && m.active !== false); if (!to.length) { toast('Pehle naya phone jodein'); return; }
+  const k = await dialogMenu(`${from.name || 'Worker'} ke ${files.length} notes kisko dein?`, to.map(m => ({ key: m.uid, icon: m.role === 'owner' ? '🔐' : '👤', label: m.name || 'Worker', sub: m.uid === Team.uid ? 'ye phone' : m.role === 'owner' ? 'owner' : 'worker' }))); if (!k) return; const m = to.find(x => x.uid === k); if (!navigator.onLine) { toast('Internet chahiye'); return; }
+  try { await tLimit(Team.api.batch(files.filter(f => (Team.pushed.n[f.id] || {}).m).map(f => ({ path: `shops/${Team.st.shop}/notes/${f.id}`, data: { own: m.uid, ownName: m.name || 'Worker' }, fields: ['own', 'ownName'] }))), 25000); toast(`✓ ${files.length} notes ${m.name || ''} ko mil gaye`); } catch (e) { toast('Nahi hua: ' + (e.code || e.message)); }
+}
+async function teamLeaveFlow() {
+  const un = Team.dirty.notes.size;
+  if (teamOwner()) {
+    const other = Team.members.some(m => m.role === 'owner' && m.active !== false && m.uid !== Team.uid), emg = Team.invites.some(i => i.emg && i.active && !Team.members.some(m => m.code === i.code)), workers = Team.members.filter(m => m.role === 'worker' && m.active !== false);
+    if (!other) {                                                      // nobody would be left who can open the shop
+      const k = await dialogMenu('Aap is team ke akele owner hain', [!emg ? { key: 'emg', icon: '🛟', label: 'Pehle emergency code likh lein', sub: 'Baad mein kisi bhi phone se owner ban sakein' } : { key: 'go', icon: '📱', label: 'Is phone ko hatayein', sub: 'Baad mein emergency code se wapas aa sakte hain. Workers ka kaam chalta rahega.' }, { key: 'close', icon: '✕', label: 'Team poori tarah band karein', sub: workers.length ? `${workers.length} workers ke phone se bhi dukaan ka data hat jaayega. Is phone par sab bana rahega.` : 'Is phone par sab bana rahega', danger: true }]);
+      if (k === 'emg') return teamEmergency(); if (!k) return;
+      if (k === 'close') { if (!(await dialogConfirm({ title: 'Team band karein?', message: 'Workers ke phone turant alag ho jaayenge. Phir se chalane ke liye nayi team banani hogi.', okText: 'Band karein', danger: true }))) return; try { for (const m of workers) await teamSetMember(m.uid, { active: false }); } catch (e) { toast('Nahi hua – internet dekhein'); return; } }
+    } else if (!(await dialogConfirm({ title: 'Is phone ko team se hatayein?', message: 'Ye phone team se alag ho jaayega. Data is phone par bana rahega.', okText: 'Hatayein', danger: true }))) return;
+  } else if (!(await dialogConfirm({ title: 'Team chhodein?', message: 'Is phone se dukaan ka data hat jaayega aur phone ka apna purana data wapas aa jaayega.' + (un ? `\n\n⚠ ${un} note abhi owner tak nahi pahunche – pehle internet chalu karke sync hone dein.` : ''), okText: 'Chhodein', danger: true }))) return;
+  if (Team.api && Team.uid && navigator.onLine) { try { await teamPush(); await tLimit(Team.api.batch([{ path: `shops/${Team.st.shop}/members/${Team.uid}`, data: { active: false, leftAt: Date.now() }, fields: ['active', 'leftAt'] }]), 10000); } catch (e) { console.error(e); } }
+  await teamLeaveLocal(); teamRefreshPage();
+}
 async function teamNewMemberFlow(role) {
   if (!teamOwner()) return;
-  if (role === 'owner') { const code = await teamMakeCode({ role: 'owner', name: 'Owner', perms: {} }); teamCodeSheet(code, 'Owner', 'owner'); return; }
+  if (role === 'owner') { try { const code = await teamMakeCode({ role: 'owner', name: 'Owner', perms: {} }); teamCodeSheet(code, 'Owner', 'owner'); } catch (e) { toast('Code nahi bana: ' + (e.code || e.message || e)); } return; }
   const name = el('input', { type: 'text', placeholder: 'Worker ka naam (jaise Ramu)', id: 'teamWName', autocomplete: 'off' });
   const ed = teamPermEditor(PERM_DEFAULT);
   Sheet.show(el('div', { class: 'tm-new' }, el('h3', { text: '👤 Naya worker jodein' }),
@@ -871,12 +901,13 @@ function teamMemberSheet(m) {
   const ed = m.role === 'worker' ? teamPermEditor(m.perms) : null;
   const name = el('input', { type: 'text', value: m.name || '', autocomplete: 'off' });
   Sheet.show(el('div', { class: 'tm-new' }, el('h3', { text: (m.role === 'owner' ? '🔐 ' : '👤 ') + (m.name || 'Worker') }),
-    el('p', { class: 'msg', text: (m.role === 'owner' ? 'Owner phone' : 'Worker') + (m.lastSeen ? ' · aakhri baar ' + relTime(new Date(m.lastSeen).toISOString()) : '') + (m.uid === Team.uid ? ' · ye phone' : '') }),
+    el('p', { class: 'msg', text: (m.role === 'owner' ? 'Owner phone' : 'Worker') + (m.lastSeen ? ' · aakhri baar ' + relTime(new Date(m.lastSeen).toISOString()) : '') + (m.uid === Team.uid ? ' · ye phone' : '') + ((m.ver || 0) < TEAM_VER ? ' · purana app' : '') }),
+    m.role === 'worker' ? el('div', { class: 'chips' }, m.active !== false ? el('button', { class: 'chip', text: '📊 Kaam aur cash', onclick: () => { Sheet.onClose = null; Sheet.close(); Staff.uid = m.uid; setTimeout(() => openPage('staff'), 260); } }) : null, el('button', { class: 'chip', text: '📄 Iske notes doosre phone ko dein', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => teamMoveNotes(m), 260); } })) : null,
     el('label', { class: 'lbl', text: 'Naam' }), name,
-    ed ? ed.box : null,
+    ed && m.active !== false ? ed.box : null,
     el('div', { class: 'sheet-actions' },
-      m.uid !== Team.uid ? el('button', { class: 'btn danger', id: 'teamRemove', text: 'Hatayein', onclick: async () => {
-        if (!(await dialogConfirm({ title: `${m.name || 'Worker'} ko hatayein?`, message: 'Us phone se dukaan ka data turant band ho jaayega. Uska apna purana data us phone par wapas aa jaayega.', okText: 'Hatayein', danger: true }))) return;
+      m.uid !== Team.uid && m.active !== false ? el('button', { class: 'btn danger', id: 'teamRemove', text: 'Hatayein', onclick: async () => {
+        if (!(await dialogConfirm({ title: `${m.name || 'Worker'} ko hatayein?`, message: 'Us phone se dukaan ka data turant hat jaayega (phone band ho to internet aate hi). Uske likhe notes aapke paas rahenge.', okText: 'Hatayein', danger: true }))) return;
         try { await teamSetMember(m.uid, { active: false }); toast('Hata diya'); Sheet.close(); } catch (e) { toast('Nahi hua: ' + (e.code || e.message)); }
       } }) : null,
       el('button', { class: 'btn ok', id: 'teamSaveMember', text: 'Save', onclick: async () => {
@@ -922,6 +953,8 @@ function renderTeamPage(body) {
     wrap.append(el('div', { class: 'tm-head' }, el('div', {}, el('b', { text: Team.st.shopName || 'Team' }), el('span', { text: (teamOwner() ? 'Owner' : 'Worker: ' + (Team.st.name || '')) + (Team.lastSync ? ' · sync ' + relTime(new Date(Team.lastSync).toISOString()) : '') })),
       el('span', { class: 'tm-st ' + cls, id: 'teamStatus', text: st })));
     if (Team.err) wrap.append(el('div', { class: 'p-note err', text: Team.err }));
+    for (const t of teamTroubles()) if (t.sub !== Team.err) wrap.append(el('div', { class: 'p-note' + (t.bad ? ' err' : ''), text: t.t + (t.sub ? '\n' + t.sub : '') }));
+    wrap.append(act('📊', teamOwner() ? 'Staff ka kaam aur cash' : 'Mera kaam', teamOwner() ? 'Aaj kisne kitna likha, kitna cash uske paas hai' : 'Aaj kya likha, kitna cash aapke paas hai', () => { Staff.uid = ''; openPage('staff'); }, 'teamStaff'));
     if (teamOwner()) {
       wrap.append(el('div', { class: 'p-section', text: 'Log (phones)' }));
       const ms = Team.members.slice().sort((a, b) => (a.role === 'owner' ? 0 : 1) - (b.role === 'owner' ? 0 : 1) || String(a.name).localeCompare(String(b.name)));
@@ -932,12 +965,17 @@ function renderTeamPage(body) {
       }
       wrap.append(act('＋', 'Naya worker jodein', 'Naam + permissions → ek code', () => teamNewMemberFlow('worker'), 'teamAddWorker'));
       wrap.append(act('📱', 'Apna doosra phone jodein', 'Owner ka code – us phone par bhi sab kuch', () => teamNewMemberFlow('owner'), 'teamAddOwner'));
-      const open = Team.invites.filter(i => i.active && !Team.members.some(m => m.code === i.code));
+      const hasEmg = Team.invites.some(i => i.emg && i.active && !Team.members.some(m => m.code === i.code));
+      const open = Team.invites.filter(i => i.active && !i.emg && !Team.members.some(m => m.code === i.code));
       if (open.length) {
         wrap.append(el('div', { class: 'p-section', text: 'Code jo abhi use nahi hue' }));
-        for (const i of open) wrap.append(el('div', { class: 'p-item tm-inv' }, pIcon('🔑'), el('span', { class: 'p-txt' }, `${i.code} · ${i.name}`, el('span', { class: 'p-sub', text: i.role === 'owner' ? 'Owner phone' : 'Worker' })),
-          el('button', { class: 'chip', text: 'Dikhayein', onclick: () => teamCodeSheet(i.code, i.name, i.role) }), el('button', { class: 'chip', text: '✕', onclick: async () => { await teamCancelCode(i.code); } })));
+        for (const i of open) wrap.append(el('div', { class: 'p-item tm-inv' }, pIcon('🔑'), el('span', { class: 'p-txt' }, `${i.code} · ${i.name}`, el('span', { class: 'p-sub', text: (i.role === 'owner' ? 'Owner phone' : 'Worker') + (i.exp ? (i.exp < Date.now() ? ' · purana ho gaya' : ` · ${Math.max(1, Math.round((i.exp - Date.now()) / 3600e3))} ghante baaki`) : '') })),
+          el('button', { class: 'chip', text: 'Dikhayein', onclick: () => teamCodeSheet(i.code, i.name, i.role) }), el('button', { class: 'chip', text: '✕', onclick: async () => { try { await teamCancelCode(i.code); } catch (e) { toast('Nahi hua – internet dekhein'); } } })));
       }
+      wrap.append(el('div', { class: 'p-section', text: 'Suraksha' }));
+      wrap.append(act('🛟', 'Emergency code', hasEmg ? '✓ Bana hua hai – tap karke dekhein' : '⚠ Abhi nahi bana. Phone kho gaya to isi se team wapas milegi – likh kar rakhein', () => teamEmergency(), 'teamEmg'));
+      const ld = Team.shop && Team.shop.lockDays !== undefined ? +Team.shop.lockDays : 7;
+      wrap.append(el('div', { class: 'p-item col', style: 'cursor:default' }, el('div', { class: 'p-row' }, pIcon('🔒'), el('span', { class: 'p-txt' }, 'Worker ka phone bina internet kitne din chale', el('span', { class: 'p-sub', text: 'Uske baad app ek baar internet maangega – taaki hataye gaye worker ka phone hamesha na chalta rahe' }))), el('div', { class: 'chips' }, ...[[3, '3 din'], [7, '7 din'], [15, '15 din'], [30, '30 din'], [0, 'Hamesha']].map(([n, l]) => el('button', { class: 'chip' + (ld === n ? ' active' : ''), 'data-lock': n, text: l, onclick: async () => { try { await tLimit(Team.api.batch([{ path: 'shops/' + Team.st.shop, data: { lockDays: n }, fields: ['lockDays'] }]), 15000); if (Team.shop) Team.shop.lockDays = n; teamRefreshPage(); } catch (e) { toast('Nahi hua – internet dekhein'); } } })))));
     } else {
       const m = Team.member || Team.st.member || {}; const P = teamWorkerPerms(m.perms);
       wrap.append(el('div', { class: 'p-section', text: 'Aapki permissions (owner ne di hain)' }));
@@ -946,12 +984,7 @@ function renderTeamPage(body) {
     wrap.append(el('div', { class: 'p-section', text: 'Ye phone' }));
     wrap.append(act('ℹ', 'Connection jaanch karein', 'Server tak likh-padh kar dekhta hai', () => teamCheck(), 'teamCheck'));
     wrap.append(act('↻', 'Abhi sync karein', '', async () => { if (!Team.uid) await teamConnect(); await teamPush(); toast(Team.status === 'ok' ? '✓ Sync ho gaya' : (Team.err || 'Sync baaki')); }, 'teamSyncNow'));
-    wrap.append(act('✕', 'Is phone ko team se hatayein', teamWorker() ? 'Owner PIN chahiye · phone ka apna purana data wapas aayega' : 'Team baaki phones par chalti rahegi', async () => {
-      if (teamWorker() && settings.ownerHash && !(await ownerUnlock())) return;
-      if (!(await dialogConfirm({ title: 'Team se hatayein?', message: teamWorker() ? 'Is phone se dukaan ka data hat jaayega.' : 'Ye phone team se alag ho jaayega. Data is phone par bana rahega.', okText: 'Hatayein', danger: true }))) return;
-      try { if (Team.api && Team.uid) await teamSetMember(Team.uid, { active: false }); } catch (e) {}
-      await teamLeaveLocal(); teamRefreshPage();
-    }, 'teamLeave', 'danger'));
+    wrap.append(act('✕', teamWorker() ? 'Team chhodein' : 'Is phone ko team se hatayein', teamWorker() ? 'Phone ka apna purana data wapas aayega' : 'Is phone ka data bana rahega', () => teamLeaveFlow(), 'teamLeave', 'danger'));
   }
   if (!teamOn() || teamOwner()) {
     wrap.append(el('div', { class: 'p-section', text: 'Advanced' }));
@@ -1045,38 +1078,3 @@ function teamWorkerGroups(files) {
   return [...g.values()].sort((a, b) => a.name.localeCompare(b.name));
 }
 function teamPendingCount() { return (KH.pendingNotes && KH.pendingNotes.list || []).reduce((a, n) => a + n.n, 0); }
-
-/* worker phone: "Mile ₹500" on a customer → a line in today's "Vasooli" note (never straight into the khata) */
-async function teamCollect(p, r, amount, date) {
-  const d = new Date(date + 'T12:00:00'); const dd = `${String(d.getDate()).padStart(2, '0')}/${String(d.getMonth() + 1).padStart(2, '0')}/${d.getFullYear()}`;
-  const title = 'Vasooli ' + khShortDate(date);
-  const line = `${p.name} ${r.name} ${fmtNum(amount)}`.replace(/\s+/g, ' ');
-  let f = state.files.find(x => x.title === title && (!x.own || x.own === Team.uid));
-  if (f && f.id === state.fileId) {
-    const L = ED.value.replace(/\n+$/, '').split('\n'); const lastDate = [...L].reverse().find(x => parseDateLine(x));
-    const add = []; if (!lastDate || parseDateLine(lastDate) !== date) add.push(dd); add.push(line);
-    setValue((L.join('\n') ? L.join('\n') + '\n' : '') + add.join('\n') + '\n'); changed(); await flushSave();
-  } else {
-    let rec = f ? await Store.get(f.id) : null; const now = new Date().toISOString();
-    if (!rec) { const id = 'file_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7); rec = { id, title, folder: '', createdAt: now, updatedAt: now, own: Team.uid, ownName: Team.st.name, sheets: [{ id: 'sh_1', name: 'Sheet 1', rows: [], totalSettings: defaultTotal() }] }; }
-    const sh = (rec.sheets && rec.sheets[0]) || (rec.sheets = [{ id: 'sh_1', name: 'Sheet 1', rows: rec.rows || [], totalSettings: rec.totalSettings || defaultTotal() }])[0];
-    const L = sh.rows.map(x => x.text); while (L.length && !L[L.length - 1].trim()) L.pop();
-    const lastDate = [...L].reverse().find(x => parseDateLine(x)); if (!lastDate || parseDateLine(lastDate) !== date) L.push(dd); L.push(line);
-    sh.rows = L.map((t, i) => ({ id: 'row_' + (i + 1), text: t })); rec.rows = sh.rows; rec.updatedAt = now;
-    await Store.set(rec.id, rec);
-    state.files = state.files.filter(x => x.id !== rec.id); state.files.unshift(metaOf(Object.assign({}, rec, { lines: L.filter(x => x.trim()).length, tabs: rec.sheets.length })));
-    await saveFileList(); renderFileList(); teamNoteChanged(rec.id);
-  }
-  toast(`✓ ${p.name}: ${r.name} ${khMoney(amount)} – "${title}" note mein likh di. Owner publish karega.`, 5000);
-}
-/* worker phone, customer page: what he wrote for this customer that the owner has not published yet */
-async function teamMyPending(pid) {
-  const out = [];
-  for (const f of state.files) {
-    if (f.own && f.own !== Team.uid) continue;
-    let plan;
-    if (f.id === state.fileId) plan = khPlan(); else { const rec = await Store.get(f.id); if (!rec) continue; plan = khPlanFor(f.id, sheetsFromRecord(rec)); }
-    for (const it of plan.adds) if (it.party && it.party.id === pid) out.push({ title: f.title || 'Untitled', it });
-  }
-  return out;
-}

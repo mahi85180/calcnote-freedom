@@ -2,6 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://*.googleapis.com https://api.github.com https://*.github.io; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#2F5BEA">
 <meta name="mobile-web-app-capable" content="yes">
@@ -1424,7 +1425,15 @@ const saveTrash = () => Store.set('trash', state.trash);
 const folderName = id => { const f = state.folders.find(x => x.id === id); return f ? f.name : ''; };
 
 let saveTimer = null, saveChain = Promise.resolve();
-function scheduleSave() { if (state.loading) return; state.dirty = true; clearTimeout(saveTimer); saveTimer = setTimeout(() => saveNow(), 500); }
+/* what was typed in the last half second is not in the database yet: it waits in a small draft, so it is still there when the
+   phone kills the app or the battery dies in exactly that moment */
+const Draft = {
+  put() { const sh = state.sheets[state.sheetIdx]; if (!state.fileId || !sh || ED.value.length > 150000) return; try { localStorage.setItem('cnf_draft', JSON.stringify({ id: state.fileId, sid: sh.id, v: ED.value, at: Date.now() })); } catch (e) {} },
+  done(id, at) { try { const d = JSON.parse(localStorage.getItem('cnf_draft') || 'null'); if (d && d.id === id && d.at <= at) localStorage.removeItem('cnf_draft'); } catch (e) {} },
+  /* opening a note: is there something newer in the draft? */
+  take(rec) { try { const d = JSON.parse(localStorage.getItem('cnf_draft') || 'null'); if (!d || d.id !== rec.id || d.at <= (Date.parse(rec.updatedAt) || 0)) return false; const sh = state.sheets.find(s => s.id === d.sid); if (!sh || sh.text === d.v) return false; sh.text = d.v; return true; } catch (e) { return false; } }
+};
+function scheduleSave() { if (state.loading) return; state.dirty = true; Draft.put(); clearTimeout(saveTimer); saveTimer = setTimeout(() => saveNow(), 500); }
 function saveNow(showToast = false) {
   clearTimeout(saveTimer); saveTimer = null;
   if (!state.fileId) return saveChain;
@@ -1436,12 +1445,12 @@ function saveNow(showToast = false) {
   const totalText = multi ? fmtNum(grandTotal()) : (state.calc && !state.calc.totalError ? totalString() : '');
   const lineCount = state.sheets.reduce((a, sh) => a + sh.text.split('\n').filter(t => t.trim()).length, 0);
   const labels = [...new Set([...currentLabels(), ...(state.labelIndex[id] || [])])].slice(0, 400);
-  state.dirty = false;
+  state.dirty = false; const typed = Date.now();
   saveChain = saveChain.then(async () => {
     const existing = (await Store.get(id)) || {};
     const m = state.files.find(f => f.id === id);
     const rec = { id, title, folder, pinned: m ? m.pinned : false, rows: sheetsSnap[0].rows, totalSettings: sheetsSnap[0].totalSettings, sheets: sheetsSnap, activeSheet, createdAt: existing.createdAt || now, updatedAt: now, own: existing.own, ownName: existing.ownName };
-    await Store.set(id, rec);
+    await Store.set(id, rec); Draft.done(id, typed);
     if (m) { m.updatedAt = now; m.title = title; m.folder = folder; m.lines = lineCount; m.totalText = totalText; m.tabs = sheetsSnap.length; }
     state.labelIndex[id] = labels; state.labelIndexVer = (state.labelIndexVer || 0) + 1; Store.set('labelIndex', state.labelIndex);
     await saveFileList();
@@ -1463,10 +1472,10 @@ async function openFileNow(id) {
   if (!rec) { state.files = state.files.filter(f => f.id !== id); await saveFileList(); return false; }
   state.loading = true; state.fileId = id; state.folder = rec.folder || (state.files.find(f => f.id === id) || {}).folder || '';
   setTitle(String(rec.title || '').replace(/^Untitled( note)?$/i, ''));
-  state.sheets = sheetsFromRecord(rec);
+  state.sheets = sheetsFromRecord(rec); const saved = Draft.take(rec);
   if (document.activeElement === ED) ED.blur();
   showSheet(Math.min(Math.max(0, rec.activeSheet | 0), state.sheets.length - 1));
-  state.loading = false; state.dirty = false;
+  state.loading = false; state.dirty = false; if (saved) scheduleSave();
   Store.set('lastFileId', id); renderFileList();
   if (document.body.classList.contains('kp-open')) ED.focus({ preventScroll: true });
   return true;
@@ -2537,8 +2546,8 @@ const Lock = {
     } finally { this.unlocking = false; }
   },
   async setup() {
-    const a = await this.ask('Choose a PIN (4–8 digits)', { allowForgot: false }); this.entry = ''; this.dots();
-    const b = await this.ask('Enter the same PIN again', { allowForgot: false }); this.close();
+    const a = await this.ask('Naya PIN chunein (4–8 ank), phir ✓', { allowForgot: false }); this.entry = ''; this.dots();
+    const b = await this.ask('Wahi PIN dobara, phir ✓', { allowForgot: false }); this.close();
     if (a !== b) { toast('PINs did not match – lock not enabled'); return false; }
     settings.pinSalt = pinSalt(); settings.pinHash = await pinHash(a, settings.pinSalt); settings.pinLen = a.length; settings.lock = true; if (settings.lockBio === undefined || settings.lockBio === '') settings.lockBio = await Guard.can(); persistSettings(); this.good(); toast('App lock enabled 🔒'); return true;
   },
@@ -2945,7 +2954,7 @@ async function init() {
   Updater.auto();
   setTimeout(() => { khAutoBackup(); Cloud.auto(6); KhSnap.daily().catch(e => console.error(e)); }, 8000);
   SendQ.start();
-  if (teamOn()) { teamApplyLocalRole(); setTimeout(() => teamConnect(), 600); }
+  if (teamOn()) { teamApplyLocalRole(); staffLockCheck(); setTimeout(() => teamConnect(), 600); }
   setTimeout(() => { try { welcomeRestore(); } catch (e) {} }, 1500);
   window.__cnfReady = true;
 }
