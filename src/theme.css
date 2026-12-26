@@ -158,7 +158,7 @@ html[data-theme="dark"] .slider,html[data-theme="black"] .slider{background:#3A4
 .w-t{color:var(--text-3)}
 
 /* lock screen, share preview */
-.lock{background:linear-gradient(160deg,var(--primary),var(--strong))}
+.lock{background:var(--primary) linear-gradient(160deg,var(--primary),var(--strong))}
 .share-btn{border-radius:12px}
 
 /* ===== khata book ===== */

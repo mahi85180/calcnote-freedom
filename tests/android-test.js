@@ -12,34 +12,40 @@ const start = () => adb(`shell am start -W -n ${PKG}/.MainActivity`);
 let ws, seq = 0; const waiting = new Map();
 async function connect() {                                          // a new socket after every start of the app
   if (ws) { try { ws.close(); } catch (e) {} } let last;
-  for (let i = 0; i < 40; i++) {
+  for (let i = 0; i < 14; i++) {
     try {
       const pid = adb(`shell pidof ${PKG}`).trim().split(' ')[0]; if (!/^\d+$/.test(pid)) throw new Error('no pid'); adb('forward --remove-all'); adb(`forward tcp:9333 localabstract:webview_devtools_remote_${pid}`);
       const list = await (await fetch('http://127.0.0.1:9333/json')).json(); const pg = list.find(x => x.type === 'page' && /localhost/.test(x.url)); if (!pg) throw new Error('no page');
       ws = new WebSocket(pg.webSocketDebuggerUrl); await new Promise((res, rej) => { ws.onopen = res; ws.onerror = () => rej(new Error('ws')); });
       ws.onmessage = m => { const d = JSON.parse(m.data); const w = waiting.get(d.id); if (w) { waiting.delete(d.id); w(d); } };
-      for (let k = 0; k < 60; k++) { if (await ev(() => !!window.__cnfReady).catch(() => false)) return true; await wait(500); }
-      throw new Error('app not ready');
+      for (let k = 0; k < 40; k++) { if (await ev(() => !!window.__cnfReady, null, 8000).catch(() => false)) return true; await wait(500); }
+      throw new Error('app not ready ' + JSON.stringify(await ev(() => [window.__cnfBoot, document.readyState, document.body.innerText.slice(0, 200)], null, 8000).catch(x => x.message)));
     } catch (e) { last = e; await wait(1000); }
   }
   throw last;
 }
-function ev(fn, arg) { return new Promise((res, rej) => { const id = ++seq; const t = setTimeout(() => { waiting.delete(id); rej(new Error('timeout')); }, 90000); waiting.set(id, d => { clearTimeout(t); const r = d.result || {}; if (r.exceptionDetails) rej(new Error(((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text || '').slice(0, 400))); else res((r.result || {}).value); }); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: `(${fn})(${JSON.stringify(arg === undefined ? null : arg)})`, awaitPromise: true, returnByValue: true, userGesture: true } })); }); }
+function ev(fn, arg, ms = 90000) { return new Promise((res, rej) => { if (!ws || ws.readyState !== 1) return rej(new Error('not connected (app gone?)')); const id = ++seq; const t = setTimeout(() => { waiting.delete(id); rej(new Error('timeout')); }, ms); waiting.set(id, d => { clearTimeout(t); const r = d.result || {}; if (r.exceptionDetails) rej(new Error(((r.exceptionDetails.exception || {}).description || r.exceptionDetails.text || '').slice(0, 400))); else res((r.result || {}).value); }); ws.send(JSON.stringify({ id, method: 'Runtime.evaluate', params: { expression: `(${fn})(${JSON.stringify(arg === undefined ? null : arg)})`, awaitPromise: true, returnByValue: true, userGesture: true } })); }); }
 const until = async (fn, arg, ms = 60000) => { const end = Date.now() + ms; for (;;) { try { if (await ev(fn, arg)) return true; } catch (e) {} if (Date.now() > end) return false; await wait(700); } };
 const smsBox = () => adb('shell content query --uri content://sms --projection address:body:type').split('\n').filter(l => /address=/.test(l)).map(l => { const m = /address=(.*?), body=([\s\S]*), type=(\d+)/.exec(l); return m ? { to: m[1], body: m[2], type: m[3] } : null; }).filter(Boolean);
 (async () => {
   const api = adb('shell getprop ro.build.version.sdk').trim(); console.log(`\n[Android ${api}] old version → update`);
-  adb('shell settings put global window_animation_scale 0'); adb('shell settings put global transition_animation_scale 0'); adb('shell settings put global animator_duration_scale 0');
+  adb('shell settings put global hide_error_dialogs 1'); adb('shell settings put global window_animation_scale 0'); adb('shell settings put global transition_animation_scale 0'); adb('shell settings put global animator_duration_scale 0');
+  let typed = false;
   if (process.env.OLD_APK) {
     console.log('   ' + adb(`install -r "${process.env.OLD_APK}"`).trim().split('\n').pop()); start(); await wait(14000); shot('01-old-start'); tapText('Naya shuru karein'); await wait(1500); tapText('Baad mein'); await wait(1200);
-    const sz = /(\d+)x(\d+)/.exec(adb('shell wm size')) || [0, 1080, 2340]; adb(`shell input tap ${sz[1] >> 2} ${Math.round(sz[2] * .42)}`); await wait(2500); adb('shell input text "gopi%s512"'); adb('shell input keyevent 66'); await wait(800); adb('shell input text "suri%s34"'); await wait(3500); shot('02-old-typed'); adb('shell input keyevent 3'); await wait(3000); adb(`shell am force-stop ${PKG}`);
+    const sz = /(\d+)x(\d+)/.exec(adb('shell wm size')) || [0, 1080, 2340]; for (let i = 0; i < 4 && !/gopi 512[\s\S]*suri 34|gopi 512&#10;suri 34/.test(dump()); i++) { if (i) { adb('shell input keyevent 4'); await wait(1500); tapText('Baad mein'); await wait(1500); } adb(`shell input tap ${sz[1] >> 2} ${Math.round(sz[2] * .42)}`); await wait(2500); adb('shell input text "gopi%s512"'); adb('shell input keyevent 66'); await wait(800); adb('shell input text "suri%s34"'); await wait(3500); } typed = /gopi 512/.test(dump()); shot('02-old-typed'); adb('shell input keyevent 3'); await wait(3000); adb(`shell am force-stop ${PKG}`);
   }
   const ins = adb(`install -r "${process.env.NEW_APK}"`); ok(/Success/.test(ins), 'New version installs over the old one', ins); adb(`shell pm grant ${PKG} android.permission.SEND_SMS`); adb(`shell pm grant ${PKG} android.permission.POST_NOTIFICATIONS`);
   start(); await connect(); await wait(2500); shot('03-new-start');
   const v = await ev(async () => { const out = []; for (const f of state.files) { const r = await Store.get(f.id); out.push(sheetsFromRecord(r).map(s => s.text).join('|')); } return { ver: APP.version, native: Native.on, notes: out, trouble: !!document.querySelector('#trouble'), kind: await Store.kind() }; }); console.log('   ', JSON.stringify(v));
-  if (process.env.OLD_APK) ok(v.notes.join('\n').includes('gopi 512') && v.notes.join('\n').includes('suri 34'), 'Notes of the old version are still there', v); ok(v.native && !v.trouble && v.kind === 'IndexedDB', 'App runs natively, storage fine', v);
+  if (typed) ok(v.notes.join('\n').includes('gopi 512') && v.notes.join('\n').includes('suri 34'), 'Notes of the old version are still there', v); else console.log('   (nothing could be typed into the old version on this phone)'); ok(v.native && !v.trouble && v.kind === 'IndexedDB', 'App runs natively, storage fine', v);
   await ev(() => { Sheet.onClose = null; if (Sheet.isOpen) Sheet.close(); LS.set('cnf_welcome', '1'); });
-  const step = async (n, f) => { try { await f(); } catch (e) { ok(false, n + ' – stopped', String(e && e.message)); shot('err-' + n.replace(/\W+/g, '_')); } };
+  const step = async (n, f) => {
+    try { await f(); } catch (e) {
+      const f1 = 'err-' + n.replace(/\W+/g, '_'), pid = adb(`shell pidof ${PKG}`).trim(), L = adb('logcat -d -v time').split('\n'); ok(false, n + ' – stopped', [String(e && e.message), 'pid ' + (pid || 'none')]); shot(f1); fs.writeFileSync(path.join(OUT, f1 + '.txt'), L.slice(-3000).join('\n'));
+      console.log(L.filter(l => /FATAL|has died|lowmemorykiller|am_crash|am_kill|Fatal signal|tombstone|backtrace|#0\d|Abort message|WIN DEATH|Force finishing/i.test(l)).slice(-25).map(l => '      ' + l.slice(0, 260)).join('\n')); try { start(); await connect(); } catch (x) { console.log('      does not come back: ' + x.message); }
+    }
+  };
   console.log('\n[Android] own protections');
   await step('protections', async () => {
   const g = await ev(async () => { const p = Native.p('Guard'); const i = await p.info(); settings.secureScreen = true; Guard.last = null; Guard.secure(); return i; }); ok(typeof g.secure === 'boolean', 'Guard plugin answers', g); await wait(1200); const win = () => (adb('shell dumpsys window windows').split(/\n\s*Window #/).find(x => x.includes(PKG + '/') && /mAttrs/.test(x)) || ''); const w1 = win(); ok(/\bfl=[^\n]*\bSECURE\b|FLAG_SECURE/.test(w1), 'Screenshots are blocked when switched on', (/fl=[^\n]*/.exec(w1) || [w1.slice(0, 300)])[0]); shot('04-secure'); await ev(() => { settings.secureScreen = false; Guard.secure(); }); await wait(800); ok(!/\bfl=[^\n]*\bSECURE\b/.test(win()), '… and allowed again when switched off');
@@ -79,7 +85,7 @@ const smsBox = () => adb('shell content query --uri content://sms --projection a
   await ev(() => { if (Sheet.isOpen) { Sheet.onClose = null; Sheet.close(); } const p = KH.data.parties.find(x => /^Grahak/.test(x.name)); khSendJobs([{ party: p, ch: 'sms', text: 'Paanchva ' + p.name, ids: [], edited: true }], 'Test 5', true); return true; });
   await wait(3500); shot('14-ask'); const no = tapId('permission_deny_button'); const help = await until(() => !!document.querySelector('#khPermGo'), null, 10000); await wait(600); shot('15-help'); ok(no && help, 'SMS permission refused → the app shows how to switch it on', [no, help]);
   await ev(() => { document.querySelector('#khPermGo').click(); return true; }); await wait(3500); shot('16-settings'); const top = (/(top|m)ResumedActivity[^\n]*/.exec(adb('shell dumpsys activity activities')) || [''])[0]; adb(`shell pm grant ${PKG} android.permission.SEND_SMS`); adb('shell input keyevent 4'); await wait(1500);
-  const went = await until(() => { const x = SendQ.items[SendQ.items.length - 1]; return x.ch === 'sms' && x.auto && ['sent', 'done'].includes(x.st); }, null, 30000); ok(/settings/i.test(top) && went && smsBox().filter(x => /Paanchva/.test(x.body)).length === 1, 'Allowed in the phone settings → back in the app the message goes by itself', [top, went]);
+  const went = await until(() => { const x = SendQ.items[SendQ.items.length - 1]; return x.ch === 'sms' && x.auto && ['sent', 'done'].includes(x.st); }, null, 30000); shot('17-back'); const dg = went ? 0 : await ev(async () => [document.visibilityState, await khPlugin().apps(), (document.querySelector('.sheet.open') || {}).textContent, SendQ.items.slice(-2).map(x => [x.ch, x.auto, x.st, x.why, x.text])], null, 9000).catch(e => String(e.message)); if (dg) console.log('      ' + JSON.stringify(dg)); ok(/settings/i.test(top) && went && smsBox().filter(x => /Paanchva/.test(x.body)).length === 1, 'Allowed in the phone settings → back in the app the message goes by itself', [top, went]);
   });
 
   console.log('\n[Android] update file is checked');

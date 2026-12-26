@@ -854,7 +854,7 @@ html[data-theme="dark"] .slider,html[data-theme="black"] .slider{background:#3A4
 .w-t{color:var(--text-3)}
 
 /* lock screen, share preview */
-.lock{background:linear-gradient(160deg,var(--primary),var(--strong))}
+.lock{background:var(--primary) linear-gradient(160deg,var(--primary),var(--strong))}
 .share-btn{border-radius:12px}
 
 /* ===== khata book ===== */
@@ -3561,7 +3561,14 @@ const Native = {
   },
   async shareText(title, text) { const sh = this.p('Share'); if (!sh) return false; await sh.share({ title, text, dialogTitle: title }); return true; },
   haptic() { const h = this.p('Haptics'); if (!h) return false; try { h.impact({ style: 'LIGHT' }).catch(() => {}); } catch (e) {} return true; },
-  bars() { const sb = this.p('SystemBars'); if (sb) { try { sb.setStyle({ style: 'DARK' }).catch(() => {}); } catch (e) {} } }
+  /* the phone's own bars (clock on top, buttons at the bottom) take the colour of the screen next to them, with icons that can be read on it */
+  bars(ms = 60) { if (!this.on) return; clearTimeout(this.barT); this.barT = setTimeout(() => { try { this.barsNow(); } catch (e) { console.error(e); } }, ms); },
+  barsNow() {
+    const p = this.p('Guard'); if (!p || !p.bars || !document.elementsFromPoint) return;
+    const at = y => { for (const e of document.elementsFromPoint(innerWidth >> 1, y)) { const c = getComputedStyle(e).backgroundColor; let k = 1, m = /^rgba?\(([\d.]+)[, ]+([\d.]+)[, ]+([\d.]+)(?:[ ,/]+([\d.]+))?\)/.exec(c); if (!m) { m = /^color\(srgb ([\d.]+) ([\d.]+) ([\d.]+)(?: \/ ([\d.]+))?\)/.exec(c); k = 255; } if (m && (m[4] === undefined || +m[4] > .97)) return [1, 2, 3].map(i => Math.min(255, Math.round(+m[i] * k))); } return null; };
+    const a = at(1), b = at(innerHeight - 2); if (!a || !b) return; const hex = c => '#' + c.map(x => x.toString(16).padStart(2, '0')).join(''), light = c => c[0] * .299 + c[1] * .587 + c[2] * .114 > 150;
+    const o = { top: hex(a), bottom: hex(b), darkTop: light(a), darkBottom: light(b) }, k = JSON.stringify(o); if (k === this.barK) return; this.barK = k; const r = p.bars(o); if (r && r.catch) r.catch(() => { this.barK = ''; });
+  }
 };
 
 /* ---------------- Storage: IndexedDB (same DB as older versions → old notes still load) ----------------
@@ -10385,6 +10392,7 @@ async function init() {
   SendQ.start();
   if (teamOn()) { teamApplyLocalRole(); staffLockCheck(); setTimeout(() => teamConnect(), 600); }
   setTimeout(() => { try { welcomeRestore(); } catch (e) {} }, 1500); setTimeout(() => { try { khNews(); } catch (e) { console.error(e); } }, 3500);
+  if (Native.on && window.MutationObserver) { const ob = new MutationObserver(() => Native.bars(330)), on = { attributes: true, attributeFilter: ['class', 'data-theme'], childList: true }; ob.observe($('#pages'), Object.assign({ subtree: true }, on)); ob.observe($('#lock'), on); ob.observe(document.documentElement, on); Native.bars(50); }
   window.__cnfReady = true;
 }
 init().catch(err => { if (!init.loaded || (err && err.code === 'STORE')) storageTrouble(err); else { console.error(err); toast('Something went wrong while starting'); } });
