@@ -40,8 +40,7 @@
         <!-- the send list: works in the background with a notification; the phone network answers to the receiver -->
         <service android:name=".SendService" android:exported="false" android:foregroundServiceType="dataSync" />
         <receiver android:name=".SmsStatusReceiver" android:exported="false" />
-        <!-- The emoji helper of AndroidX asks Google Play services for a font.  Android then closes this app whenever Play services
-             restart (they do that when they update themselves) – also in the middle of sending.  The page draws emoji itself: not needed. -->
+        <!-- AndroidX' emoji helper would ask Google Play services for a font at every start; the page draws emoji itself -->
         <provider
             android:name="androidx.startup.InitializationProvider"
             android:authorities="${applicationId}.androidx-startup"
