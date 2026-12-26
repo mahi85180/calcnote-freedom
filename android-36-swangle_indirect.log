@@ -1,0 +1,52 @@
+
+[Android 36] old version → update
+   Success
+  ✓ New version installs over the old one
+    {"ver":"5.0.0","native":true,"notes":["26 Dec 2026, Sat\ngopi 512\nsuri 34"],"trouble":false,"kind":"IndexedDB"}
+  ✓ Notes of the old version are still there
+  ✓ App runs natively, storage fine
+
+[Android] own protections
+  ✓ Guard plugin answers
+  ✓ Screenshots are blocked when switched on
+  ✓ … and allowed again when switched off
+  ✓ Switched on and off 16 times: the app stays up
+  ✓ WhatsApp token goes into the phone’s key store and can be wiped
+  ✓ Meta’s server is reached (and refuses the test token)
+
+[Android] one tap → many SMS, by itself, also in the background
+  ✓ A notification shows the progress
+  ✓ 12 SMS gone, the app was in the background (42 s)
+  ✓ Exactly one SMS per customer in the phone’s own SMS list
+    e.g. 9800000022: Grahak M ji, Kul baaki Rs1,200. Kripya jaldi jama karein. -Test Dukaan
+  ✓ Every entry is marked "msg ✓" once
+
+[Android] app killed in the middle of sending
+  ✓ Killed after 3 of 8
+  ✓ After opening the app the rest goes out – nobody gets it twice, a doubtful one is shown to the person
+  ✓ Stop button works (2 of 12 sent)
+  ✓ Stopped ones stay stopped while a new list goes out; an old text never follows a newer one
+  ✓ The rest can be dropped
+  ✓ Official WhatsApp with a dead token: the list stops with the reason, the message is not lost
+  ✓ SMS permission refused → the app shows how to switch it on
+  ✓ Allowed in the phone settings → back in the app the message goes by itself
+
+[Android] update file is checked
+  ✓ Wrong checksum and other servers are refused, the real file is accepted
+
+[Android] screens
+  ✓ No crash in the log
+    I/AndroidRuntime( 1114): VM exiting with result code 0, cleanup skipped.
+    D/AndroidRuntime( 3790): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+    I/AndroidRuntime( 3790): Using default boot image
+    I/AndroidRuntime( 3790): Leaving lock profiling enabled
+    D/AndroidRuntime( 3790): Calling main entry com.android.commands.uiautomator.Launcher
+    D/AndroidRuntime( 3790): Shutting down VM
+    D/AndroidRuntime( 4117): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+    I/AndroidRuntime( 4117): Using default boot image
+    I/AndroidRuntime( 4117): Leaving lock profiling enabled
+    D/AndroidRuntime( 4117): Calling main entry com.android.commands.uiautomator.Launcher
+    D/AndroidRuntime( 4117): Shutting down VM
+    D/AndroidRuntime( 4291): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+
+ANDROID 36 PASS 23  FAIL 0

@@ -1,0 +1,52 @@
+
+[Android 29] old version → update
+  ✓ New version installs over the old one
+    {"ver":"5.0.0","native":true,"notes":["26 Dec 2026, Sat\n"],"trouble":false,"kind":"IndexedDB"}
+   (nothing could be typed into the old version on this phone)
+  ✓ App runs natively, storage fine
+
+[Android] own protections
+  ✓ Guard plugin answers
+  ✓ Screenshots are blocked when switched on
+  ✓ … and allowed again when switched off
+  ✓ Switched on and off 16 times: the app stays up
+  ✓ WhatsApp token goes into the phone’s key store and can be wiped
+  ✓ Meta’s server is reached (and refuses the test token)
+
+[Android] one tap → many SMS, by itself, also in the background
+  ✓ A notification shows the progress
+  ✓ 12 SMS gone, the app was in the background (44 s)
+  ✓ Exactly one SMS per customer in the phone’s own SMS list
+    e.g. 9800000022: Grahak M ji, Kul baaki Rs1,200. Kripya jaldi jama karein. -Test Dukaan
+  ✓ Every entry is marked "msg ✓" once
+
+[Android] app killed in the middle of sending
+  ✓ Killed after 2 of 8
+  ✓ After opening the app the rest goes out – nobody gets it twice, a doubtful one is shown to the person
+  ✓ Stop button works (2 of 12 sent)
+  ✓ Stopped ones stay stopped while a new list goes out; an old text never follows a newer one
+  ✓ The rest can be dropped
+  ✓ Official WhatsApp with a dead token: the list stops with the reason, the message is not lost
+  ✓ SMS permission refused → the app shows how to switch it on
+      ["visible",{"wa":false,"biz":false,"sms":true,"smsPermission":true},"Test 5Sab nipat gaya.0/1 apne aap gaye · 1 fail✉️Grahak BSMS · 9800000011 · Nahi gaya – balance / SMS pack ya number dekhein✗ FailDobaraBand karein↻ Fail wale dobara (1)",[["wa",1,"skip","",null],["sms",1,"fail","Nahi gaya – balance / SMS pack ya number dekhein","Paanchva Grahak B"]]]
+  ✗ Allowed in the phone settings → back in the app the message goes by itself  → ["mResumedActivity: ActivityRecord{1a9c55b u0 com.android.settings/.applications.InstalledAppDetails t6}",false]
+
+[Android] update file is checked
+  ✓ Wrong checksum and other servers are refused, the real file is accepted
+
+[Android] screens
+  ✓ No crash in the log
+    D/AndroidRuntime( 1707): >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+    D/AndroidRuntime( 1708): >>>>>> START com.android.internal.os.ZygoteInit uid 0 <<<<<<
+    I/AndroidRuntime( 1707): Using default boot image
+    I/AndroidRuntime( 1707): Leaving lock profiling enabled
+    I/AndroidRuntime( 1708): Using default boot image
+    I/AndroidRuntime( 1708): Leaving lock profiling enabled
+    I/AndroidRuntime( 2255): VM exiting with result code 0, cleanup skipped.
+    I/AndroidRuntime( 2268): VM exiting with result code 0, cleanup skipped.
+    D/AndroidRuntime( 2789): >>>>>> START com.android.internal.os.RuntimeInit uid 2000 <<<<<<
+    I/AndroidRuntime( 2789): Using default boot image
+    I/AndroidRuntime( 2789): Leaving lock profiling enabled
+    D/AndroidRuntime( 2789): Calling main entry com.android.commands.input.Input
+
+ANDROID 29 PASS 21  FAIL 1

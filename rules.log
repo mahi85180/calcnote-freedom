@@ -1,0 +1,106 @@
+[36m[1mi  emulators:[22m[39m Starting emulators: firestore
+[36m[1mi  emulators:[22m[39m Detected demo project ID "demo-calcnote", emulated services will use a demo configuration and attempts to access non-emulated services for this project will fail.
+[33m[1m⚠ [22m[39m It appears you are running in a CI environment. You can avoid downloading the Firestore Emulator repeatedly by caching the /home/runner/.cache/firebase/emulators directory.
+[36m[1mi  firestore:[22m[39m downloading cloud-firestore-emulator-v1.23.0.jar...
+
+[36m[1mi  firestore:[22m[39m Firestore Emulator logging to [1mfirestore-debug.log[22m
+[32m[1m✔  firestore:[22m[39m Firestore Emulator was started in standard edition.
+[32m[1m✔  firestore:[22m[39m Firestore Emulator UI websocket is running on 9150.
+[36m[1mi [22m[39m Running script: [1mnode tests/rules-test.js[22m
+
+Shop and owner
+  ✓ nobody signed out can make a shop
+  ✓ a shop cannot be made in someone else’s name
+  ✓ owner makes the shop
+  ✓ a stranger cannot make himself owner
+  ✓ the creator becomes the first owner
+  ✓ the creator field cannot be changed
+  ✓ a stranger cannot read the shop
+
+Codes: one code = one phone
+  ✓ a stranger cannot make a code
+  ✓ codes cannot be listed
+  ✓ joining without using up the code is refused
+  ✓ joining with a bigger role is refused
+  ✓ joining with more permissions is refused
+  ✓ Ramu joins with the code
+  ✓ the same code does not work on a second phone
+  ✓ an expired code is refused
+  ✓ Subhash joins (khata switched off)
+
+What a worker may change about himself
+  ✓ last seen / version
+  ✓ own permissions
+  ✓ own role
+  ✓ another worker
+  ✓ read another worker’s record
+  ✓ list the team
+  ✓ owner lists the team
+  ✓ owner changes a worker’s permissions
+
+Khata
+  ✓ owner writes the khata
+  ✓ owner writes entries
+  ✓ owner writes the names
+  ✓ Ramu (khata on) reads all of it
+  ✓ Ramu cannot write an entry
+  ✓ Ramu cannot delete the khata
+  ✓ Subhash (khata off) reads the names
+  ✓ … and, while old phones are still around, kh/meta
+  ✓ … but no entries
+  ✓ all phones on 5.0: Subhash cannot read kh/meta (numbers, opening balances)
+  ✓ all phones on 5.0: names still readable
+  ✓ all phones on 5.0: Ramu still reads the khata
+  ✓ balances switched off → entries refused by the server too
+  ✓ no permission stored = default (visible)
+  ✓ a stranger reads nothing
+
+Notes
+  ✓ Ramu writes his note
+  ✓ Ramu cannot write a note as Subhash
+  ✓ Subhash cannot read Ramu’s note
+  ✓ Subhash cannot change it
+  ✓ Ramu cannot give it away
+  ✓ Ramu lists his own
+  ✓ Ramu cannot list all
+  ✓ owner lists all
+
+Worker page, cash, activity
+  ✓ Ramu writes his own work page
+  ✓ Ramu cannot write Subhash’s
+  ✓ Subhash cannot read Ramu’s
+  ✓ owner reads it
+  ✓ owner notes cash handed over
+  ✓ Ramu sees his own
+  ✓ Ramu cannot change it
+  ✓ Subhash cannot see Ramu’s cash
+  ✓ Ramu adds to the activity list
+  ✓ Ramu cannot add in another name
+  ✓ Ramu cannot change what he did
+  ✓ Ramu cannot delete it
+  ✓ Ramu cannot read the list
+  ✓ owner reads the newest
+
+Customer page
+  ✓ owner puts a statement online
+  ✓ a short id is refused
+  ✓ Ramu cannot write one
+  ✓ a stranger cannot write one
+  ✓ a stranger cannot change it (wrong UPI id!)
+  ✓ the customer opens it without any login
+  ✓ statements cannot be listed
+
+Removed phone
+  ✓ owner removes Ramu
+  ✓ Ramu reads no khata any more
+  ✓ Ramu writes no note any more
+  ✓ Ramu cannot switch himself on again
+  ✓ with a new code from the owner he can come back
+  ✓ … and works again
+
+RULES PASS 74  FAIL 0
+[32m[1m✔ [22m[39m Script exited successfully (code 0)
+[36m[1mi  emulators:[22m[39m Shutting down emulators.
+[36m[1mi  firestore:[22m[39m Stopping Firestore Emulator
+[36m[1mi  hub:[22m[39m Stopping emulator hub
+[36m[1mi  logging:[22m[39m Stopping Logging Emulator

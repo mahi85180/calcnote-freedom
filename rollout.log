@@ -1,0 +1,58 @@
+[36m[1mi  emulators:[22m[39m Starting emulators: auth, firestore
+[36m[1mi  emulators:[22m[39m Detected demo project ID "demo-calcnote", emulated services will use a demo configuration and attempts to access non-emulated services for this project will fail.
+[36m[1mi  firestore:[22m[39m Firestore Emulator logging to [1mfirestore-debug.log[22m
+[32m[1m✔  firestore:[22m[39m Firestore Emulator was started in standard edition.
+[32m[1m✔  firestore:[22m[39m Firestore Emulator UI websocket is running on 9150.
+[36m[1mi [22m[39m Running script: [1mnode tests/rollout-test.js[22m
+
+[Rollout] yesterday: all phones on the last release, old server rules
+   version 4.5.0
+  ✓ Old app: team made
+  ✓ Old app: second owner phone and worker joined
+  ✓ Everybody has the khata
+  ✓ Worker’s note reaches the owner
+
+[Rollout] the new server rules go online, no phone is updated yet
+  ✓ Old worker phone still writes
+  ✓ … also a new note
+  ✓ Old phones connect again after a restart
+  ✓ Old owner publishes → old worker and second phone see it
+  ✓ Second owner phone writes → first one has it
+  ✓ Old owner changes a permission → works
+
+[Rollout] a new worker installs the app today (= new version) while the owner is still on the old one
+  ✓ New app joins with a code from the old app
+  ✓ … and sees the khata
+  ✓ His note reaches the old owner app
+
+[Rollout] owner phone gets the new app
+  ✓ All data is there
+  ✓ Nothing hangs
+  ✓ New owner publishes → old worker, old owner phone and new worker see it
+  ✓ Old worker writes → new owner has it
+  ✓ Old owner phone changes an entry → new owner phone has it
+  ✓ Strict mode waits for the old phones
+  ✓ The customer’s live page is online
+
+[Rollout] worker and second owner phone get the new app
+  ✓ Worker phone fine
+  ✓ Worker writes → owner has it
+  ✓ Second owner phone fine
+  ✓ All new → strict mode comes by itself
+  ✓ Worker still sees the khata in strict mode
+  ✓ Publishing in strict mode reaches everybody
+  ✓ All four phones have exactly the same khata
+  ✓ Removed worker is out
+  ✓ No JS errors on O
+  ✓ No JS errors on Q
+  ✓ No JS errors on W
+  ✓ No JS errors on N
+  ✓ No phone was refused anything
+
+ROLLOUT PASS 33  FAIL 0
+[32m[1m✔ [22m[39m Script exited successfully (code 0)
+[36m[1mi  emulators:[22m[39m Shutting down emulators.
+[36m[1mi  firestore:[22m[39m Stopping Firestore Emulator
+[36m[1mi  auth:[22m[39m Stopping Authentication Emulator
+[36m[1mi  hub:[22m[39m Stopping emulator hub
+[36m[1mi  logging:[22m[39m Stopping Logging Emulator

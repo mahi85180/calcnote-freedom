@@ -1,0 +1,248 @@
+
+> calcnote-freedom@5.0.0 test
+> node tests/test.js && node tests/team-test.js && node tests/sync-test.js && node tests/features-test.js
+
+   tab switch 2.5ms avg, 28 tabs added in 3454ms
+   khata 1000 lines render: on 7.9ms, off 3.7ms
+
+PASS 299  FAIL 0
+
+[Team] owner creates the team with existing data
+  ✓ Team created, owner phone in sync
+  ✓ Notes, parties and entries uploaded
+
+[Team] two workers, each with his own notes
+  ✓ Code made: DMBV-T2NX
+  ✓ Ramu joined
+  ✓ Ramu does NOT get the owner’s notes (and his own old note is kept aside)
+  ✓ Ramu gets the customer names (for suggestions)
+  ✓ Ramu sees the khata (customers, balances) for collection
+  ✓ Ramu: can see + write a collection, cannot publish / edit / add customers
+  ✓ Subhash joined
+  ✓ Owner sees two separate groups: Ramu’s notes and Subhash’s notes
+  ✓ Sidebar shows "Ramu ke notes" and "Subhash ke notes"
+  ✓ Ramu and Subhash never see each other’s notes
+  ✓ Workers never write to the khata
+
+[Team] owner publishes everything in one list, same customer added up
+  ✓ Gopi card: Ramu’s ₹30 and Subhash’s ₹50 together, total ₹80
+  ✓ Published: Gopi 100+30+50 = 180, Suri 50+20 = 70
+  ✓ Each entry remembers who wrote it
+  ✓ Nothing left to publish
+
+[Team] collection: worker taps "Mile" on a customer → his Vasooli note → owner publishes
+  ✓ Worker’s collection does NOT change the khata by itself
+  ✓ It is written in his "Vasooli" note
+  ✓ His customer page shows it as "waiting for owner"
+  ✓ Owner gets Ramu’s Vasooli note under Ramu
+  ✓ Owner’s publish list: Gopi Jama ₹500 by Ramu
+  ✓ Published by owner: Gopi 180 − 500
+  ✓ Worker sees the new balance
+  ✓ Owner turns off khata for Ramu → entries gone from his phone
+  ✓ …and back on → khata comes back
+
+[Team] worker clears his note and writes a new one
+  ✓ Owner allows Ramu to change old lines
+  ✓ Owner gets Ramu’s new note
+  ✓ Only the new ₹10 is offered (old ₹30 and ₹20 are not changed or removed)
+  ✓ Gopi −320+10, Suri 70 – nothing lost
+
+[Team] permissions change live
+  ✓ Worker permission screen has no khata switches (workers only write notes)
+  ✓ Owner turns off "new note" for Ramu → applied at once
+
+[Team] offline work, then sync
+  ✓ Offline: Ramu keeps writing, owner not updated yet
+  ✓ Back online → reaches the owner
+
+[Team] owner and worker change the same note at the same time
+  ✓ Both lines kept on both phones
+
+[Team] older shop: notes without an owner get one, old copies leave worker phones
+  ✓ Owner phone gives old notes an owner (by who wrote them)
+  ✓ Ramu’s phone drops the owner’s old note, keeps his own
+
+[Team] owner’s second phone and removing a worker
+  ✓ Owner’s second phone joins
+  ✓ Second owner phone sees everything
+  ✓ A used code cannot be used again
+  ✓ Removed worker: shop notes gone, his own note back
+  ✓ Quiet when nothing changes (no sync ping-pong)
+  ✓ No JS errors on owner
+  ✓ No JS errors on ramu
+  ✓ No JS errors on subhash
+  ✓ No JS errors on owner2
+
+TEAM PASS 46  FAIL 0
+
+[Sync] two owner phones
+  ✓ Team made
+  ✓ Second owner phone joined
+  ✓ It has the notes and the khata
+  ✓ Shop name and UPI come along to the second owner phone
+  ✓ Changing the UPI on one owner phone changes it on the other
+  ✓ Calm again
+  ✓ Both publish the same line at once → ₹500 once, not ₹1,000
+
+[Sync] same entry / customer changed on two phones without internet
+  ✓ The later change of the amount counts (700), also when the older one is sent last
+  ✓ Phone number from one phone, second name + note from the other: nothing lost
+
+[Sync] khata deleted on one phone, new entry for it on the other
+  ✓ The ₹90 keep their khata on both phones
+
+[Sync] typing while the other phone sends the same note
+  ✓ All 18 lines are on both phones, each once
+
+[Sync] app closed without internet
+  ✓ A note written before closing the app reaches the other phone after the next start
+  ✓ … and the khata change too
+
+[Sync] one note is refused by the server
+  ✓ Everything else is still sent
+  ✓ The phone says which note is stuck
+  ✓ Accepted later → sent, warning gone
+
+[Sync] worker without khata permission
+  ✓ Ramu joins
+  ✓ He gets the names
+  ✓ Only names on his phone – no numbers, no amounts
+  ✓ The app never even asks for something it may not see
+  ✓ Owner allows the khata → it comes
+  ✓ Taken away again → erased from the phone, not just hidden
+  ✓ Still nothing refused by the server
+
+[Sync] codes
+  ✓ A code older than 48 hours does not work
+  ✓ One code on two phones at the same moment: only one gets in
+  ✓ Removed phone leaves the team
+  ✓ A line it could not send any more stays on that phone (marked), it does not vanish
+  ✓ Its cloud cache and login are cleared
+  ✓ The same phone can come back with a new code
+  ✓ Emergency owner code: 12 letters, does not run out
+  ✓ New phone + emergency code = owner again, everything there
+
+[Sync] a lot of entries in one 10-day block
+  ✓ All 1,300 reach the other phone
+  ✓ They are split into blocks of about 400
+
+[Sync] long random run: 2 owners + 1 worker, internet comes and goes
+  ✓ All phones calm at the end
+  ✓ Both owner phones have exactly the same khata
+  ✓ The worker sees exactly the same khata
+  ✓ Both owner phones have exactly the same notes
+  ✓ Every one of the 46 written lines is there exactly once
+  ✓ The server has the same
+  ✓ No line was published twice
+  ✓ Every line is in the khata
+  ✓ Same khata on both phones after the last publish
+  ✓ Nothing was refused by the server rules
+  ✓ No JS errors on A
+  ✓ No JS errors on B
+  ✓ No JS errors on W
+  ✓ No JS errors on N
+  ✓ No JS errors on N2
+  ✓ No JS errors on E
+  ✓ No JS errors on O
+  ✓ No JS errors on Q
+  ✓ No JS errors on R
+
+SYNC PASS 52  FAIL 0
+
+[1] numbers and names in a line
+  ✓ "Flat 302 Sharma 500" is ₹500 (not 302)
+  ✓ A line like 1:3000000 does not freeze the app
+  ✓ "ram kumar 500" with only a khata "Ram": asked, not posted
+  ✓ Two numbers in one line are pointed out
+  ✓ First tap shows what needs a look, nothing posted yet
+  ✓ Only the ticked, sure line is in the khata
+  ✓ A note with an open line stays on the "publish baaki" list
+  ✓ "New khata" takes the full name
+  ✓ … and the line belongs to him now
+  ✓ Nobody with a settled account is asked to pay
+
+[2] one tap → 50 customers
+  ✓ WhatsApp for 50: the app says it needs 50 taps and offers SMS
+  ✓ One tap: everybody by SMS
+  ✓ 50 SMS handed to the phone at once, each 1 SMS long, no WhatsApp opened
+  ✓ Text: name, entry, balance, UPI, shop
+  ✓ Closing the list: a small counter stays on the screen
+  ✓ Results come in: 48 sent, 2 failed
+  ✓ Each entry knows whether its message went out
+  ✓ Record: who got it, who did not
+  ✓ One tap: only the 2 failed ones again
+  ✓ The list survives a restart
+  ✓ Official WhatsApp needs the live customer page (team) – without it nothing is sent blindly
+  ✓ Official WhatsApp switched on: 10 messages go by themselves, no chat opens
+  ✓ Number without WhatsApp → the same news goes as SMS
+  ✓ Ordinary WhatsApp: the first chat opens by itself
+  ✓ Back from WhatsApp → the next chat opens by itself
+  ✓ Closed half way: "1 baaki" stays visible
+  ✓ Stopped: 5 wait for a yes, visible everywhere
+  ✓ A new list goes out, the stopped ones stay stopped; an old text never follows a newer one
+  ✓ The 3 stopped ones are still offered
+  ✓ … and go with one tap
+  ✓ A message the phone’s list does not know is shown as unsure, not sent by guess
+  ✓ No SMS permission → the way to switch it on is shown
+  ✓ Meanwhile the list is written down
+  ✓ Back from the settings with the permission → all 5 go by themselves
+  ✓ App died before the messages were on the list → it asks at the next start
+  ✓ … and sends them after a yes
+  ✓ Already on the list → no second question, nothing twice
+
+[3] vasooli, promises, limit
+  ✓ Payments settle the oldest udhaar first: Gopi owes since 20 days
+  ✓ Vasooli list: oldest first
+  ✓ Filter 15+ days
+  ✓ Promise for today → on top of the list
+  ✓ Publishing over the udhaar limit is shown
+  ✓ … and has to be confirmed
+  ✓ Day page: udhaar, cash and UPI apart
+
+[4] check-up, joining, going back
+  ✓ Check-up finds: one name twice, an entry twice, missing numbers
+  ✓ Two khate joined: balance is the sum, second name works
+  ✓ Double entry removed from the check-up
+  ✓ Copy of the khata knows what is missing
+  ✓ Lost khata is back with its entries
+  ✓ Deleted khata can be brought back later
+
+[5] nothing typed gets lost, nothing read wrong
+  ✓ App killed right after typing → the line is still there
+  ✓ Khata cannot be read → the app says so and stops
+  ✓ … and afterwards everything is still there
+  ✓ Old PIN still opens and is stored in the stronger form
+  ✓ After 5 wrong PINs: waiting time, even the right PIN has to wait
+  ✓ Update: first a backup, then the download with its checksum, then the installer
+
+[6] team: worker page, cash, receipt, short links
+  ✓ Worker joined
+  ✓ Collection → receipt for the customer is ready
+  ✓ Receipt by SMS
+  ✓ Both in today’s Vasooli note under one date
+  ✓ Owner has 2 lines to publish
+  ✓ Owner: 50 + 300 cash = 350 with Ramu, UPI not counted as cash
+  ✓ Published with cash / UPI and who
+  ✓ Cash in hand does not change by publishing
+  ✓ Handover of ₹300 → ₹50 left, the worker sees it too
+  ✓ Emergency code screen
+  ✓ SMS carries the short link and is still one SMS
+  ✓ The customer’s page is online before the SMS goes out
+  ✓ Customer page from the short link: balance, pay, "maine pay kar diya", "galti hai"
+  ✓ Closed link says so
+  ✓ Worker phone 8 days without internet: locked until it has asked the server
+  ✓ No copy of the shop’s data into the worker phone’s public folder
+  ✓ Owner sees what the worker changed and what he deleted
+  ✓ Old copies of the shop’s khata leave the worker phone; what he saved before joining stays
+  ✓ New phone + backup: khata, shop name and UPI are back
+  ✓ No PIN or token inside a backup
+  ✓ Nothing was refused by the server rules
+  ✓ No JS errors on a
+  ✓ No JS errors on b
+  ✓ No JS errors on c
+  ✓ No JS errors on d
+  ✓ No JS errors on O
+  ✓ No JS errors on W
+  ✓ No JS errors on N
+
+FEATURES PASS 84  FAIL 0
