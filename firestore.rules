@@ -1,66 +1,115 @@
 rules_version = '2';
-// CalcNote Freedom – team sync.  Only phones that joined a shop (owner, or with
-// an owner's code) can read or write that shop.  Owner-only: members, codes.
+// CalcNote Freedom – team sync.
+//  · Only phones that joined a shop with the owner's code can touch that shop.
+//  · Owner phones: everything.  Worker phones: their own notes, their own "work" page, and the khata only if the owner allows.
+//  · One code = one phone, enforced here (joining and using up the code happen in one step).
+//  · Tests: tests/rules-test.js (runs on the Firestore emulator in GitHub Actions).
 service cloud.firestore {
   match /databases/{db}/documents {
     function signed() { return request.auth != null; }
+    function me() { return request.auth.uid; }
     function memberDoc(shop) { return /databases/$(db)/documents/shops/$(shop)/members/$(request.auth.uid); }
-    function isMember(shop) { return signed() && exists(memberDoc(shop)) && get(memberDoc(shop)).data.active == true; }
-    function isOwner(shop) { return isMember(shop) && get(memberDoc(shop)).data.role == 'owner'; }
+    function mem(shop) { return get(memberDoc(shop)).data; }
+    function isMember(shop) { return signed() && exists(memberDoc(shop)) && mem(shop).active == true; }
+    function isOwner(shop) { return isMember(shop) && mem(shop).role == 'owner'; }
+    function perm(shop, key) { return mem(shop).get('perms', {}).get(key, true) == true; }
     function onlyChanged(keys) { return request.resource.data.diff(resource.data).affectedKeys().hasOnly(keys); }
+    // until every worker phone runs app 5.0 the old, wider reading of the khata stays possible (the owner's app switches it off by itself)
+    function legacy(shop) { return get(/databases/$(db)/documents/shops/$(shop)).data.get('minVer', 0) < 50; }
 
-    // a code: anyone signed in who knows it may read it (8 random letters); only the shop's owner makes / removes it;
-    // the phone that uses it may only switch it off and sign it
+    // ---- a code: whoever knows it may look at it; only the owner makes / removes it; the phone that joins uses it up
     match /invites/{code} {
       allow get: if signed();
       allow list: if false;
       allow create: if signed() && isOwner(request.resource.data.shop);
       allow delete: if signed() && isOwner(resource.data.shop);
       allow update: if signed() && (isOwner(resource.data.shop) ||
-        (resource.data.active == true && request.resource.data.active == false && request.resource.data.usedBy == request.auth.uid
-         && onlyChanged(['active', 'usedBy', 'usedAt']) && exists(/databases/$(db)/documents/shops/$(resource.data.shop)/members/$(request.auth.uid))));
+        (resource.data.active == true && request.resource.data.active == false && request.resource.data.usedBy == me()
+         && onlyChanged(['active', 'usedBy', 'usedAt'])
+         && existsAfter(/databases/$(db)/documents/shops/$(resource.data.shop)/members/$(request.auth.uid))));
     }
 
     match /shops/{shop} {
+      // a live code for this shop, with exactly the role and permissions the owner gave it, used up in the same step
+      function inviteRef() { return /databases/$(db)/documents/invites/$(request.resource.data.code); }
+      function codeOk() {
+        return request.resource.data.code is string && exists(inviteRef())
+          && get(inviteRef()).data.shop == shop
+          && get(inviteRef()).data.active == true
+          && (!('exp' in get(inviteRef()).data) || request.time.toMillis() < get(inviteRef()).data.exp)
+          && get(inviteRef()).data.role == request.resource.data.role
+          && get(inviteRef()).data.perms == request.resource.data.perms
+          && request.resource.data.active == true
+          && getAfter(inviteRef()).data.active == false
+          && getAfter(inviteRef()).data.usedBy == me();
+      }
+
       allow get: if isMember(shop);
       allow list: if false;
-      allow create: if signed() && request.resource.data.creator == request.auth.uid;
-      allow update: if isOwner(shop);
+      allow create: if signed() && request.resource.data.creator == me();
+      allow update: if isOwner(shop) && request.resource.data.creator == resource.data.creator;
       allow delete: if false;
 
       match /members/{uid} {
-        allow read: if isMember(shop) || (signed() && request.auth.uid == uid);
-        allow create: if signed() && request.auth.uid == uid && (
-          // the creator of the shop becomes its first owner
+        allow get: if isOwner(shop) || (signed() && me() == uid);
+        allow list: if isOwner(shop);
+        // the creator of the shop is its first owner; every other phone needs a code
+        allow create: if signed() && me() == uid && (
           (get(/databases/$(db)/documents/shops/$(shop)).data.creator == uid && request.resource.data.role == 'owner')
-          // or a phone with a valid code, exactly as the owner set it up
-          || (request.resource.data.code is string
-              && exists(/databases/$(db)/documents/invites/$(request.resource.data.code))
-              && get(/databases/$(db)/documents/invites/$(request.resource.data.code)).data.shop == shop
-              && get(/databases/$(db)/documents/invites/$(request.resource.data.code)).data.active == true
-              && get(/databases/$(db)/documents/invites/$(request.resource.data.code)).data.role == request.resource.data.role
-              && get(/databases/$(db)/documents/invites/$(request.resource.data.code)).data.perms == request.resource.data.perms
-              && request.resource.data.active == true));
-        allow update: if isOwner(shop) || (signed() && request.auth.uid == uid && resource.data.active == true && onlyChanged(['lastSeen', 'device']))
-                      || (signed() && request.auth.uid == uid && onlyChanged(['active']) && request.resource.data.active == false);
-        allow delete: if isOwner(shop);
+          || codeOk());
+        allow update: if isOwner(shop)
+          || (signed() && me() == uid && resource.data.active == true && onlyChanged(['lastSeen', 'device', 'ver']))
+          || (signed() && me() == uid && onlyChanged(['active', 'leftAt']) && request.resource.data.active == false)
+          || (signed() && me() == uid && resource.data.active == false && codeOk());      // a removed phone comes back only with a new code
+        allow delete: if false;
       }
       match /codes/{code} { allow read, write: if isOwner(shop); }
-      // khata: only owner phones write it; a worker reads it if the owner allows (khataView), the names (kh/meta) always
+
+      // khata: only owner phones write.  A worker reads it when the owner lets him see khata AND balances; the plain list of names always.
       match /kh/{doc} {
-        allow read: if isOwner(shop) || (isMember(shop) && (doc == 'meta' || get(memberDoc(shop)).data.get('perms', {}).get('khataView', true) == true));
+        allow read: if isOwner(shop) || (isMember(shop) && (
+          doc == 'names'
+          || (perm(shop, 'khataView') && perm(shop, 'khataBalance'))
+          || (legacy(shop) && (doc == 'meta' || perm(shop, 'khataView')))));
         allow write: if isOwner(shop);
       }
       // notes: every note belongs to the phone that wrote it ("own").  Owner phones see all; a worker only his own.
       match /notes/{doc} {
-        allow read: if isOwner(shop) || (isMember(shop) && resource.data.own == request.auth.uid);
-        allow create: if isOwner(shop) || (isMember(shop) && request.resource.data.own == request.auth.uid);
-        allow update: if isOwner(shop) || (isMember(shop) && resource.data.own == request.auth.uid && request.resource.data.own == request.auth.uid);
-        allow delete: if isOwner(shop) || (isMember(shop) && resource.data.own == request.auth.uid);
+        allow read: if isOwner(shop) || (isMember(shop) && resource.data.own == me());
+        allow create: if isOwner(shop) || (isMember(shop) && request.resource.data.own == me());
+        allow update: if isOwner(shop) || (isMember(shop) && resource.data.own == me() && request.resource.data.own == me());
+        allow delete: if isOwner(shop) || (isMember(shop) && resource.data.own == me());
+      }
+      // a worker's own page (promises he took from customers …): he writes it, the owner reads it
+      match /work/{uid} {
+        allow read: if isOwner(shop) || (isMember(shop) && uid == me());
+        allow write: if isMember(shop) && uid == me();
+      }
+      // cash a worker has handed over: the owner writes, that worker can only look
+      match /cash/{uid} {
+        allow read: if isOwner(shop) || (isMember(shop) && uid == me());
+        allow write: if isOwner(shop);
+      }
+      // what each phone did: can be added, never changed.  Only the owner reads it.
+      match /log/{id} {
+        allow read: if isOwner(shop);
+        allow create: if isMember(shop) && request.resource.data.uid == me() && request.resource.data.at is number
+          && request.resource.data.keys().hasOnly(['uid', 'who', 'at', 'ev']) && request.resource.data.ev is list && request.resource.data.ev.size() <= 100;
+        allow update: if false;
+        allow delete: if isOwner(shop);
       }
       match /app/{doc} {
-        allow read, write: if isOwner(shop) || (isMember(shop) && doc == 'ping_' + request.auth.uid);
+        allow read, write: if isOwner(shop) || (isMember(shop) && doc == 'ping_' + me());
       }
+    }
+
+    // ---- a customer's own statement page: opened with a long random id, written only by that shop's owner phones
+    match /pub/{id} {
+      allow get: if true;
+      allow list: if false;
+      allow create: if signed() && id.size() >= 10 && isOwner(request.resource.data.sh);
+      allow update: if signed() && isOwner(resource.data.sh) && request.resource.data.sh == resource.data.sh;
+      allow delete: if signed() && isOwner(resource.data.sh);
     }
   }
 }
