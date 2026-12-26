@@ -116,7 +116,7 @@ function khSmsText(p, lines, link) {
    shop's owner phones can write it.  Without a team the statement travels inside the (long) link as before. */
 const Live = {
   sent: null, timer: null,
-  can: () => typeof teamOwner === 'function' && teamOwner() && settings.khataLive !== false && (!settings.fbConfig || !!window.TeamTestAdapter),        // the page reads from the app's own server, not from a private one
+  can: () => typeof teamOwner === 'function' && teamOwner() && settings.khataLive !== false && (!settings.fbConfig || !!window.TeamTestAdapter || !!(teamConfig() || {}).emulator),        // the page reads from the app's own server, not from a private one
   on() { return this.can() && !!Team.api && !!Team.uid && Team.status !== 'err'; },
   url: id => khLinkBase() + '?s=' + id,
   async state() { return this.sent = this.sent || (await Store.get('live_sent')) || {}; },
@@ -162,16 +162,14 @@ function khJobsFor(party, text, ids, ch = khChannel(party), extra = {}) {
   if (!khHasPhone(party.phone) || ch === 'none') return [];
   return (ch === 'both' ? ['sms', 'wa'] : [ch]).map(c => Object.assign({ party, ch: c, text, ids }, extra));
 }
-const khPerm = { sheet: null };
 /* no SMS permission: Android (15+) hides it for apps that did not come from the Play Store until the person allows it once */
 function khSmsHelp(p) {
   return new Promise(resolve => {
-    let away = false, done = false; const end = v => { if (done) return; done = true; document.removeEventListener('visibilitychange', back); Sheet.onClose = null; Sheet.close(); resolve(v); };
-    const back = async () => { if (document.visibilityState !== 'visible' || !away) return; away = false; try { const i = await p.apps(); if (i.smsPermission) { toast('✓ Permission mil gayi'); end(true); } } catch (e) {} };
-    document.addEventListener('visibilitychange', back);
+    let done = false, look = null; const end = v => { if (done) return; done = true; clearInterval(look); Sheet.onClose = null; Sheet.close(); resolve(v); };
+    look = setInterval(async () => { if (done || document.visibilityState !== 'visible') return; try { const i = await p.apps(); if (i.smsPermission) { toast('✓ Permission mil gayi'); end(true); } } catch (e) {} }, 1200);       // back from the settings: it goes on by itself
     Sheet.show(el('div', { class: 'kf' }, el('h3', { text: '✉️ SMS ki permission chahiye' }), el('p', { class: 'msg', text: 'Iske bina phone khud SMS nahi bhej sakta. Ek baar permission dein – phir hamesha ek click mein sabko jaayega.' }),
       el('ol', { class: 'kf-steps' }, el('li', { text: '"Settings kholein" dabayein' }), el('li', { text: 'Upar ⋮ (teen dot) dikhe to "Allow restricted settings" dabayein' }), el('li', { text: 'Permissions → SMS → Allow' }), el('li', { text: 'Wapas is app mein aayein – message apne aap jaane lagenge' })),
-      el('div', { class: 'sheet-actions text' }, el('button', { class: 'btn cancel', id: 'khPermNo', text: 'Ek-ek karke bhejein', onclick: () => end(false) }), el('button', { class: 'btn ok', id: 'khPermGo', text: 'Settings kholein', onclick: async () => { away = true; Lock.trip(); try { await p.appSettings(); } catch (e) { away = false; toast('Phone ki Settings → Apps → CalcNote Freedom → Permissions → SMS'); } } }))), () => end(false));
+      el('div', { class: 'sheet-actions text' }, el('button', { class: 'btn cancel', id: 'khPermNo', text: 'Ek-ek karke bhejein', onclick: () => end(false) }), el('button', { class: 'btn ok', id: 'khPermGo', text: 'Settings kholein', onclick: async () => { Lock.trip(); try { await p.appSettings(); } catch (e) { toast('Phone ki Settings → Apps → CalcNote Freedom → Permissions → SMS'); } } }))), () => end(false));
   });
 }
 async function khSmsAllowed() {

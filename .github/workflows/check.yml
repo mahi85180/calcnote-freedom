@@ -38,6 +38,13 @@ jobs:
           npm ci > /dev/null && npm run build && npx playwright install --with-deps chromium > /dev/null
           /tmp/r/node_modules/.bin/firebase emulators:exec --only firestore,auth --project demo-calcnote "node tests/live-test.js" 2>&1 | tee live.log
           exit ${PIPESTATUS[0]}
+      - name: The day of the update (last release and this version in one shop)
+        if: always()
+        shell: bash
+        run: |
+          mkdir -p /tmp/old && git fetch -q --depth 1 origin refs/tags/v4.5.0-build27 && git archive FETCH_HEAD docs firestore.rules | tar -x -C /tmp/old
+          OLD_DOCS=/tmp/old/docs OLD_RULES=/tmp/old/firestore.rules /tmp/r/node_modules/.bin/firebase emulators:exec --only firestore,auth --project demo-calcnote "node tests/rollout-test.js" 2>&1 | tee rollout.log
+          exit ${PIPESTATUS[0]}
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: rules-log, path: '*.log', if-no-files-found: ignore }
@@ -94,13 +101,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:                        # 29 has a WebView from 2019 (the old release does not start there), 35/36 need another way of drawing
+        include:                        # 29 has a WebView from 2019 (the old release does not start there); swiftshader crashes on 35/36
           - { api: 29, gpu: swiftshader_indirect, old: '' }
-          - { api: 34, gpu: swiftshader_indirect, old: apk/old.apk }
+          - { api: 34, gpu: swangle_indirect, old: apk/old.apk }
           - { api: 35, gpu: swangle_indirect, old: apk/old.apk }
-          - { api: 35, gpu: guest, old: apk/old.apk }
           - { api: 36, gpu: swangle_indirect, old: apk/old.apk }
-          - { api: 36, gpu: lavapipe, old: apk/old.apk }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4

@@ -13,6 +13,13 @@ Every push to `main` builds a new APK automatically (see the **Actions** tab).
 
 ## ✨ Features
 
+- **v5.0 – one tap for everybody, stronger team, safer money**
+  - **Messages** – publish 30–100 entries and every customer gets his SMS by one tap: the phone works the list off by itself in the background (also when the app is closed), slowly enough for Android's own limit, with a result for every customer, a stop button, a daily limit and "only the failed ones again". Nothing is ever sent twice by itself. Every SMS fits into one message and carries a short link that always shows today's balance (with a **Pay** button). Ordinary WhatsApp does not let any app press *Send*, so there the chats open one after the other; who wants WhatsApp fully automatic can connect Meta's official WhatsApp Business Platform (*Settings → Khata book → WhatsApp apne aap*).
+  - **Khata** – *Vasooli* list (who owes since when, oldest first), promises ("wada" – on that day the name stands on top), udhaar limit per customer, *Din ka hisaab* (udhaar, cash and UPI of a day), *Khata jaanch* (double entries, one person with two khate, missing numbers), joining two khate, recycle bin, older copies of the khata to go back to.
+  - **Publishing** – a name that only looks like somebody's name is asked, never guessed; double entries, amounts that look wrong and a crossed udhaar limit have to be confirmed; what changed on another phone while the list was open is never posted twice.
+  - **Worker** – own page with today's collections, cash in hand, promises and receipts for the customer; the owner sees per worker what he took, how much cash he still has, and every line he changed or deleted. A worker phone without khata permission only receives names, never numbers or balances.
+  - **Security** – PIN of 4–8 digits (PBKDF2) with waiting time after wrong tries, fingerprint / phone lock, no screenshots (switch), locked worker phone after 7 days without contact, stricter server rules, emergency code for a lost owner phone, updates are checked against their SHA-256 before they are installed.
+  - **Sync** – rewritten: transactions instead of overwriting, two phones in the same note are joined line by line, one thing that cannot be sent no longer holds up the rest, and the app says so when something is not on the server yet.
 - **Team / multi-device (v4.1)** – one account on many phones. The owner taps *Settings → Team / Multi-device → Team banayein*; notes, tabs and the khata go to the owner's own Firebase project (`calcnote-team`). For every worker the owner makes an 8-letter code (e.g. `K7M2-QX9P`, also as QR / WhatsApp) with that worker's own 26 on/off permissions. On the worker's phone: *Code se judein* → the shop's notes and khata appear, the phone works offline and syncs when the internet is back, permission changes apply at once, and the owner can remove a phone any time (its own old data comes back). The owner can also join a second phone with an owner code. **v4.3/4.4:** every worker's notes stay his own (others never see them; the owner sees them grouped by worker and publishes them together). Workers see the khata (customers, balances – switchable per worker) and tap *Mile ₹* to record a collection: it goes into the worker's own "Vasooli <date>" note, never straight into the khata – the owner ✓-publishes it. **v4.5:** every WhatsApp message (entry, publish, reminder) carries a small payment photo – amount due, the entries, a UPI QR with the amount filled in, the UPI ID and the shop name (Settings → Khata: *WhatsApp par amount + QR wali photo*); the khata page has a *QR photo* button to share it by hand. Cloud rules: `firestore.rules`; tests: `tests/team-test.js` (owner + 2 phones on an in-memory Firestore).
 
 - **v4.0 – professional look** – one calm design across the app (brand blue from the icon, line icons instead of emoji, light settings pages, proper dark mode), faster typing in very long notes (the calculation restarts just above the edited line), long khata lists load in parts.
@@ -42,11 +49,11 @@ Every push to `main` builds a new APK automatically (see the **Actions** tab).
 | **Files** | Many files, search, rename, duplicate, delete, "Save file" dialog |
 | **Share** | Bold, sharp table image (auto 1–4 columns so 100 entries fit), WhatsApp table text, CSV, backup/restore with folders |
 | **Custom** | Every feature can be switched on/off, and the toolbar and sidebar buttons can be chosen and reordered. You can also set the theme (light/dark/black), accent colour, operator colour, font, italic, font size, result column (width, left/right, divider), number format (1,00,000 / 100,000 / 100.000), decimal places, your own functions and constants (`gst(x) = x * 1.18`), and custom CSS |
-| **Security** | PIN app lock |
+| **Security** | PIN app lock, fingerprint, no screenshots |
 
 ## 🛠 Make your own changes
 
-The whole app is in one file: **`src/index.html`**. Edit it (or ask Claude to), push to `main`, and GitHub builds a new APK.
+The app is `src/index.html` plus the modules in `src/*.js`; the build puts everything into one page. Edit it (or ask Claude to) on a `dev/…` branch: GitHub then runs all checks without releasing anything. A push to `main` builds and releases a new APK.
 
 ```bash
 npm install
@@ -68,15 +75,32 @@ Go to **Settings → Pages**, choose Source **Deploy from a branch**, set Branch
 ### Your own signing key (optional, recommended)
 By default the APK is signed with the key in `android/app/calcnote-freedom.keystore`, so that updates install over old versions. Because this repo is public, anyone could sign an app with that key. To use a private key instead, add these repository secrets: `KEYSTORE_BASE64` (the keystore file, base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. After switching keys, uninstall the old app once: back up first, then restore.
 
+## Checks
+
+| | |
+|---|---|
+| `npm test` | the app in a browser: notes, khata, publishing, messages, worker mode, team sync with random edits on several phones |
+| `tests/rules-test.js` | `firestore.rules` on the Firestore emulator (who may read / write what) |
+| `tests/live-test.js` | the real Firebase SDK against the emulators |
+| `tests/android-test.js` | real Android 10–16 (emulators): update over the old release, SMS in the background, app killed half way, stop, permissions, update file |
+
+All of them run on GitHub for every push to a `dev/…` branch (`.github/workflows/check.yml`); logs and pictures land on the branch `ci-check`.
+
+`firestore.rules` is not deployed by GitHub: paste it into the Firebase console (*Firestore → Rules → Publish*) or run `firebase deploy --only firestore:rules`.
+
 ## Project layout
 ```
-src/index.html              the app (HTML + CSS + JS)
-scripts/build.js            builds docs/ (inlines math.js, PWA files)
-scripts/icons.py            regenerates all app icons from assets/icon-*.png
+src/index.html              page, notes, calculator, storage, lock
+src/khata.js                khata book, publishing          src/send.js      messages, live customer page, WhatsApp
+src/vasooli.js              vasooli, day page, check-up     src/pdf.js       PDFs, pictures, QR
+src/team.js                 sync with Firebase              src/staff.js     worker page, cash, activity
+src/worker.js, guard.js     worker mode, phone protections  src/backup.js    Google Drive backup
+src/khata-view.html         the page a customer opens       firestore.rules  server rules
+scripts/build.js            builds docs/ (inlines everything, PWA files)
 docs/                       built web app (also used by the Android app)
-android/                    Android (Capacitor) project
-tests/test.js               end-to-end tests
-.github/workflows/android.yml   test → build APK → publish release
+android/                    Android (Capacitor) project, native parts in Java
+vendor/                     Firebase SDK bundle (how to rebuild: vendor/README.md)
+.github/workflows/          check.yml (dev branches) · android.yml (main: test → APK → release)
 ```
 
 Licenses: math.js (Apache-2.0), Capacitor (MIT). This app: MIT.
