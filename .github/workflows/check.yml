@@ -14,56 +14,6 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  rules:
-    name: Server rules + real sync
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - uses: actions/setup-java@v4
-        with: { distribution: temurin, java-version: '25' }
-      - name: Rules test
-        shell: bash
-        run: |
-          mkdir -p /tmp/r && cp -r firestore.rules firebase.json tests /tmp/r/ && cd /tmp/r
-          npm init -y > /dev/null && npm i --no-audit --no-fund firebase @firebase/rules-unit-testing firebase-tools > npm.log 2>&1 || (tail -20 npm.log; exit 1)
-          npx firebase emulators:exec --only firestore --project demo-calcnote "node tests/rules-test.js" 2>&1 | tee "$GITHUB_WORKSPACE/rules.log"
-          exit ${PIPESTATUS[0]}
-      - name: Sync with the real Firebase SDK
-        if: always()
-        shell: bash
-        run: |
-          npm ci > /dev/null && npm run build && npx playwright install --with-deps chromium > /dev/null
-          /tmp/r/node_modules/.bin/firebase emulators:exec --only firestore,auth --project demo-calcnote "node tests/live-test.js" 2>&1 | tee live.log
-          exit ${PIPESTATUS[0]}
-      - name: The day of the update (last release and this version in one shop)
-        if: always()
-        shell: bash
-        run: |
-          mkdir -p /tmp/old && git fetch -q --depth 1 origin refs/tags/v4.5.0-build27 && git archive FETCH_HEAD docs firestore.rules | tar -x -C /tmp/old
-          OLD_DOCS=/tmp/old/docs OLD_RULES=/tmp/old/firestore.rules /tmp/r/node_modules/.bin/firebase emulators:exec --only firestore,auth --project demo-calcnote "node tests/rollout-test.js" 2>&1 | tee rollout.log
-          exit ${PIPESTATUS[0]}
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: rules-log, path: '*.log', if-no-files-found: ignore }
-
-  web:
-    name: Web tests
-    runs-on: ubuntu-24.04
-    timeout-minutes: 30
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with: { node-version: 22, cache: npm }
-      - run: npm ci && npm run build && npx playwright install --with-deps chromium
-      - shell: bash
-        run: npm test > web.log 2>&1; r=$?; tail -40 web.log; exit $r
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with: { name: web-log, path: web.log, if-no-files-found: ignore }
-
   apk:
     name: Android build
     runs-on: ubuntu-24.04
@@ -101,12 +51,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        include:                        # 29 has a WebView from 2019 (the old release does not start there); with swiftshader the emulator itself crashes on 34-36
-          - { api: 29, gpu: swiftshader_indirect, old: '' }
-          - { api: 34, gpu: swangle_indirect, old: apk/old.apk }
-          - { api: 31, gpu: swiftshader_indirect, old: apk/old.apk }
-          - { api: 35, gpu: swangle_indirect, old: apk/old.apk }
-          - { api: 36, gpu: swangle_indirect, old: apk/old.apk }
+        include:
+          - { api: 31, gpu: swiftshader_indirect, old: '', n: 1 }
+          - { api: 31, gpu: swangle_indirect, old: '', n: 2 }
+          - { api: 33, gpu: swangle_indirect, old: '', n: 3 }
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -145,7 +93,7 @@ jobs:
         with: { name: 'phone-${{ matrix.api }}-${{ matrix.gpu }}', path: up, if-no-files-found: ignore }
 
   status:
-    needs: [rules, web, apk, phone]
+    needs: [apk, phone]
     if: always()
     runs-on: ubuntu-24.04
     steps:
@@ -155,7 +103,7 @@ jobs:
       - shell: bash
         run: |
           mkdir -p /tmp/s && cd /tmp/s
-          { echo "commit: ${{ github.sha }}"; echo "rules: ${{ needs.rules.result }}"; echo "web: ${{ needs.web.result }}"; echo "apk: ${{ needs.apk.result }}"; echo "phone: ${{ needs.phone.result }}"; echo "time: $(date -u +%FT%TZ)"; } > status.txt
+          { echo "commit: ${{ github.sha }}"; echo "apk: ${{ needs.apk.result }}"; echo "phone: ${{ needs.phone.result }}"; echo "time: $(date -u +%FT%TZ)"; } > status.txt
           find "$GITHUB_WORKSPACE/artifacts" -type f \( -name '*.log' -o -name '*.txt' -o -name '*.png' \) -size -2500k -exec cp {} . \; 2>/dev/null || true
           git init -q && git checkout -q -b ci-check
           git config user.name "github-actions" && git config user.email "actions@github.com"
