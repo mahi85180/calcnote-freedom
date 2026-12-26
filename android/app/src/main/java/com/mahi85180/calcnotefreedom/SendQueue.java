@@ -130,6 +130,16 @@ final class SendQueue {
         synchronized (LOCK) { return load(c).optString("paused").isEmpty() && count(c, "wait") > 0; }
     }
 
+    /** something happened with this list in the last minutes – it is from now, not left over from yesterday */
+    static boolean lively(Context c) {
+        synchronized (LOCK) {
+            JSONArray items = load(c).optJSONArray("items");
+            long last = 0;
+            for (int i = 0; i < items.length(); i++) last = Math.max(last, items.optJSONObject(i).optLong("at"));
+            return System.currentTimeMillis() - last < 10 * 60 * 1000L;
+        }
+    }
+
     /** the next waiting message, already marked busy (null = nothing to do) */
     static JSONObject next(Context c) {
         synchronized (LOCK) {
@@ -197,7 +207,8 @@ final class SendQueue {
                 else {
                     int left = x.optInt("left", 1) - 1;
                     x.put("left", left);
-                    if (left <= 0 && !"fail".equals(x.optString("st"))) x.put("st", "sent");
+                    boolean unsure = "fail".equals(x.optString("st")) && x.optString("why").startsWith("Beech mein");       // the app was closed in between, but here is the answer
+                    if (left <= 0 && (unsure || !"fail".equals(x.optString("st")))) { x.put("st", "sent"); x.put("why", ""); }
                 }
                 x.put("at", System.currentTimeMillis());
             } catch (JSONException ignored) { }

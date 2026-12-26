@@ -26,6 +26,7 @@ public class SmsStatusReceiver extends BroadcastReceiver {
     public void onReceive(Context context, Intent intent) {
         String id = intent.getStringExtra("id");
         if (id == null) return;
+        boolean lively = SendQueue.lively(context);
         if (SENT.equals(intent.getAction())) {
             int code = getResultCode();
             SendQueue.sentPart(context, id, code == Activity.RESULT_OK, why(code));
@@ -40,5 +41,7 @@ public class SmsStatusReceiver extends BroadcastReceiver {
             } catch (Exception ignored) { }
             if (ok) SendQueue.delivered(context, id);
         }
+        // Android had closed the app in the middle and only this answer woke it up again: the rest of the list goes on
+        if (lively && !SendService.running && SendQueue.ready(context)) SendService.start(context.getApplicationContext());
     }
 }

@@ -1,0 +1,59 @@
+name: Release check (Android)
+
+# Takes the public files exactly as a phone gets them: the release before → typing → the newest release over it → everything still there?
+on:
+  workflow_dispatch:
+  push:
+    branches: ['dev/release-check']
+
+permissions:
+  contents: write
+
+jobs:
+  phone:
+    name: Android ${{ matrix.api }} ${{ matrix.run }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix: { api: [34, 36], run: [a, b] }
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - name: The two newest public files
+        shell: bash
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release list -R ${{ github.repository }} --limit 2 --json tagName --jq '.[].tagName' > tags.txt; cat tags.txt
+          mkdir -p apk && gh release download "$(sed -n 1p tags.txt)" -R ${{ github.repository }} -p '*.apk' -O apk/new.apk && gh release download "$(sed -n 2p tags.txt)" -R ${{ github.repository }} -p '*.apk' -O apk/old.apk && ls -la apk
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: ${{ matrix.api }}
+          target: google_apis
+          arch: x86_64
+          profile: pixel_6
+          cores: 4
+          ram-size: 3072M
+          disable-animations: true
+          emulator-options: -no-window -gpu swangle_indirect -noaudio -no-boot-anim -camera-back none
+          script: bash tests/release-check.sh ${{ matrix.api }}${{ matrix.run }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: 'release-${{ matrix.api }}${{ matrix.run }}', path: out, if-no-files-found: ignore }
+
+  status:
+    needs: phone
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/download-artifact@v4
+        continue-on-error: true
+        with: { path: artifacts }
+      - shell: bash
+        run: |
+          mkdir -p /tmp/s && cd /tmp/s && find "$GITHUB_WORKSPACE/artifacts" -type f -exec cp {} . \; || true
+          git init -q && git checkout -q -b ci-release && git config user.name "github-actions" && git config user.email "actions@github.com"
+          git add . && git commit -qm "release check" --allow-empty && git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" ci-release

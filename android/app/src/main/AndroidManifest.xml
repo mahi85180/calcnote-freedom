@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools">
 
     <application
         android:allowBackup="true"
@@ -40,6 +40,14 @@
         <!-- the send list: works in the background with a notification; the phone network answers to the receiver -->
         <service android:name=".SendService" android:exported="false" android:foregroundServiceType="dataSync" />
         <receiver android:name=".SmsStatusReceiver" android:exported="false" />
+        <!-- AndroidX' emoji helper would ask Google Play services for a font at every start; the page draws emoji itself -->
+        <provider
+            android:name="androidx.startup.InitializationProvider"
+            android:authorities="${applicationId}.androidx-startup"
+            android:exported="false"
+            tools:node="merge">
+            <meta-data android:name="androidx.emoji2.text.EmojiCompatInitializer" tools:node="remove" />
+        </provider>
     </application>
 
     <!-- Khata book: open WhatsApp / WhatsApp Business chats -->

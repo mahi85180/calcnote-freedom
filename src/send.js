@@ -31,9 +31,9 @@ const SendQ = {
     if (!this.adding && this.seq === seq) for (const x of this.items) if (x.auto && !SQ_FINAL.has(x.st) && !known.has(x.id) && Date.now() - x.t > 60000) { x.st = 'fail'; x.why = 'Beech mein ruk gaya – gaya ya nahi, pakka nahi'; x.t = Date.now(); x.lg = 1; ch = true; }      // the phone's own list does not know it: never guess, show it
     for (const n of r.items || []) {
       const x = byId.get(n.id); if (!x) { gone.push(n.id); continue; }
-      if (x.st !== n.st || x.why !== (n.why || '')) { if (!(x.st === 'done' && n.st === 'sent')) { x.st = n.st; x.why = n.why || ''; x.t = n.at || x.t; ch = true; } }
+      if (x.st !== n.st || x.why !== (n.why || '')) { if (!(x.st === 'done' && n.st === 'sent')) { if (x.st === 'fail' && n.st !== 'fail') x.lg = 0; x.st = n.st; x.why = n.why || ''; x.t = n.at || x.t; ch = true; } }
       if (SQ_FINAL.has(x.st) && !x.lg) { x.lg = 1; ch = true; if (x.ids && x.ids.length) logs.set(x, x.st !== 'fail'); if (x.st === 'fail' && x.ch === 'wa' && x.sms) this.fallback(x); }
-      if (x.st === 'done' || x.st === 'fail' || (x.st === 'sent' && Date.now() - x.t > 864e5)) gone.push(n.id);
+      if (x.st === 'done' || (x.st === 'fail' && !(/^Beech mein/.test(x.why) && Date.now() - x.t < 120000)) || (x.st === 'sent' && Date.now() - x.t > 864e5)) gone.push(n.id);
     }
     if (logs.size && KH.data) { for (const [x, ok] of logs) khLogMsg(x.ids, x.ch, ok); await khSave(); }
     if (ch) await this.save();
@@ -252,7 +252,7 @@ function khSendSheet(o = {}) {
     const m1 = man.filter(x => x.st === 'open').length, mf = man.filter(x => x.st === 'fail').length;
     prog.textContent = [auto.length ? `${a1}/${auto.length} apne aap gaye` + (a2 ? ` · ${a2} pahunche` : '') : '', man.length ? `${man.every(x => x.ch === 'wa') ? 'WhatsApp' : man.every(x => x.ch === 'sms') ? 'SMS app' : 'Message'} ${m1}/${man.length} khule` : '', af + mf ? `${af + mf} fail` : ''].filter(Boolean).join(' · ');
     bar.firstChild.style.width = (L.length ? Math.round(100 * L.filter(x => SQ_FINAL.has(x.st)).length / L.length) : 0) + '%';
-    msg.textContent = held.length ? 'Ye message abhi ruke hue hain – aap batayein.' : left ? 'Phone khud bhej raha hai – app band kar dein ya doosra kaam karein, ye chalta rahega.' : man.some(x => !SQ_FINAL.has(x.st)) ? 'Message likha hua khulega – Send dabakar wapas aayein, agla apne aap khulega.' : L.length ? 'Sab nipat gaya.' : 'Abhi koi message nahi.';
+    msg.textContent = held.length ? 'Ye message abhi ruke hue hain – aap batayein.' : left ? 'Phone khud bhej raha hai – aap doosra kaam kar sakte hain. Bas app ko recent list se swipe karke na hatayein (hat gayi to kholte hi baaki chale jaayenge).' : man.some(x => !SQ_FINAL.has(x.st)) ? 'Message likha hua khulega – Send dabakar wapas aayein, agla apne aap khulega.' : L.length ? 'Sab nipat gaya.' : 'Abhi koi message nahi.';
     warn.replaceChildren(held.length ? el('div', { class: 'kp-warn' }, el('b', { text: '⚠ Ruk gaya' }), el('span', { text: SendQ.paused || 'Ye pehle roke gaye the' }), el('div', { class: 'chips' }, el('button', { class: 'chip active', id: 'sqGo', text: `▶ Baaki ${held.length} bhejein`, onclick: () => SendQ.go(held.map(x => x.id)) }), el('button', { class: 'chip', id: 'sqDrop', text: 'Baaki ko chhod dein', onclick: () => SendQ.drop(held.map(x => x.id)).then(draw) }))) : '');
     const order = { fail: 0, busy: 1, hold: 2, wait: 2, todo: 2, open: 3, sent: 4, done: 5 }, ord = x => x.st in order ? order[x.st] : 9;
     list.replaceChildren(...L.slice().sort((a, c) => ord(a) - ord(c)).slice(0, 200).map(row));

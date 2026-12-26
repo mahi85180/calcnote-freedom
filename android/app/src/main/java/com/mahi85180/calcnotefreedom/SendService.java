@@ -84,7 +84,7 @@ public class SendService extends Service {
             if (wake != null) wake.acquire(60 * 60 * 1000L);
         } catch (Exception ignored) { }
         begin(getApplicationContext());
-        return START_NOT_STICKY;
+        return START_STICKY;                                          // closed by Android in the middle: it starts this again by itself and the rest goes out (a doubtful one is only marked)
     }
 
     private void letSleep() { try { if (wake != null && wake.isHeld()) wake.release(); } catch (Exception ignored) { } }
