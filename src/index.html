@@ -1624,21 +1624,12 @@ function renderFileList() {
   $('#fileCount').textContent = `Files (${state.files.length})`;
   $$('#sortChips .chip').forEach(c => c.classList.toggle('active', c.dataset.v === settings.sortBy));
   const out = [];
-  // owner phone in a team: every worker's notes in their own group ("👤 Subhash"), never mixed with the owner's
+  // owner phone in a team: the workers' part comes first, never mixed with the owner's own notes
+  // (not searching: who collected how much from whom; his notes are one tap further)
   const wkGroups = typeof teamWorkerGroups === 'function' ? teamWorkerGroups(files) : [];
   const wkIds = new Set(wkGroups.flatMap(g => g.files.map(f => f.id)));
-  if (wkGroups.length) {
-    const pend = typeof teamPendingCount === 'function' ? teamPendingCount() : 0;
-    out.push(el('button', { class: 'side-pub', id: 'teamPublishAll', onclick: () => { closeSidebar(); khPublishAll(); } }, el('span', { class: 'ic', html: svg('publish') }), el('span', {}, el('b', { text: 'Sab notes ek saath publish' }), el('small', { text: 'Aapke + workers ke notes · grahak ke hisaab se jud kar' }))));
-    for (const g of wkGroups) {
-      const key = 'wk_' + g.uid; const open = openFolders.has(key) || !!q;
-      out.push(el('div', { class: 'folder wk' + (open ? ' open' : ''), 'data-folder': key, role: 'button' },
-        el('span', { class: 'arrow', text: '▶' }), el('span', { class: 'wk-ic', html: svg('person') }), el('span', { class: 'fname', text: g.name + ' ke notes' }),
-        el('span', { class: 'fcount', text: String(g.files.length) })));
-      if (open) g.files.forEach(f => out.push(fileRow(f, true)));
-    }
-    out.push(el('div', { class: 'side-section wk-mine', text: 'Mere notes' }));
-  }
+  if (wkGroups.length && !q) out.push(staffColBox());
+  else if (q) for (const g of wkGroups) if (g.files.length) { out.push(el('div', { class: 'side-section', text: g.name + ' ke notes' })); g.files.forEach(f => out.push(fileRow(f, true))); }
   [...state.folders].sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true })).forEach(fd => {
     const inside = files.filter(f => f.folder === fd.id && !wkIds.has(f.id));
     if (q && !inside.length && !fd.name.toLowerCase().includes(q)) return;

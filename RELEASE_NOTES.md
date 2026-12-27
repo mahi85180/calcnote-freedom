@@ -1,5 +1,13 @@
 📱 **Install:** neeche se `.apk` download karein → kholein → "Install unknown apps" allow karein. Purani app ke **upar** hi install hota hai – saara hisaab rehta hai. Jinke paas app pehle se hai: app khud update dikhayegi (ya Settings → Check for update).
 
+## Naya in 5.1
+
+- **Worker seedha khate mein entry karta hai** ("Aapne diye" / "Aapko mile") – aapke khate mein uske naam ke saath apne aap aati hai, publish nahi karna padta.
+- **Grahak ko turant hisaab** – entry likhte hi WhatsApp / SMS ka button, naye baaki ke saath. Bina internet bhi entry ho jaati hai.
+- **Notes ki list mein collection** – kisne kitna liya aur kis grahak se (Aaj / Kal / 7 din / Mahina).
+- Badalna ya delete karna sirf owner ke paas. Rokna ho to: Settings → Team → worker → "Khate mein entry karna" band.
+- Owner aur worker **dono** phone mein update karein.
+
 ## CalcNote Freedom 5
 
 **Ek click mein sabko message**

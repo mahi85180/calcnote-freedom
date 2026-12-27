@@ -25,6 +25,7 @@ const DOCS = path.join(__dirname, '..', 'docs');
   const go = async p => { await p.click('#khPublishGo'); await wait(150); if (await p.$('.sheet.open #khHot')) await p.click('#khPublishGo'); };
   console.log('\n[Team] owner creates the team with existing data');
   const O = await phone('owner');
+  await O.evaluate(() => { window.staffTurnOn = async () => {}; });              // this file: workers whose owner still has the app before 5.1 (collection goes into the Vasooli note); the direct way: worker-test.js
   await O.evaluate(async () => {
     settings.fbConfig = JSON.stringify({ apiKey: 'x', projectId: 'demo' }); persistSettings();
     await khLoad(); for (const n of ['Gopi', 'Suri']) await khUpsertParty({ name: n, phone: '9876543210' });
@@ -64,7 +65,8 @@ const DOCS = path.join(__dirname, '..', 'docs');
   await write(A, 'Ramu – 24 Dec', ['22/12/2026', 'gopi 30', 'suri 20']);
   await write(B2, 'Subhash – 24 Dec', ['22/12/2026', 'gopi 50']);
   ok(await until(O, () => { const g = teamWorkerGroups(state.files); return g.length === 2 && g[0].files.some(f => f.title === 'Ramu – 24 Dec') && g[1].files.some(f => f.title === 'Subhash – 24 Dec'); }, null, 12000), 'Owner sees two separate groups: Ramu’s notes and Subhash’s notes');
-  ok(await O.evaluate(() => { renderFileList(); return [...document.querySelectorAll('#fileList .folder.wk .fname')].map(x => x.textContent).join('|'); }) === 'Ramu ke notes|Subhash ke notes', 'Sidebar shows "Ramu ke notes" and "Subhash ke notes"');
+  await O.evaluate(() => closeAllPages()); ok(await until(O, () => { if (!document.querySelector('#sidebar').classList.contains('open')) openSidebar(); return [...document.querySelectorAll('#wkCol .wc-w .mid b')].map(x => x.textContent).sort().join('|') === 'Ramu|Subhash'; }), 'Notes list shows Ramu and Subhash with their collection');
+  await O.click('.wc-w[data-wk] >> nth=0'); await O.click('.folder.wk'); ok(await O.evaluate(() => document.querySelectorAll('#wkCol .file').length >= 1), 'His written notes are one tap further'); await O.evaluate(() => { openFolders.clear(); closeSidebar(); });
   await wait(1500);
   ok(await A.evaluate(() => !state.files.some(f => /Subhash/.test(f.title))) && await B2.evaluate(() => !state.files.some(f => /Ramu/.test(f.title))), 'Ramu and Subhash never see each other’s notes');
   ok(!mock.log.some(l => /^(ramu|subhash) .*(kh\/e_|kh\/meta|app\/meta)/.test(l)), 'Workers never write to the khata');
