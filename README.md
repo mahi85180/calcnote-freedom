@@ -72,8 +72,8 @@ npm run sync         # build + copy into the Android project
 ### Use as a website too (optional)
 Go to **Settings → Pages**, choose Source **Deploy from a branch**, set Branch **main** and folder **/docs**, and save. The app then opens at `https://mahi85180.github.io/calcnote-freedom/` and works offline after the first visit.
 
-### Your own signing key (optional, recommended)
-By default the APK is signed with the key in `android/app/calcnote-freedom.keystore`, so that updates install over old versions. Because this repo is public, anyone could sign an app with that key. To use a private key instead, add these repository secrets: `KEYSTORE_BASE64` (the keystore file, base64), `KEYSTORE_PASSWORD`, `KEY_ALIAS`, `KEY_PASSWORD`. After switching keys, uninstall the old app once: back up first, then restore.
+### Signing key
+Releases are signed with a private key that is in this repository only in encrypted form (`android/signing/release.p12.gpg`); the password is the repository secret `SIGNING_PASSWORD`. **Keep the password and the secret** – without them no update can be installed over the app any more. The old key `android/app/calcnote-freedom.keystore` is public; `android/signing/lineage` hands over from it to the private one, so updates install normally, and Android 9 and newer refuse anything signed only with the old key afterwards. Android 7 and 8 cannot change keys. See `scripts/sign.sh`.
 
 ## Checks
 
