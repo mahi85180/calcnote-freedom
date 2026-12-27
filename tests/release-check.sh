@@ -23,4 +23,5 @@ for N in 1 2 3; do
   adb shell am start -W -n $P/.MainActivity > /dev/null; watch 22 "$N"; ok $? "the app stays open after the update"; shot "$N-2-new"
   adb shell am start -W -n $P/.MainActivity > /dev/null; sleep 5; shot "$N-3-again"      # look at the pictures: the lines typed into the old version must be there
 done
+if [ -f apk/fake.apk ]; then adb install -r apk/fake.apk 2>&1 | grep -q INSTALL_FAILED_UPDATE_INCOMPATIBLE; ok $? "a fake update signed with the old public key is refused"; fi
 exit $F

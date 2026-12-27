@@ -29,6 +29,12 @@ jobs:
         run: |
           gh release list -R ${{ github.repository }} --limit 2 --json tagName --jq '.[].tagName' > tags.txt; cat tags.txt
           mkdir -p apk && gh release download "$(sed -n 1p tags.txt)" -R ${{ github.repository }} -p '*.apk' -O apk/new.apk && gh release download "$(sed -n 2p tags.txt)" -R ${{ github.repository }} -p '*.apk' -O apk/old.apk && ls -la apk
+      - name: Signed with the private key?  And a fake update, signed with the old public key only
+        shell: bash
+        run: |
+          AS=$(ls -d "$ANDROID_HOME"/build-tools/[0-9]* | grep -v rc | sort -V | tail -1)/apksigner
+          "$AS" verify --min-sdk-version 30 --max-sdk-version 30 --print-certs apk/new.apk | grep -i "$(cat android/signing/cert.sha256)"
+          PW=$(sed -nE 's/.*storePassword .*\?: "([^"]+)".*/\1/p' android/app/build.gradle); "$AS" sign --ks android/app/calcnote-freedom.keystore --ks-pass "pass:$PW" --out apk/fake.apk apk/new.apk
       - uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: ${{ matrix.api }}
