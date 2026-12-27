@@ -83,9 +83,15 @@ jobs:
           # same key as the release (so it installs over it), but the test may look into the app
           sed -i 's/"webContentsDebuggingEnabled": *false/"webContentsDebuggingEnabled": true/' android/app/src/main/assets/capacitor.config.json && grep -n Debugging android/app/src/main/assets/capacitor.config.json
           cd android && chmod +x gradlew && ./gradlew assembleRelease lintVitalRelease --no-daemon --stacktrace 2>&1 | tee ../gradle.log | grep -vE "^$|UP-TO-DATE|NO-SOURCE" | tail -60
-      - run: mkdir -p apk && cp android/app/build/outputs/apk/release/*.apk apk/new.apk && ls -la apk
+      - name: Change of the signing key, with a throw-away key
+        shell: bash
+        run: |
+          export SIGNING_PASSWORD="test-$(openssl rand -hex 16)"; mkdir -p apk
+          cp android/app/build/outputs/apk/release/*.apk apk/oldkey.apk
+          bash scripts/sign.sh make /tmp/testkey && bash scripts/sign.sh apk apk/oldkey.apk apk/new.apk /tmp/testkey && ls -la apk
+          ! SIGNING_PASSWORD="wrong-password-wrong" bash scripts/sign.sh apk apk/oldkey.apk /tmp/x.apk /tmp/testkey 2> /dev/null
       - uses: actions/upload-artifact@v4
-        with: { name: test-apk, path: apk/new.apk }
+        with: { name: test-apk, path: apk }
       - shell: bash
         if: always()
         run: tail -120 gradle.log > gradle-tail.log || true

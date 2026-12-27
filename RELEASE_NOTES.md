@@ -1,5 +1,9 @@
 📱 **Install:** neeche se `.apk` download karein → kholein → "Install unknown apps" allow karein. Purani app ke **upar** hi install hota hai – saara hisaab rehta hai. Jinke paas app pehle se hai: app khud update dikhayegi (ya Settings → Check for update).
 
+## Naya in 5.1.1
+
+- **Suraksha:** app ab nayi, private key se sign hoti hai. Ye update lagne ke baad Android 9 ya naye phone koi nakli update install nahi hone denge.
+
 ## Naya in 5.1
 
 - **Worker seedha khate mein entry karta hai** ("Aapne diye" / "Aapko mile") – aapke khate mein uske naam ke saath apne aap aati hai, publish nahi karna padta.

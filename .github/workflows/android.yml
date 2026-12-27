@@ -91,23 +91,6 @@ jobs:
           echo "VERSION_CODE=$((100 + GITHUB_RUN_NUMBER))" >> "$GITHUB_ENV"
           echo "BUILD_NUMBER=$GITHUB_RUN_NUMBER" >> "$GITHUB_ENV"
 
-      - id: signing
-        name: Use your own signing key (optional – only if the secrets exist)
-        shell: bash
-        env:
-          KS_B64: ${{ secrets.KEYSTORE_BASE64 }}
-          KS_PASS: ${{ secrets.KEYSTORE_PASSWORD }}
-          KS_ALIAS: ${{ secrets.KEY_ALIAS }}
-          KS_KEYPASS: ${{ secrets.KEY_PASSWORD }}
-        run: |
-          if [ -n "$KS_B64" ]; then
-            echo "$KS_B64" | base64 -d > "$RUNNER_TEMP/release.keystore"
-            { echo "KEYSTORE_FILE=$RUNNER_TEMP/release.keystore"; echo "KEYSTORE_PASSWORD=$KS_PASS"; echo "KEY_ALIAS=$KS_ALIAS"; echo "KEY_PASSWORD=${KS_KEYPASS:-$KS_PASS}"; } >> "$GITHUB_ENV"
-            echo "Using signing key from repository secrets"
-          else
-            echo "Using the key stored in the repository"
-          fi
-
       - id: npm_ci
         run: npm ci
       - id: web_build
@@ -124,6 +107,15 @@ jobs:
           TASK=assembleRelease; [ "$BUILD_TYPE" = "debug" ] && TASK=assembleDebug
           ./gradlew $TASK --no-daemon --stacktrace 2>&1 | tee ../gradle.log
           exit ${PIPESTATUS[0]}
+
+      - id: signing
+        name: Sign with the private key
+        if: env.BUILD_TYPE == 'release'
+        shell: bash
+        env: { SIGNING_PASSWORD: '${{ secrets.SIGNING_PASSWORD }}' }
+        run: |
+          A=$(ls android/app/build/outputs/apk/release/*.apk | head -1)
+          bash scripts/sign.sh apk "$A" "$RUNNER_TEMP/signed.apk" android/signing && mv "$RUNNER_TEMP/signed.apk" "$A"
 
       - name: Collect APK
         id: apk
