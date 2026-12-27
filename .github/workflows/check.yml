@@ -59,7 +59,7 @@ jobs:
         with: { node-version: 22, cache: npm }
       - run: npm ci && npm run build && npx playwright install --with-deps chromium
       - shell: bash
-        run: npm test > web.log 2>&1; r=$?; tail -40 web.log; exit $r
+        run: r=0; npm test > web.log 2>&1 || r=$?; tail -40 web.log; exit $r
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: web-log, path: web.log, if-no-files-found: ignore }
