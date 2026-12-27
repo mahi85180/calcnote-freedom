@@ -10,7 +10,7 @@ const DOCS = path.join(__dirname, '..', 'docs'), OUT = path.join(__dirname, 'out
     const p = await ctx.newPage(); p.online = true; p.errs = []; p.ctx = ctx; p.nm = name; all.push(p); p.on('pageerror', e => p.errs.push(e.message)); p.setDefaultTimeout(8000);
     await p.exposeBinding('__fb', (src, op, a) => mock.call(p, op, a)); await p.addInitScript(PAGE_ADAPTER); await p.addInitScript(() => { window.__links = []; }); await start(p); await p.evaluate(() => { settings.fbConfig = JSON.stringify({ apiKey: 'x', projectId: 'demo' }); persistSettings(); }); return p;
   }
-  const start = async p => { await p.goto('https://app.local/'); await p.waitForFunction(() => window.__cnfReady, null, { timeout: 20000 }); await p.evaluate(() => { window.openLink = u => window.__links.push(u); }); };
+  const start = async p => { for (let i = 0; ; i++) { try { await p.goto('https://app.local/'); break; } catch (e) { if (i > 4) throw e; await wait(500); } } await p.waitForFunction(() => window.__cnfReady, null, { timeout: 20000 }); await p.evaluate(() => { window.openLink = u => window.__links.push(u); }); };
   const until = async (p, fn, arg, ms = 9000) => { const end = Date.now() + ms; for (;;) { try { if (await p.evaluate(fn, arg)) return true; } catch (e) {} if (Date.now() > end) return false; await wait(120); } };
   const net = async (p, on) => { p.online = on; await p.ctx.setOffline(!on); mock.setOnline(p, on); };
   const close = p => p.evaluate(() => { if (Sheet.isOpen) { Sheet.onClose = null; Sheet.close(); } });
@@ -37,7 +37,7 @@ const DOCS = path.join(__dirname, '..', 'docs'), OUT = path.join(__dirname, 'out
 
   console.log('\n[Worker] no internet, app closed, deleted, joined'); await net(W, false); await entry(W, 'gopi', 'got', 100); await wait(500); ok(await bal(W, 'gopi') === 500, 'Without internet: counted at once'); await close(W); await entry(W, 'raju', 'got', 40, 'UPI'); await wait(400); await close(W);
   const rj = await O.evaluate(async () => { const a = khResolve('raju'), b = khResolve('rajoo bhai'); await khMerge(b, a, false); await khSave(); return b.id; });
-  await start(W);                                    // app killed: what waited inside the SDK is gone, the phone still has its copy
+  await W.ctx.setOffline(false); await start(W);                                    // app killed: what waited inside the SDK is gone, the phone still has its copy
   await until(W, () => Team.status === 'ok'); await net(W, true); ok(await isBal(O, 'gopi', 500), 'App killed before sending → sent after the restart', await O.evaluate(() => KH.data.entries.map(e => [e.amount, e.by]))); ok(await until(O, id => khBalance(id) === -40, rj), 'Customer was joined with another one meanwhile → goes there');
   await net(O, false); await entry(W, 'suri', 'got', 50); await wait(400); await close(W); ok(await W.evaluate(() => KH.data.entries.some(e => e.pend && e.amount === 50) && khBalance(khResolve('suri').id) === 200), 'Owner’s phone is off: the worker sees his entry, marked as on its way');
   await W.evaluate(async () => { closeAllPages(); await new Promise(r => setTimeout(r, 400)); khOpenParty(khResolve('suri').id); }); await W.waitForSelector('.kk-e'); await W.evaluate(() => { khEntryDetail(KH.data.entries.find(e => e.pend)); }); ok(/Owner ka app khulte hi/.test(await W.textContent('.sheet.open')), '… and says so'); await close(W); await W.evaluate(() => closeAllPages());

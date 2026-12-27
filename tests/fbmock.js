@@ -103,7 +103,7 @@ window.TeamTestAdapter = (() => {
       try {
         for (;;) {                                         // like Firestore: the promise ends when the server has it
           try { await window.__fb('batch', { ops }); return; }
-          catch (e) { if (!/offline/.test(String(e && e.message || e))) throw e; await new Promise(r => window.addEventListener('online', r, { once: true })); }
+          catch (e) { if (!/offline/.test(String(e && e.message || e))) throw e; await new Promise(r => { window.addEventListener('online', r, { once: true }); setTimeout(r, 400); }); }
         }
       } finally { queue.pop(); }
     },

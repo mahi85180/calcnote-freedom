@@ -10261,7 +10261,16 @@ async function staffMine() {
 }
 const staffMineSave = () => Store.set('staff_k', Staff.mine);
 const staffKOp = l => ({ path: `shops/${Team.st.shop}/work/${staffMe()}`, data: { k: Object.fromEntries(l.map(([id, x]) => { const o = Object.assign({}, x); delete o.ok; return [id, o]; })) }, fields: l.map(([id]) => ['k', id]) });
-function staffSendK(l) { if (!Team.api || !l.length) return; Team.api.batch([staffKOp(l)]).catch(e => { console.error(e); toast(`${l.length} entry owner tak nahi gayi – internet dekhein (phone mein surakshit hai)`, 5000); }); }
+function staffSendK(l) {
+  if (!Team.api || !l.length) return; const M = Staff.mine;
+  Team.api.batch([staffKOp(l)]).then(() => { if (!M || Staff.mine !== M) return; for (const [id] of l) if (M.k[id]) M.k[id].ok = 1; staffSoon(); return staffMineSave(); }).catch(e => { console.error(e); toast(`${l.length} entry owner tak nahi gayi – internet dekhein (phone mein surakshit hai)`, 5000); });
+}
+/* written here, but the server has not confirmed it: goes out again (the same id, so it can never count twice) */
+function staffResend() {
+  if (!teamWorker() || !Team.api || !Team.uid || !Staff.mine || !navigator.onLine || Date.now() - (Staff.again || 0) < 45000) return; const tk = staffTk(staffMe()), l = Object.entries(Staff.mine.k).filter(([id, x]) => !x.ok && !tk[id]);
+  if (l.length) { Staff.again = Date.now(); staffSendK(l.slice(0, 200)); }
+}
+setInterval(staffResend, 60000);
 async function staffEntry(p, r, amount, effect, date, mode, note) {
   const now = new Date().toISOString(), id = newId('ke_'), x = { partyId: p.id, date, amount, effect, reason: r.id, reasonName: r.name, mode: mode || '', note: String(note || '').trim().slice(0, 200), createdAt: now, pn: p.name };
   const M = await staffMine(); M.k[id] = x; await staffMineSave(); staffSendK([[id, x]]); await staffOverlay(); staffSoon(); return staffAsEntry(id, x, staffMe(), Team.st.name);
@@ -10279,9 +10288,9 @@ async function staffOverlay() {
 /* worker phone: what is safely in the khata leaves his page; what the server does not have (yet) is sent again */
 async function staffClear(d, meta) {
   if (!teamWorker()) return; await khLoad(); const M = await staffMine(), me = staffMe(); if (!teamWorker()) return; const tk = staffTk(me), now = Date.now(), srv = (Staff.work.get(me) || {}).k || {}; let ch = false;
-  if (meta && !meta.fromCache && !meta.hasPendingWrites) {
-    const k = (d && d.k) || {}, miss = []; for (const [id, x] of Object.entries(M.k)) { if (k[id]) { if (!x.ok) { x.ok = 1; ch = true; } } else if (!tk[id]) miss.push([id, x]); }
-    if (miss.length && now - (Staff.again || 0) > 60000) { Staff.again = now; staffSendK(miss.slice(0, 200)); }
+  if (meta && !meta.fromCache) {
+    const k = (d && d.k) || {}; if (!meta.hasPendingWrites) for (const [id, x] of Object.entries(M.k)) { const there = !!k[id] || !!tk[id]; if (!!x.ok !== there) { x.ok = there ? 1 : 0; ch = true; } }
+    clearTimeout(staffResend.t); staffResend.t = setTimeout(staffResend, meta.hasPendingWrites ? 4000 : 300);
   }
   const names = Team.khMode === 'names', ei = names ? null : new Map(KH.data.entries.map(e => [e.id, e])), gone = [];
   for (const id of new Set([...Object.keys(srv), ...Object.keys(M.k)])) { if (!tk[id]) continue; const e = ei && ei.get(id); if (names ? now - tk[id] > 35 * 864e5 : (e && !e.pend) || now - tk[id] > 864e5) gone.push(id); }
