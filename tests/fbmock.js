@@ -77,12 +77,12 @@ function createFbMock() {
         if (w.isCol && !w.where && /\/(kh|notes|app|members|codes|log|work)$/.test(a.path) && [...docs.keys()].some(p => parent(p) === a.path && !api.canRead(page, p))) throw api.deny(page, a.path);
         if (!w.isCol && !api.canRead(page, a.path)) throw api.deny(page, a.path);
         const init = () => w.isCol ? [...docs.keys()].filter(p => parent(p) === a.path && match(w, docs.get(p))) : [a.path];
-        if (page.online) setTimeout(() => { w.ready = true; send(w, init()); }, 0); else { w.ready = true; init().forEach(p => w.missed.add(p)); }
+        if (page.online) setTimeout(() => { w.ready = true; send(w, init()); }, 0); else { w.ready = true; w.first = true; init().forEach(p => w.missed.add(p)); }      // an empty collection answers too
         return true;
       }
       if (op === 'unwatch') { const i = watchers.findIndex(w => w.id === a.id && w.page === page); if (i >= 0) watchers.splice(i, 1); return true; }
     },
-    setOnline(page, on) { page.online = on; if (on) for (const w of watchers) if (w.page === page && w.missed.size) { const m = [...w.missed]; w.missed.clear(); const hit = m.filter(p => w.isCol ? parent(p) === w.path : p === w.path); if (hit.length) send(w, hit); } },
+    setOnline(page, on) { page.online = on; if (on) for (const w of watchers) if (w.page === page && (w.missed.size || w.first)) { const first = w.first; w.first = false; const m = [...w.missed]; w.missed.clear(); const hit = m.filter(p => w.isCol ? parent(p) === w.path : p === w.path); if (hit.length || first) send(w, hit); } },
     docs
   };
   return api;

@@ -37,8 +37,8 @@ const Team = {
   unsubs: [], firstSync: null, lastSync: 0, pending: 0
 };
 const teamOn = () => !!(Team.st && Team.st.shop);
-// a worker never changes the khata itself – the owner publishes.  He can see it (if allowed) and write a collection,
-// which goes into his own "Vasooli" note and reaches the owner's publish list.
+// a worker's notes are published by the owner.  What he enters in the khata book itself ("Diye / Mile") goes straight into the
+// khata (staff.js: staffEntry); he cannot change or delete what is there.
 const TEAM_WORKER_OFF = { publish: false, partyAdd: false, partyEdit: false, partyDelete: false, khataEdit: false, undoPublish: false, backup: false };
 const teamWorkerPerms = mp => { const P = Object.assign({}, PERM_DEFAULT, mp || {}, TEAM_WORKER_OFF); P.khataAdd = !mp || mp.collect !== false; return P; };
 const teamOwner = () => teamOn() && Team.st.role === 'owner';
@@ -168,7 +168,7 @@ async function teamConnect() {
   })().finally(() => { Team.connecting = null; });
   return Team.connecting;
 }
-function teamStop() { Team.gen++; clearTimeout(Team.relisten); Team.unsubs.forEach(u => { try { u(); } catch (e) {} }); Team.unsubs = []; }
+function teamStop() { Team.gen++; clearTimeout(Team.relisten); Team.unsubs.forEach(u => { try { u(); } catch (e) {} }); Team.unsubs = []; Staff.khIn = Staff.cashIn = false; }
 function teamListen() {
   teamStop(); if (!teamOn() || !Team.api) return;
   const S = 'shops/' + Team.st.shop, api = Team.api, gen = Team.gen, mine = () => gen === Team.gen && teamOn();
@@ -179,8 +179,8 @@ function teamListen() {
   const on = (path, cb, what, hard, where) => Team.unsubs.push(api.watch(path, (d, meta) => { if (mine()) cb(d, meta); }, broke(what, hard), where));
   const o1 = once(), o2 = once(), o3 = once(), o4 = once();
   on(`${S}/members/${Team.uid}`, (d, meta) => { teamOnMember(d, meta); o1(); }, 'member', true);
-  on(S, d => { if (!d) { o2(); return; } Team.shop = d; if (d.name && Team.st.shopName !== d.name) { Team.st.shopName = d.name; teamSaveState(); } teamApplyLocalRole(); if (Team.notesIn) teamDo(teamWorkerCleanup); teamOwnerDuties(); o2(); }, 'shop', true);
-  const khata = (ch, meta) => teamDo(async () => { if (!mine()) return; await teamOnKhata(ch, meta); teamMeta(meta); o3(); });
+  on(S, d => { if (!d) { o2(); return; } Team.shop = d; if (d.name && Team.st.shopName !== d.name) { Team.st.shopName = d.name; teamSaveState(); } if (d.wkAdd && !Team.st.wkAdd) { Team.st.wkAdd = 1; teamSaveState(); } teamApplyLocalRole(); if (Team.notesIn) teamDo(teamWorkerCleanup); teamOwnerDuties(); staffTurnOn(); o2(); }, 'shop', true);
+  const khata = (ch, meta) => teamDo(async () => { if (!mine()) return; await teamOnKhata(ch, meta); if (teamOwner()) { if (!meta || !meta.fromCache) Staff.khIn = true; await staffTakeEntries(); } else { await staffClear(); await staffOverlay(); } teamMeta(meta); o3(); });
   let first = true;
   const notes = (ch, meta) => teamDo(async () => { if (!mine()) return; await teamOnNotes(ch); if (first && (!meta || !meta.fromCache)) { first = false; Team.notesIn = true; if (teamOwner()) teamOwnerMigrate(ch); else await teamWorkerCleanup(); } teamMeta(meta); o4(); });
   if (teamWorker()) {
@@ -199,7 +199,7 @@ function teamListen() {
     on(`${S}/notes`, notes, 'notes', false);
     Team.members = []; Team.invites = []; Team.membersFull = false;
     on(`${S}/members`, (ch, meta) => { if (!meta || !meta.fromCache) Team.membersFull = true;      // only a complete list from the server counts, not what the phone still had
-      for (const c of ch) { Team.members = Team.members.filter(m => m.uid !== c.id); if (c.data) Team.members.push(Object.assign({ uid: c.id }, c.data)); } teamOwnerDuties(); teamRefreshPage(); }, 'members', false);
+      for (const c of ch) { Team.members = Team.members.filter(m => m.uid !== c.id); if (c.data) Team.members.push(Object.assign({ uid: c.id }, c.data)); } teamOwnerDuties(); staffTurnOn(); teamRefreshPage(); }, 'members', false);
     on(`${S}/codes`, ch => { for (const c of ch) { Team.invites = Team.invites.filter(m => m.code !== c.id); if (c.data) Team.invites.push(Object.assign({ code: c.id }, c.data)); } teamRefreshPage(); }, 'codes', false);
   }
   if (typeof staffListen === 'function') staffListen(S, on);
@@ -804,7 +804,8 @@ async function teamLeaveLocal(removed) {
   try {
     teamStop(); await flushSave(); const wasWorker = teamWorker(), api = Team.api, me = Team.uid, P = Team.pushed;
     try { await tLimit(Team.q || Promise.resolve(), 8000); } catch (e) {}
-    const own = []; if (wasWorker) for (const f of state.files) { const r = await Store.get(f.id); if (r && (!r.own || r.own === me) && teamNoteUnsent(r, P.n[f.id] || {})) own.push(r); }       // written here, never reached the server: stays on this phone
+    const own = []; if (wasWorker) for (const f of state.files) { const r = await Store.get(f.id); if (r && (!r.own || r.own === me) && teamNoteUnsent(r, P.n[f.id] || {})) own.push(r); }
+    if (wasWorker) { const l = Object.values((await staffMine()).k).filter(x => !x.ok && staffGood(x)); if (l.length) own.push({ id: newId(), title: 'khate ki entry', folder: '', createdAt: l[0].createdAt, updatedAt: new Date().toISOString(), sheets: [{ id: 'sh_1', name: 'Sheet 1', color: '', totalSettings: defaultTotal(), rows: l.map((x, i) => ({ id: 'row_' + (i + 1), text: `${x.pn} ${x.reasonName} ${x.amount}  // ${khShortDate(x.date)} ${x.mode}`.trim() })) }] }); }       // written here, never reached the server: stays on this phone
     Team.st = null; Team.member = null; Team.shop = null; Team.members = []; Team.invites = []; Team.bad = {}; Team.since = 0; Team.khMode = ''; Team.has.clear(); await Store.set('team_state', null); await Store.set('team_pushed', null);
     for (const k of await Store.keys()) if (/^tb_/.test(k)) await Store.remove(k); teamBases.clear(); await Store.remove('live_sent'); Live.sent = null; if (typeof staffForget === 'function') await staffForget();
     if (wasWorker) {
@@ -835,7 +836,7 @@ function teamPermEditor(perms) {
       el('button', { class: 'w-btn', text: '↺ Default', onclick: () => { Object.assign(P, PERM_DEFAULT); P.collect = true; draw(); } }),
       el('button', { class: 'w-btn off', text: '✕ Sab band', onclick: () => { PERM_LIST.forEach(p => { P[p[0]] = false; }); P.collect = false; draw(); } })));
     for (const [title, list0] of PERM_GROUPS) {
-      const HELP = { khataView: 'Band ho to us phone par sirf naam jaate hain – number aur hisaab nahi', khataBalance: 'Band ho to us phone par sirf naam jaate hain – number aur hisaab nahi', messages: 'Vasooli ki raseed aur yaad dilana' }; const list = list0.filter(x => !(x[0] in TEAM_WORKER_OFF)).map(x => x[0] === 'khataAdd' ? ['collect', '💰', 'Vasooli / entry likhna', true, 'Uske "Vasooli" note mein jaati hai – khate mein aap publish karte ho'] : HELP[x[0]] ? [x[0], x[1], x[2], x[3], HELP[x[0]]] : x); if (!list.length) continue;
+      const HELP = { khataView: 'Band ho to us phone par sirf naam jaate hain – number aur hisaab nahi', khataBalance: 'Band ho to us phone par sirf naam jaate hain – number aur hisaab nahi', messages: 'Entry likhte hi grahak ko WhatsApp / SMS se hisaab, aur yaad dilana' }; const list = list0.filter(x => !(x[0] in TEAM_WORKER_OFF)).map(x => x[0] === 'khataAdd' ? ['collect', '💰', 'Khate mein entry karna (Diye / Mile)', true, 'Seedha khate mein jaati hai – aapko naam ke saath dikhegi. Badalna / delete karna sirf aapke paas'] : HELP[x[0]] ? [x[0], x[1], x[2], x[3], HELP[x[0]]] : x); if (!list.length) continue;
       box.append(el('div', { class: 'p-section', text: title }));
       for (const [key, ic, label, , sub] of list) {
         const input = el('input', { type: 'checkbox', 'data-perm': key }); input.checked = !!P[key];
@@ -873,7 +874,7 @@ async function teamMoveNotes(from) {
   try { await tLimit(Team.api.batch(files.filter(f => (Team.pushed.n[f.id] || {}).m).map(f => ({ path: `shops/${Team.st.shop}/notes/${f.id}`, data: { own: m.uid, ownName: m.name || 'Worker' }, fields: ['own', 'ownName'] }))), 25000); toast(`✓ ${files.length} notes ${m.name || ''} ko mil gaye`); } catch (e) { toast('Nahi hua: ' + (e.code || e.message)); }
 }
 async function teamLeaveFlow() {
-  const un = Team.dirty.notes.size;
+  const un = Team.dirty.notes.size + staffUnsent();
   if (teamOwner()) {
     const other = Team.members.some(m => m.role === 'owner' && m.active !== false && m.uid !== Team.uid), emg = Team.invites.some(i => i.emg && i.active && !Team.members.some(m => m.code === i.code)), workers = Team.members.filter(m => m.role === 'worker' && m.active !== false);
     if (!other) {                                                      // nobody would be left who can open the shop
@@ -881,7 +882,7 @@ async function teamLeaveFlow() {
       if (k === 'emg') return teamEmergency(); if (!k) return;
       if (k === 'close') { if (!(await dialogConfirm({ title: 'Team band karein?', message: 'Workers ke phone turant alag ho jaayenge. Phir se chalane ke liye nayi team banani hogi.', okText: 'Band karein', danger: true }))) return; try { for (const m of workers) await teamSetMember(m.uid, { active: false }); } catch (e) { toast('Nahi hua – internet dekhein'); return; } }
     } else if (!(await dialogConfirm({ title: 'Is phone ko team se hatayein?', message: 'Ye phone team se alag ho jaayega. Data is phone par bana rahega.', okText: 'Hatayein', danger: true }))) return;
-  } else if (!(await dialogConfirm({ title: 'Team chhodein?', message: 'Is phone se dukaan ka data hat jaayega aur phone ka apna purana data wapas aa jaayega.' + (un ? `\n\n⚠ ${un} note abhi owner tak nahi pahunche – pehle internet chalu karke sync hone dein.` : ''), okText: 'Chhodein', danger: true }))) return;
+  } else if (!(await dialogConfirm({ title: 'Team chhodein?', message: 'Is phone se dukaan ka data hat jaayega aur phone ka apna purana data wapas aa jaayega.' + (un ? `\n\n⚠ ${un} note / entry abhi owner tak nahi pahunche – pehle internet chalu karke sync hone dein.` : ''), okText: 'Chhodein', danger: true }))) return;
   if (Team.api && Team.uid) { try { await tLimit(teamPush(), 15000); await tLimit(Team.api.batch([{ path: `shops/${Team.st.shop}/members/${Team.uid}`, data: { active: false, leftAt: Date.now() }, fields: ['active', 'leftAt'] }]), 10000); } catch (e) { console.error(e); } }
   await teamLeaveLocal(); teamRefreshPage();
 }
@@ -892,7 +893,7 @@ async function teamNewMemberFlow(role) {
   const ed = teamPermEditor(PERM_DEFAULT);
   Sheet.show(el('div', { class: 'tm-new' }, el('h3', { text: '👤 Naya worker jodein' }),
     el('label', { class: 'lbl', text: 'Naam' }), name,
-    el('p', { class: 'msg', text: 'Worker apne notes likhta hai aur (aap chahein to) khata dekh kar vasooli likhta hai. Uska likha sab aapke phone par "👤 naam" ke neeche alag aata hai – khate mein sirf aap publish karte ho.' }), ed.box,
+    el('p', { class: 'msg', text: 'Worker khata book mein entry karta hai aur grahak ko turant WhatsApp / SMS se hisaab bhejta hai. Kisne kitna collection kiya aur kis grahak se – aapke notes ki list mein dikhta hai. Uske likhe notes khate mein sirf aap publish karte ho.' }), ed.box,
     el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Cancel', onclick: () => Sheet.close() }),
       el('button', { class: 'btn ok', id: 'teamMakeCode', text: 'Code banayein', onclick: async ev => {
         const n = name.value.trim().slice(0, 30); if (!n) { toast('Naam likhein'); name.focus(); return; }

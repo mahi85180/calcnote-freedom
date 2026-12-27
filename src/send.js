@@ -157,10 +157,12 @@ const Live = {
   async renew(p) { const old = Object.assign({}, p); await this.drop(old); const q = khParty(p.id); if (!q) return; delete q.lid; q.updatedAt = new Date().toISOString(); await khSave(); await this.put([q]); }
 };
 /* the link for one customer: the short live one when it is online, else the long one that carries everything itself */
+/* a worker's entry that is not on the customer's page yet: the page would show the old balance, so the long link (with everything inside) goes out */
+const khLinkOld = p => typeof teamWorker === 'function' && teamWorker() && KH.data.entries.some(e => e.pend && e.partyId === p.id);
 async function khLinkFor(p) {
   if (!settings.khataLink || !p || !p.id) return '';
   if (Live.on()) { const ok = await Live.put([p]); if (ok.has(p.id)) return Live.url(khParty(p.id).lid); }
-  else if (typeof teamWorker === 'function' && teamWorker() && p.lid) return Live.url(p.lid);
+  else if (typeof teamWorker === 'function' && teamWorker() && p.lid && !khLinkOld(p)) return Live.url(p.lid);
   return (await khCheckLinkPage()) ? khLink(p) : '';
 }
 
@@ -212,7 +214,7 @@ async function khSendList(jobs, title, auto, b) {
   if (autoJobs.length > 3) toast('Message taiyaar ho rahe hain…', 2500);
   // everybody's page first (one upload), then the texts
   const live = settings.khataLink && Live.on() ? await Live.put(jobs.map(j => j.party).filter(p => p.id), 8000) : new Set();
-  const linkOf = async (p, sms) => { const q = khParty(p.id); if (!settings.khataLink || !q) return ''; if (live.has(p.id) || (!Live.can() && q.lid)) return Live.url(q.lid); return sms && settings.smsShort !== false ? '' : ((await khCheckLinkPage()) ? khLink(q) : ''); };
+  const linkOf = async (p, sms) => { const q = khParty(p.id); if (!settings.khataLink || !q) return ''; if (live.has(p.id) || (!Live.can() && q.lid && !khLinkOld(q))) return Live.url(q.lid); return sms && settings.smsShort !== false ? '' : ((await khCheckLinkPage()) ? khLink(q) : ''); };
   const list = [];
   for (const j of jobs) {
     const p = j.party, isAuto = autoJobs.includes(j); const x = { id: newId('q_'), b, pid: p.id, name: p.name, to: p.phone, ch: j.ch, ids: j.ids || [], t: now, title, st: isAuto ? 'wait' : 'todo' }; if (isAuto) x.auto = 1;

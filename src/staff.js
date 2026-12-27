@@ -2,24 +2,26 @@
    STAFF – the worker's own page ("Mera kaam") and the owner's view of it:
    what was collected today, cash in hand, what was handed over, promises
    of customers, lines that were changed or deleted afterwards.
-     work/{uid}  w.{partyId} = promise a customer gave this worker   (written by the worker)
-     cash/{uid}  from, open, h.{id} = cash handed over               (written by the owner)
+     work/{uid}  w.{partyId} = promise a customer gave this worker, k.{id} = khata entries on their way   (written by the worker)
+     cash/{uid}  from, open, h.{id} = cash handed over, tk.{id} = entries taken over                       (written by the owner)
      log/{id}    changed / deleted lines – can only be added, never changed
    ===================================================================== */
-const Staff = { work: new Map(), cash: new Map(), log: null, busy: false };
+const Staff = { work: new Map(), cash: new Map(), log: null, busy: false, mine: null, khIn: false, cashIn: false, col: null };
 /* whose note is it: the worker's id, '' = the owner's own */
 const teamNoteUid = fid => { const f = state.files.find(x => x.id === fid) || state.trash.find(x => x.id === fid); return teamOn() && f && teamIsWorkerNote(f) ? f.own : ''; };
 const staffName = uid => uid === Team.uid ? (Team.st && Team.st.name) || 'Aap' : (Team.members.find(m => m.uid === uid) || {}).name || (state.files.find(f => f.own === uid) || {}).ownName || 'Worker';
-const staffSoon = () => { clearTimeout(staffSoon.t); staffSoon.t = setTimeout(() => { teamRefreshPage(); refreshKhataPages(); }, 120); };
+const staffSoon = () => { clearTimeout(staffSoon.t); staffSoon.t = setTimeout(() => { teamRefreshPage(); refreshKhataPages(); staffColSoon(); }, 120); };
 function staffListen(S, on) {
   if (teamOwner()) {
-    on(`${S}/work`, ch => { for (const c of ch) if (c.data) Staff.work.set(c.id, c.data); else Staff.work.delete(c.id); teamDo(staffTakePromises); staffSoon(); }, 'work', false);
-    on(`${S}/cash`, ch => { for (const c of ch) if (c.data) Staff.cash.set(c.id, c.data); else Staff.cash.delete(c.id); staffSoon(); }, 'cash', false);
+    teamDo(async () => { await khLoad(); for (const e of KH.data.entries) if (e.pend) delete e.pend; });       // this phone was a worker's before
+    on(`${S}/work`, ch => { for (const c of ch) if (c.data) Staff.work.set(c.id, c.data); else Staff.work.delete(c.id); teamDo(staffTakePromises); teamDo(staffTakeEntries); staffSoon(); }, 'work', false);
+    on(`${S}/cash`, (ch, meta) => { for (const c of ch) if (c.data) Staff.cash.set(c.id, c.data); else Staff.cash.delete(c.id); if (!meta || !meta.fromCache) Staff.cashIn = true; teamDo(staffTakeEntries); staffSoon(); }, 'cash', false);
     setTimeout(staffTidy, 20000);
   } else {
     setTimeout(staffCleanBackups, 6000);
-    on(`${S}/work/${Team.uid}`, d => { if (d) { Staff.work.set(Team.uid, d); staffSoon(); } }, 'work', false);
-    on(`${S}/cash/${Team.uid}`, d => { if (d) { Staff.cash.set(Team.uid, d); staffSoon(); } }, 'cash', false);
+    teamDo(staffOverlay);
+    on(`${S}/work/${Team.uid}`, (d, meta) => { if (d) Staff.work.set(Team.uid, d); teamDo(async () => { await staffClear(d, meta); await staffOverlay(); }); staffSoon(); }, 'work', false);
+    on(`${S}/cash/${Team.uid}`, d => { if (d) { Staff.cash.set(Team.uid, d); teamDo(async () => { await staffClear(); await staffOverlay(); }); staffSoon(); } }, 'cash', false);
   }
 }
 /* older versions also made the daily backup on worker phones – copies of the shop's khata in a public folder: they go */
@@ -36,7 +38,7 @@ async function staffCleanBackups() {
   }
   catch (e) { if (/exist|not found/i.test(String(e && e.message))) LS.set('cnf_wbk', Team.st.shop); else console.error(e); }
 }
-async function staffForget() { Staff.work.clear(); Staff.cash.clear(); Staff.log = null; staffLockHide(); }
+async function staffForget() { Staff.work.clear(); Staff.cash.clear(); Staff.log = null; Staff.mine = null; Staff.col = null; Staff.khIn = Staff.cashIn = false; await Store.remove('staff_k'); staffLockHide(); }
 
 /* ---------------- promises ("wada") a worker was given ---------------- */
 function staffOwnDue(pid) { const d = teamWorker() && Staff.work.get(Team.uid); return d && d.w && d.w[pid] ? d.w[pid] : null; }
@@ -54,14 +56,15 @@ async function staffTakePromises() {
 /* ---------------- what somebody wrote: published + still waiting ---------------- */
 async function staffRows(uid, from = '0000-00-00', to = '9999-99-99') {
   await khLoad(); const nm = staffName(uid), out = []; const changed = new Set();
-  const notes = [...state.files, ...state.trash].filter(f => (uid === Team.uid ? (!f.own || f.own === uid) : f.own === uid) && String(f.updatedAt).slice(0, 10) >= from);
+  const notes = [...state.files, ...state.trash].filter(f => (uid === Team.uid ? (!f.own || f.own === uid) : f.own === uid) && (from === '0000-00-00' || khISODay(new Date(f.updatedAt)) >= from));
   for (const f of notes) {
     if (f.deletedAt) continue; let pl; if (f.id === state.fileId) pl = khPlan(); else { const rec = await Store.get(f.id); if (!rec) continue; pl = khPlanFor(f.id, sheetsFromRecord(rec), null, khNoteDay(rec, f)); }
-    const add = (it, st) => { if (it.date >= from && it.date <= to) out.push({ date: it.date, name: it.party ? it.party.name : it.label, amount: it.amount || 0, effect: it.effect, mode: it.mode, reason: it.reasonName, raw: it.raw, st, note: f.title || 'Untitled', i: it.i }); };
+    const add = (it, st) => { if (it.date >= from && it.date <= to) out.push({ date: it.date, pid: it.party ? it.party.id : '', name: it.party ? it.party.name : it.label, amount: it.amount || 0, effect: it.effect, mode: it.mode, reason: it.reasonName, raw: it.raw, st, note: f.title || 'Untitled', i: it.i }); };
     pl.adds.forEach(it => add(it, 'wait')); pl.guess.forEach(it => add(it, 'ask')); pl.unknown.forEach(it => add(it, 'ask')); pl.changes.forEach(([it, e]) => { changed.add(e.id); add(it, 'wait'); });
   }
-  for (const e of KH.data.entries) { if (e.deleted || changed.has(e.id) || !(e.wid ? e.wid === uid : e.by && e.by === nm) || e.date < from || e.date > to) continue; out.push({ date: e.date, name: (khParty(e.partyId) || {}).name || '-', amount: e.amount, effect: e.effect, mode: e.mode, reason: khReasonOf(e).name, raw: e.src ? e.src.line : '', st: 'ok', note: e.src ? e.src.fileTitle : '', at: e.createdAt }); }
-  return out.sort((a, b) => b.date.localeCompare(a.date));
+  for (const e of KH.data.entries) { if (e.deleted || changed.has(e.id) || !(e.wid ? e.wid === uid : e.by && e.by === nm) || e.date < from || e.date > to) continue; out.push({ date: e.date, pid: e.partyId, name: (khParty(e.partyId) || {}).name || '-', amount: e.amount, effect: e.effect, mode: e.mode, reason: khReasonOf(e).name, raw: e.src ? e.src.line : '', st: e.pend ? 'pend' : 'ok', note: e.src ? e.src.fileTitle : '', at: e.createdAt }); }
+  const K = Object.entries(staffK(uid)); if (K.length) { const have = new Set(KH.data.entries.map(e => e.id)), tk = staffTk(uid); for (const [id, x] of K) if (!have.has(id) && staffGood(x) && x.date >= from && x.date <= to && (!tk[id] || Team.khMode === 'names')) out.push({ date: x.date, pid: x.partyId, name: (khParty(x.partyId) || {}).name || x.pn || '-', amount: +x.amount, effect: x.effect, mode: x.mode, reason: x.reasonName, raw: '', st: tk[id] ? 'ok' : 'pend', note: '', at: x.createdAt }); }
+  return out.sort((a, b) => b.date.localeCompare(a.date) || String(b.at || '').localeCompare(String(a.at || '')));
 }
 const STAFF_IN = /nagad|cash|naqad|bikri/i, STAFF_OUT = /kharch|expense|bhada|kiraya/i;
 function staffSum(rows) {
@@ -71,7 +74,7 @@ function staffSum(rows) {
 }
 /* cash in hand = start + collected in cash + cash sales − expenses − handed over */
 async function staffCash(uid) {
-  const c = Staff.cash.get(uid); if (!c || !c.from) return null; const S = staffSum(await staffRows(uid, c.from)); const h = Object.entries(c.h || {}).map(([id, x]) => Object.assign({ id }, x)).filter(x => +x.amt).sort((a, b) => b.at - a.at); const given = khRound(h.reduce((a, x) => a + (+x.amt || 0), 0));
+  const c = Staff.cash.get(uid); if (!c || !c.from || (teamWorker() && Team.khMode === 'names' && staffDirect())) return null; const S = staffSum(await staffRows(uid, c.from)); const h = Object.entries(c.h || {}).map(([id, x]) => Object.assign({ id }, x)).filter(x => +x.amt).sort((a, b) => b.at - a.at); const given = khRound(h.reduce((a, x) => a + (+x.amt || 0), 0));
   return { from: c.from, open: +c.open || 0, S, h, given, left: khRound((+c.open || 0) + S.cash + S.sale - S.cost - given) };
 }
 function staffSaveCash(uid, patch, fields) { const cur = Staff.cash.get(uid) || {}, nx = Object.assign({}, cur, patch, { h: Object.assign({}, cur.h, patch.h) }); for (const [k, v] of Object.entries(nx.h)) if (v && v.__del) delete nx.h[k]; Staff.cash.set(uid, nx); staffSoon(); return Team.api.batch([{ path: `shops/${Team.st.shop}/cash/${uid}`, data: patch, fields }]).catch(e => { console.error(e); toast('Save nahi hua: ' + (e.code || e.message)); }); }
@@ -83,6 +86,117 @@ async function staffCashTake(uid) {
   const C = await staffCash(uid); if (!C) return staffCashStart(uid); const amt = el('input', { type: 'text', inputmode: 'decimal', value: C.left > 0 ? String(C.left) : '', placeholder: '0', autocomplete: 'off', id: 'stCashAmt' }), note = el('input', { type: 'text', placeholder: 'Note (zaroori nahi)', autocomplete: 'off' }), err = el('p', { class: 'kf-err' });
   Sheet.show(el('div', { class: 'kf' }, el('h3', { text: `💵 ${staffName(uid)} ne cash diya` }), el('p', { class: 'msg', text: `Hisaab ke mutabik uske paas ${khMoney(C.left)}${C.left < 0 ? ' (zyada diya)' : ''} hai.` }), el('label', { class: 'lbl', text: 'Kitna mila (₹)' }), amt, el('label', { class: 'lbl', text: 'Note' }), note, err,
     el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Cancel', onclick: () => Sheet.close() }), el('button', { class: 'btn ok', id: 'stCashSave', text: 'Mil gaya ✓', onclick: () => { const v = khEvalAmount(amt.value); if (!Number.isFinite(v) || Math.abs(v) < 0.5) { err.textContent = 'Rakam likhein'; return; } const id = newId('ch_'); staffSaveCash(uid, { h: { [id]: { at: Date.now(), amt: khRound(v), note: note.value.trim().slice(0, 60), by: Team.st.name || 'Owner' } } }, [['h', id]]); Sheet.close(); toast(`✓ ${khMoney(v)} mila – ${staffName(uid)} ke phone par bhi dikhega`); } }))));
+}
+
+/* ---------------- a worker's entry goes straight into the khata ----------------
+   Only owner phones may write the khata.  So the worker's phone puts the entry on his own page (work/{uid}.k) and shows it in
+   its khata at once (e.pend); the first owner phone that is online takes it over under the same id – two owner phones can do
+   that at the same moment, it stays one entry.  cash/{uid}.tk = ids that are safely in the khata: never taken a second time,
+   even if the owner deleted the entry since.  A copy stays on the worker's phone until then. */
+const staffMe = () => Team.uid || (Team.st && Team.st.uid) || '';
+const staffDirect = () => teamWorker() && !!((Team.shop && Team.shop.wkAdd) || Team.st.wkAdd);         // written by an owner phone that knows how to take entries over
+const staffTk = uid => (Staff.cash.get(uid) || {}).tk || {};
+const staffK = uid => Object.assign({}, (Staff.work.get(uid) || {}).k, teamWorker() && uid === staffMe() && Staff.mine ? Staff.mine.k : null);
+async function staffMine() {
+  if (Staff.mine && Staff.mine.shop === Team.st.shop) return Staff.mine; const d = await Store.get('staff_k'); if (!teamOn()) return { shop: '', k: {} };
+  if (!Staff.mine || Staff.mine.shop !== Team.st.shop) Staff.mine = d && d.shop === Team.st.shop && d.k ? d : { shop: Team.st.shop, k: {} }; return Staff.mine;
+}
+const staffMineSave = () => Store.set('staff_k', Staff.mine);
+const staffKOp = l => ({ path: `shops/${Team.st.shop}/work/${staffMe()}`, data: { k: Object.fromEntries(l.map(([id, x]) => { const o = Object.assign({}, x); delete o.ok; return [id, o]; })) }, fields: l.map(([id]) => ['k', id]) });
+function staffSendK(l) { if (!Team.api || !l.length) return; Team.api.batch([staffKOp(l)]).catch(e => { console.error(e); toast(`${l.length} entry owner tak nahi gayi – internet dekhein (phone mein surakshit hai)`, 5000); }); }
+async function staffEntry(p, r, amount, effect, date, mode, note) {
+  const now = new Date().toISOString(), id = newId('ke_'), x = { partyId: p.id, date, amount, effect, reason: r.id, reasonName: r.name, mode: mode || '', note: String(note || '').trim().slice(0, 200), createdAt: now, pn: p.name };
+  const M = await staffMine(); M.k[id] = x; await staffMineSave(); staffSendK([[id, x]]); await staffOverlay(); staffSoon(); return staffAsEntry(id, x, staffMe(), Team.st.name);
+}
+const staffAsEntry = (id, x, uid, by) => ({ id, partyId: String(x.partyId), date: x.date, amount: khRound(+x.amount), effect: x.effect, reason: x.reason || '', reasonName: String(x.reasonName || ''), mode: x.mode || '', note: String(x.note || ''), src: null, createdAt: x.createdAt, updatedAt: x.createdAt, hist: [], msgs: [], by: by || 'Worker', wid: uid });
+const staffGood = x => !!x && !!x.partyId && +x.amount > 0 && Number.isFinite(+x.amount) && /^\d{4}-\d\d-\d\d$/.test(x.date) && ['gave', 'got', 'none'].includes(x.effect) && !!Date.parse(x.createdAt);
+/* worker phone: own entries that no owner phone has taken over yet, on top of the khata from the server */
+async function staffOverlay() {
+  if (!teamWorker()) return; await khLoad(); await staffMine(); if (!teamWorker()) return; const D = KH.data, me = staffMe(), tk = staffTk(me), day = Date.now() - 864e5; let ch = false;
+  const K = Team.khMode === 'names' ? {} : staffK(me), have = new Set(D.entries.map(e => e.id)), open = id => !!K[id] && !(tk[id] && tk[id] < day);
+  if (D.entries.some(e => e.pend && !open(e.id))) { D.entries = D.entries.filter(e => !e.pend || open(e.id)); ch = true; }
+  if (Team.khMode !== 'names') for (const [id, x] of Object.entries(K)) if (!have.has(id) && open(id) && staffGood(x)) { D.entries.push(Object.assign(staffAsEntry(id, x, me, Team.st.name), { pend: 1 })); ch = true; }
+  if (ch) { Team.applying++; const s = khSave(); Team.applying--; await s; }
+}
+/* worker phone: what is safely in the khata leaves his page; what the server does not have (yet) is sent again */
+async function staffClear(d, meta) {
+  if (!teamWorker()) return; await khLoad(); const M = await staffMine(), me = staffMe(); if (!teamWorker()) return; const tk = staffTk(me), now = Date.now(), srv = (Staff.work.get(me) || {}).k || {}; let ch = false;
+  if (meta && !meta.fromCache && !meta.hasPendingWrites) {
+    const k = (d && d.k) || {}, miss = []; for (const [id, x] of Object.entries(M.k)) { if (k[id]) { if (!x.ok) { x.ok = 1; ch = true; } } else if (!tk[id]) miss.push([id, x]); }
+    if (miss.length && now - (Staff.again || 0) > 60000) { Staff.again = now; staffSendK(miss.slice(0, 200)); }
+  }
+  const names = Team.khMode === 'names', ei = names ? null : new Map(KH.data.entries.map(e => [e.id, e])), gone = [];
+  for (const id of new Set([...Object.keys(srv), ...Object.keys(M.k)])) { if (!tk[id]) continue; const e = ei && ei.get(id); if (names ? now - tk[id] > 35 * 864e5 : (e && !e.pend) || now - tk[id] > 864e5) gone.push(id); }
+  if (gone.length && Team.api) { for (const id of gone) { if (M.k[id]) { delete M.k[id]; ch = true; } delete srv[id]; } Team.api.batch([{ path: `shops/${Team.st.shop}/work/${me}`, data: { k: Object.fromEntries(gone.slice(0, 300).map(id => [id, Team.api.del()])) }, fields: gone.slice(0, 300).map(id => ['k', id]) }]).catch(e => console.error(e)); }
+  if (ch) { await staffMineSave(); staffSoon(); }
+}
+const staffUnsent = () => teamWorker() && Staff.mine ? Object.values(Staff.mine.k).filter(x => !x.ok).length : 0;
+/* owner phone: take the entries of the workers into the khata */
+async function staffTakeEntries() {
+  if (!teamOwner() || !Staff.khIn || !Staff.cashIn) return; const L = []; for (const [uid, d] of Staff.work) { const tk = staffTk(uid); for (const [id, x] of Object.entries((d && d.k) || {})) if (!tk[id]) L.push([uid, id, x]); } if (!L.length) return;
+  await khLoad(); const D = KH.data, have = new Set(D.entries.map(e => e.id)), done = new Map(), fresh = []; const ready = (uid, id) => { let a = done.get(uid); if (!a) done.set(uid, a = []); a.push(id); };
+  for (const [uid, id, x] of L) {
+    if (have.has(id)) { const pe = Team.pushed.e[id]; if (pe && pe[0] !== undefined) ready(uid, id); continue; }                    // in the khata and on the server
+    if (!staffGood(x) || Team.pushed.e[id]) { ready(uid, id); continue; }                                                              // was there already and has been deleted since
+    const e = staffAsEntry(id, x, uid, staffName(uid)); let p = khParty(e.partyId);
+    if (!p) { p = khResolve(x.pn || ''); if (p) e.partyId = p.id; }                                                                    // joined with another khata meanwhile
+    if (!p) { const b = (D.bin || []).find(b => b.p.id === e.partyId), at = new Date().toISOString(); D.parties.push(Object.assign({ phone: '', type: 'customer', aliases: [], channel: '', note: '', createdAt: x.createdAt }, b ? tClean(b.p) : null, { id: e.partyId, name: (b && b.p.name) || String(x.pn || 'Bina naam').slice(0, 80), opening: 0, updatedAt: at })); KH.ver++; }      // khata deleted meanwhile: money is never left without a name
+    D.entries.push(e); have.add(id); fresh.push(e);
+  }
+  if (fresh.length) {
+    await khSave(); const now = Date.now(), nw = fresh.filter(e => now - Date.parse(e.createdAt) < 6 * 36e5);
+    if (nw.length) { const e = nw[nw.length - 1], p = khParty(e.partyId); toast(nw.length === 1 ? `👤 ${e.by}: ${p ? p.name : ''} · ${e.reasonName} ${khMoney(e.amount)} – khate mein jud gaya` : `👤 Workers ki ${nw.length} nayi entry khate mein jud gayi`, 4000); }
+  }
+  const ops = []; for (const [uid, ids] of done) { const l = ids.slice(0, 300), at = Date.now(), cur = Staff.cash.get(uid) || {}, tk = Object.fromEntries(l.map(id => [id, at])); Staff.cash.set(uid, Object.assign({}, cur, { tk: Object.assign({}, cur.tk, tk) })); ops.push({ path: `shops/${Team.st.shop}/cash/${uid}`, data: { tk }, fields: l.map(id => ['tk', id]) }); }
+  if (ops.length) Team.api.batch(ops).catch(e => console.error(e));
+}
+/* the owner's app tells the workers' phones that it takes entries; writing and sending is switched on once for everybody */
+async function staffTurnOn() {
+  if (!teamOwner() || !Team.api || !Team.shop || Team.shop.wkAdd || !Team.membersFull || Staff.turning) return; Staff.turning = true;
+  const S = 'shops/' + Team.st.shop, ops = [{ path: S, data: { wkAdd: 1 }, fields: ['wkAdd'] }];
+  for (const m of Team.members) if (m.role === 'worker' && m.active !== false && m.perms && (m.perms.collect === false || m.perms.messages === false)) ops.push({ path: `${S}/members/${m.uid}`, data: { perms: { collect: true, messages: true } }, fields: [['perms', 'collect'], ['perms', 'messages']] });
+  try { await Team.api.batch(ops); } catch (e) { console.error(e); setTimeout(() => { Staff.turning = false; }, 60000); return; } Staff.turning = false;
+}
+
+/* ---------------- owner: notes list → who collected how much, from whom ---------------- */
+const staffColPer = () => Staff.colPer || (Staff.colPer = LS.get('cnf_colper', '') || 'today');
+async function staffCollect(per) {
+  const [a, b] = staffRange(per), out = []; const W = Team.members.filter(m => m.role === 'worker' && m.active !== false).map(m => m.uid); for (const f of state.files) if (teamIsWorkerNote(f) && !W.includes(f.own)) W.push(f.own); for (const e of KH.data.entries) if (e.wid && !W.includes(e.wid) && !e.deleted && e.date >= a && e.date <= b) W.push(e.wid);
+  for (const uid of W) {
+    const all = await staffRows(uid, a, b), G = new Map(), x = { uid, name: staffName(uid), cash: 0, upi: 0, wait: 0, active: Team.members.some(m => m.uid === uid && m.active !== false) }; for (const e of KH.data.entries) if (e.wid === uid && x.name === 'Worker' && e.by) x.name = e.by;
+    for (const r of all) { if (r.st === 'wait' || r.st === 'ask') x.wait++; if (r.effect !== 'got') continue; if (r.mode === 'upi') x.upi += r.amount; else x.cash += r.amount; const k = r.pid || khNorm(r.name); let g = G.get(k); if (!g) G.set(k, g = { pid: r.pid || '', name: r.name, sum: 0, n: 0, cash: 0, upi: 0, wait: 0, at: '' }); g.sum += r.amount; g.n++; g[r.mode === 'upi' ? 'upi' : 'cash'] += r.amount; if (r.st !== 'ok') g.wait++; const t = r.at || r.date; if (t > g.at) g.at = t; }
+    x.sum = khRound(x.cash + x.upi); x.cash = khRound(x.cash); x.upi = khRound(x.upi); x.list = [...G.values()].sort((p, q) => q.at.localeCompare(p.at)); if (x.active || x.sum || x.wait) out.push(x);
+  }
+  return out.sort((p, q) => q.sum - p.sum || p.name.localeCompare(q.name));
+}
+function staffColBox() {                                             // drawn from what is known, then counted again
+  const box = el('div', { id: 'wkCol', class: 'wc' }); staffColDraw(box); staffColSoon(30); return box;
+}
+function staffColSoon(ms = 250) {
+  clearTimeout(staffColSoon.t); staffColSoon.t = setTimeout(async () => {
+    if (!teamOwner() || !$('#wkCol') || !$('#sidebar').classList.contains('open')) return; const per = staffColPer(), n = Staff.colN = (Staff.colN || 0) + 1;
+    try { await khLoad(); const L = await staffCollect(per); if (n !== Staff.colN || per !== staffColPer()) return; Staff.col = { per, L }; const box = $('#wkCol'); if (box) staffColDraw(box); } catch (e) { console.error(e); }
+  }, ms);
+}
+function staffColDraw(box) {
+  const per = staffColPer(), C = Staff.col && Staff.col.per === per ? Staff.col.L : null, wait = C ? C.reduce((a, x) => a + x.wait, 0) : 0, sum = C ? khRound(C.reduce((a, x) => a + x.sum, 0)) : 0; const out = [];
+  out.push(el('div', { class: 'side-section wc-h' }, 'Kisne kitna collection kiya'), el('div', { class: 'chips wc-per' }, ...STAFF_PER.map(([k, l]) => el('button', { class: 'chip' + (per === k ? ' active' : ''), 'data-cper': k, text: l, onclick: () => { Staff.colPer = k; LS.set('cnf_colper', k); staffColDraw(box); staffColSoon(10); } }))));
+  if (!C) out.push(el('p', { class: 'wc-e', text: 'Hisaab ho raha hai…' }));
+  else {
+    if (C.length > 1) out.push(el('div', { class: 'wc-t' }, el('span', { text: 'Kul collection' }), el('b', { text: khMoney(sum) })));
+    for (const x of C) {
+      const key = 'wk_' + x.uid, open = openFolders.has(key), notes = sortedFiles().filter(f => teamIsWorkerNote(f) && f.own === x.uid);
+      out.push(el('button', { class: 'wc-w' + (open ? ' open' : ''), 'data-wk': x.uid, 'aria-expanded': String(open), onclick: () => { if (open) openFolders.delete(key); else openFolders.add(key); LS.set('cnf_open_folders', [...openFolders].join(',')); staffColDraw(box); } },
+        el('span', { class: 'arrow', text: '▶' }), el('span', { class: 'mid' }, el('b', { text: x.name }), el('small', { text: x.list.length ? [`${x.list.length} grahak`, x.cash ? `cash ${khMoney(x.cash)}` : '', x.upi ? `UPI ${khMoney(x.upi)}` : ''].filter(Boolean).join(' · ') : 'Kuch nahi mila' })), el('b', { class: 'amt', text: khMoney(x.sum) })));
+      if (!open) continue;
+      for (const g of x.list) out.push(el('button', { class: 'wc-c', 'data-pid': g.pid, onclick: () => { if (!g.pid) return; closeSidebar(); khOpenParty(g.pid); } }, el('span', { class: 'mid' }, el('b', { text: g.name }), el('small', { text: [per === 'today' || per === 'yday' ? (g.at.length > 10 ? khTime(g.at) : '') : khShortDate(g.at.length > 10 ? khISODay(new Date(g.at)) : g.at), g.cash && g.upi ? `cash ${khMoney(g.cash)} + UPI ${khMoney(g.upi)}` : g.upi ? 'UPI' : 'cash', g.n > 1 ? `${g.n} baar` : '', g.wait ? '⏳ publish baaki' : ''].filter(Boolean).join(' · ') })), el('b', { class: 'amt', text: khMoney(g.sum) })));
+      out.push(el('button', { class: 'wc-l', 'data-more': x.uid, text: 'Udhaar, cash aur poora hisaab ›', onclick: () => { closeSidebar(); Staff.uid = x.uid; openPage('staff'); } }));
+      if (notes.length) { const nk = 'wkn_' + x.uid, no = openFolders.has(nk); out.push(el('div', { class: 'folder wk' + (no ? ' open' : ''), 'data-folder': nk, role: 'button' }, el('span', { class: 'arrow', text: '▶' }), el('span', { class: 'fname', text: `${x.name} ke likhe note` }), el('span', { class: 'fcount', text: String(notes.length) }))); if (no) notes.forEach(f => out.push(fileRow(f, true))); }
+    }
+    if (!C.length) out.push(el('p', { class: 'wc-e', text: 'Abhi koi worker nahi juda.' }));
+    if (wait) out.push(el('button', { class: 'side-pub', id: 'teamPublishAll', onclick: () => { closeSidebar(); khPublishAll(); } }, el('span', { class: 'ic', html: svg('publish') }), el('span', {}, el('b', { text: `Workers ke note mein ${wait} line publish baaki` }), el('small', { text: 'Dekh kar ek saath khate mein daalein' }))));
+  }
+  out.push(el('div', { class: 'side-section wk-mine', text: 'Mere notes' })); box.replaceChildren(...out);
 }
 
 /* ---------------- changed / deleted lines ---------------- */
@@ -97,10 +211,11 @@ function staffDiff(a, b) {
 async function staffLoadLog(force) { if (!teamOwner() || !Team.api || (Staff.log && !force && Date.now() - Staff.log.at < 60000)) return Staff.log ? Staff.log.list : []; try { Staff.log = { at: Date.now(), list: await tLimit(Team.api.list(`shops/${Team.st.shop}/log`, { order: 'at', limit: 200 }), 15000) }; } catch (e) { console.error(e); Staff.log = { at: Date.now(), list: (Staff.log && Staff.log.list) || [], err: 1 }; } return Staff.log.list; }
 async function staffTidy() {                                         // owner phone, once a day: activity older than 60 days goes
   if (!teamOwner() || !Team.api || LS.get('cnf_logday', '') === khToday()) return; LS.set('cnf_logday', khToday());
-  try { const old = await Team.api.list(`shops/${Team.st.shop}/log`, { where: ['at', '<', Date.now() - 60 * 864e5], limit: 300 }); if (old.length) await Team.api.batch(old.map(x => ({ t: 'del', path: `shops/${Team.st.shop}/log/${x.id}` }))); } catch (e) { console.error(e); }
+  try { const old = await Team.api.list(`shops/${Team.st.shop}/log`, { where: ['at', '<', Date.now() - 60 * 864e5], limit: 300 }); if (old.length) await Team.api.batch(old.map(x => ({ t: 'del', path: `shops/${Team.st.shop}/log/${x.id}` })));   for (const [uid, c] of Staff.cash) { const k = (Staff.work.get(uid) || {}).k || {}, old = Object.entries(c.tk || {}).filter(([id, at]) => !k[id] && at < Date.now() - 3 * 864e5).slice(0, 300).map(x => x[0]); if (old.length) await Team.api.batch([{ path: `shops/${Team.st.shop}/cash/${uid}`, data: { tk: Object.fromEntries(old.map(id => [id, Team.api.del()])) }, fields: old.map(id => ['tk', id]) }]); }
+  } catch (e) { console.error(e); }
 }
 
-/* ---------------- collection: "Mile ₹500" → a line in today's Vasooli note ---------------- */
+/* ---------------- collection while the owner's app is older than 5.1: a line in today's Vasooli note ---------------- */
 async function teamCollect(p, r, amount, date, mode, note) {
   const d = khDate(date), dd = `${pad2(d.getDate())}/${pad2(d.getMonth() + 1)}/${d.getFullYear()}`, title = 'Vasooli ' + khShortDate(date);
   const rem = [mode === 'upi' ? 'upi' : mode === 'cash' ? 'cash' : '', String(note || '').replace(/[\n#/]+/g, ' ').trim().slice(0, 60)].filter(Boolean).join(' · ');
@@ -149,7 +264,7 @@ function staffQuick() {
 const STAFF_PER = [['today', 'Aaj'], ['yday', 'Kal'], ['week', '7 din'], ['month', 'Is mahine']];
 function staffRange(k) { const t = khToday(), d = new Date(); if (k === 'yday') { d.setDate(d.getDate() - 1); const y = khISODay(d); return [y, y]; } if (k === 'week') { d.setDate(d.getDate() - 6); return [khISODay(d), t]; } if (k === 'month') return [khISODay(new Date(d.getFullYear(), d.getMonth(), 1)), t]; return [t, t]; }
 const staffTiles = S => el('div', { class: 'kd-tiles' }, ...[['Cash mila', S.cash, 'got'], ['UPI mila', S.upi, 'got'], ['Udhaar diya', S.gave, 'gave'], S.sale || S.cost ? ['Nagad bikri − kharcha', S.sale - S.cost, ''] : ['Kul line', S.n, '', 1]].map(([l, v, c, plain]) => el('div', { class: 'kd-tile ' + c }, el('span', { text: l }), el('b', { text: plain ? String(v || 0) : khMoney(v) }))));
-const staffRowEl = r => el('div', { class: 'st-r ' + r.st }, el('span', { class: 'mid' }, el('b', { text: `${r.name} · ${r.reason || ''}` }), el('small', { text: [khShortDate(r.date), r.mode === 'upi' ? 'UPI' : r.mode === 'cash' ? 'cash' : '', r.st === 'ok' ? '✓ khate mein' : r.st === 'ask' ? '? naam pakka nahi' : '⏳ publish baaki', r.note].filter(Boolean).join(' · ') })), el('b', { class: r.effect === 'got' ? 'kk-give' : r.effect === 'gave' ? 'kk-get' : '', text: khMoney(r.amount) }));
+const staffRowEl = r => el('div', { class: 'st-r ' + r.st }, el('span', { class: 'mid' }, el('b', { text: `${r.name} · ${r.reason || ''}` }), el('small', { text: [khShortDate(r.date), r.mode === 'upi' ? 'UPI' : r.mode === 'cash' ? 'cash' : '', r.st === 'ok' ? '✓ khate mein' : r.st === 'pend' ? '✓ likh liya · owner ke phone tak ja raha hai' : r.st === 'ask' ? '? naam pakka nahi' : '⏳ publish baaki', r.note].filter(Boolean).join(' · ') })), el('b', { class: r.effect === 'got' ? 'kk-give' : r.effect === 'gave' ? 'kk-get' : '', text: khMoney(r.amount) }));
 function staffCashCard(C, uid) {
   if (!C) return teamOwner() ? el('button', { class: 'kk-pend kk-cloud', id: 'stCashStart', onclick: () => staffCashStart(uid) }, el('span', { text: '💵' }), el('span', { class: 'm' }, el('b', { text: 'Cash ka hisaab chalu karein' }), el('small', { text: 'Kitna cash uske paas hai aur kitna aapko diya – hamesha saamne' })), el('span', { text: '›' })) : '';
   return el('div', { class: 'kk-rsum st-cash' }, el('div', { class: 'r1 big' }, el('span', { text: teamOwner() ? 'Uske paas cash hona chahiye' : 'Aapke paas dukaan ka cash' }), el('b', { id: 'stCashLeft', text: (C.left < 0 ? '−' : '') + khMoney(C.left) })),
@@ -159,7 +274,7 @@ function staffCashCard(C, uid) {
 }
 async function staffRenderMine(body) {                              // the worker's own page
   const wrap = el('div', { class: 'kk' }), per = Staff.per || 'today', [a, b] = staffRange(per); const un = Team.dirty.notes.size, tr = teamTroubles();
-  wrap.append(el('div', { class: 'st-me' }, el('div', {}, el('b', { text: Team.st.name || 'Worker' }), el('span', { text: Team.st.shopName || '' })), el('button', { class: 'chip', id: 'stTeam', text: tr.length ? '⚠ Sync dekhein' : Team.status === 'ok' && !un ? '✓ Owner tak pahunch gaya' : 'Bheja ja raha hai…', onclick: () => openPage('team') })));
+  wrap.append(el('div', { class: 'st-me' }, el('div', {}, el('b', { text: Team.st.name || 'Worker' }), el('span', { text: Team.st.shopName || '' })), el('button', { class: 'chip', id: 'stTeam', text: tr.length ? '⚠ Sync dekhein' : Team.status === 'ok' && !un && !staffUnsent() ? '✓ Owner tak pahunch gaya' : 'Bheja ja raha hai…', onclick: () => openPage('team') })));
   for (const t of tr) wrap.append(el('div', { class: 'p-note err', text: t.t + (t.sub ? ' – ' + t.sub : '') }));
   wrap.append(el('div', { class: 'st-go' }, can('khataAdd') ? el('button', { class: 'btn kk-got', id: 'stCollect', text: '⬇ Paisa mila – likhein', onclick: staffQuick }) : '', can('khataView') && can('khataBalance') ? el('button', { class: 'btn cancel', id: 'stVas', text: '🏃 Vasooli list', onclick: () => openPage('kvasooli') }) : ''));
   wrap.append(el('div', { class: 'chips kk-per' }, ...STAFF_PER.map(([k, l]) => el('button', { class: 'chip' + (per === k ? ' active' : ''), 'data-sper': k, text: l, onclick: () => { Staff.per = k; teamRefreshPage(); } }))));

@@ -291,3 +291,23 @@ html[data-theme="dark"] .tm-st.ok,html[data-theme="black"] .tm-st.ok{background:
 .kp-photo{margin:4px 0 10px;text-align:center}.kp-photo img{width:100%;max-width:520px;border-radius:12px;border:1px solid var(--border);display:block;margin:0 auto;background:#fff}
 .kp-photo small{display:block;margin-top:6px;color:var(--text-3);font-size:12.5px}
 .kk-acts button{font-size:12.5px;white-space:nowrap}
+
+/* owner's notes list: who collected how much, from whom */
+.wc{padding-bottom:4px}
+.wc-per{padding:2px 14px 8px;display:flex;flex-wrap:wrap}
+.wc-t{display:flex;justify-content:space-between;align-items:center;padding:6px 18px 8px;font-size:14px;color:var(--text-2)}
+.wc-t b{font-size:18px;color:var(--text)}
+.wc-e{padding:6px 18px 10px;margin:0;font-size:14px;color:var(--text-2)}
+.wc-w,.wc-c{display:flex;align-items:center;width:100%;border:0;background:none;color:var(--text);text-align:left;font:inherit;cursor:pointer;min-height:54px;padding:7px 18px 7px 12px}
+.wc-w .arrow{width:22px;flex:none;text-align:center;color:var(--text-2);font-size:13px;transition:transform .15s}
+.wc-w.open .arrow{transform:rotate(90deg)}
+.wc .mid{flex:1;min-width:0;display:flex;flex-direction:column}
+.wc .mid b{font-size:15px;font-weight:650;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.wc .mid small{font-size:12.5px;color:var(--text-2);margin-top:2px}
+.wc .amt{flex:none;margin-left:10px;font-size:16px;font-weight:700;color:var(--strong)}
+.wc-c{padding-left:36px;min-height:48px}
+.wc-c .mid b{font-weight:500;font-size:14.5px}
+.wc-c .amt{font-size:14.5px;font-weight:600;color:var(--text)}
+.wc-l{display:block;width:100%;border:0;background:none;text-align:left;font:inherit;font-size:13.5px;font-weight:600;color:var(--strong);padding:10px 18px 12px 36px;cursor:pointer}
+.wc .folder.wk{margin-left:24px}
+.kp-said{font-weight:600;color:var(--text);margin-top:-4px}
