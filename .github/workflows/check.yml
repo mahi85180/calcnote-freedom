@@ -79,7 +79,7 @@ jobs:
         run: |
           set -o pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
-          npm ci > /dev/null && npm run build && npx cap sync android
+          npm ci > /dev/null && npm run build && npx cap sync android && rm -rf android/app/src/main/assets/public/app
           # same key as the release (so it installs over it), but the test may look into the app
           sed -i 's/"webContentsDebuggingEnabled": *false/"webContentsDebuggingEnabled": true/' android/app/src/main/assets/capacitor.config.json && grep -n Debugging android/app/src/main/assets/capacitor.config.json
           cd android && chmod +x gradlew && ./gradlew assembleRelease lintVitalRelease --no-daemon --stacktrace 2>&1 | tee ../gradle.log | grep -vE "^$|UP-TO-DATE|NO-SOURCE" | tail -60
