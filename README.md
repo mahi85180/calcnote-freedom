@@ -4,7 +4,7 @@ Notepad + calculator in one app. Write one calculation per line (`gopi 12+7`, `M
 
 ## 📱 Install on your Android phone
 
-1. Open **[Releases → Latest](../../releases/latest)** on your phone.
+1. Open **[tinyurl.com/CalcNoteFreedom](https://tinyurl.com/CalcNoteFreedom)** (or [Releases → Latest](../../releases/latest)) on your phone.
 2. Download the file `CalcNote-Freedom-….apk`.
 3. Open it. If Android asks, allow **Install unknown apps**.
 4. Future versions install **over** the old one, and your files are kept.

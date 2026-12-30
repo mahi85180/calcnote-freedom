@@ -2,7 +2,7 @@
 <html lang="en" data-theme="light">
 <head>
 <meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://*.googleapis.com https://api.github.com https://*.github.io; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self' data: blob: https://*.googleapis.com https://api.github.com https://*.github.io https://uab.m-singh737475.workers.dev; worker-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'none'">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover, interactive-widget=resizes-content">
 <meta name="theme-color" content="#2F5BEA">
 <meta name="mobile-web-app-capable" content="yes">
@@ -2601,7 +2601,7 @@ function openHelp() {
       el('button', { class: 'btn ok', text: 'Open example', onclick: async () => { Sheet.close(); closeAllPages(); await createFile('Example', [fmtDate(), 'Groceries:', 'Milk 2 × 28', 'Bread: ₹45', 'Eggs 12 x 6.5', 'sum', '', 'gopi 12+7', 'suri 34+40+7', '', 'rent = 15000', 'Rent per year: rent * 12', 'GST price: 2500 + 18%', '// tap any answer to copy it', '']); } }))));
 }
 function docSheet(title, text) { Sheet.show(el('div', {}, el('h3', { text: title }), el('div', { class: 'doc', text }), el('div', { class: 'sheet-actions' }, el('button', { class: 'btn ok', text: 'Close', onclick: () => Sheet.close() })))); }
-const PRIVACY = `${APP.name} does not collect, send or sell any data.\n\n• All files and settings are stored only on this device.\n• The only network request is the update check (GitHub Releases), which you can switch off in Settings → Features.\n• Backups and exports are created only when you ask for them, and you choose where they go.\n• Uninstalling the app (or clearing its data) deletes everything, so keep a backup.`;
+const PRIVACY = `${APP.name} does not collect or sell your notes or your khata.\n\n• All files and settings are stored on this device.\n• The app looks for updates (GitHub Releases) and for a message from its maker. With that it tells its version and that it was opened today, so that phones can be counted. No name, number, ID, note or khata is sent. You can switch both off in Settings → Features.\n• Only if you switch on Team, customer links or a cloud backup, the data for that goes to the server you use for it.\n• Backups and exports are created only when you ask for them, and you choose where they go.\n• Uninstalling the app (or clearing its data) deletes everything, so keep a backup.`;
 const LICENSES = `qrcode-generator 1.4.4 – MIT License\nCopyright (c) 2009 Kazuhiko Arase\nhttps://github.com/kazuhikoarase/qrcode-generator\n\nmath.js 11.8.0 – Apache License 2.0\nCopyright (C) 2013-2023 Jos de Jong\nhttps://mathjs.org\n\nCapacitor – MIT License\nCopyright (c) 2017-present Ionic\nhttps://capacitorjs.com\n\n${APP.name} – MIT License\n${APP.repo}`;
 
 /* ---------------- Settings pages (schema driven) ---------------- */
@@ -2888,7 +2888,7 @@ async function resetSettings() {
   persistSettings(); fmtCache.clear(); applySettings(); render(true); refreshOpenPage(); toast('Settings reset ✓');
 }
 async function shareApp() {
-  const text = `${APP.name} – a free notepad calculator for Android. Download: ${APP.repo}/releases/latest`;
+  const text = `${APP.name} – a free notepad calculator for Android. Download: ${Remote.link}`;
   if (Native.on) { try { await Native.shareText(APP.name, text); return; } catch (e) { return; } }
   if (navigator.share) { try { await navigator.share({ title: APP.name, text }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
   const ok = await copyText(text); toast(ok ? 'Link copied ✓' : 'Could not copy');
@@ -2961,7 +2961,7 @@ async function init() {
   if (settings.kpStart && settings.keypadEnabled) openKeypad();
   const app = Native.p('App'); if (app) { try { app.addListener('backButton', nativeBack); } catch (e) {} }
   if (!Native.on && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
-  Updater.auto();
+  Updater.auto(); setTimeout(() => Remote.auto().catch(e => console.error(e)), 9000);
   setTimeout(() => { khAutoBackup(); Cloud.auto(6); KhSnap.daily().catch(e => console.error(e)); }, 8000);
   SendQ.start();
   if (teamOn()) { teamApplyLocalRole(); staffLockCheck(); setTimeout(() => teamConnect(), 600); }

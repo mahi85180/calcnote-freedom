@@ -96,7 +96,7 @@ jobs:
       - id: web_build
         run: npm run build
       - id: cap_sync
-        run: npx cap sync android
+        run: npx cap sync android && rm -rf android/app/src/main/assets/public/app
 
       - id: gradle
         name: Gradle build

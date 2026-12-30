@@ -849,7 +849,7 @@ function teamPermEditor(perms) {
   return { box, get: () => Object.assign({}, P) };
 }
 function teamCodeSheet(code, who, role) {
-  const msg = `${APP.name} – ${Team.st.shopName || 'dukaan'} ki team mein judne ka code:\n\n${code}\n\n1. App install karein: ${APP.repo}/releases/latest\n2. App kholein → ⚙ Settings → Team / Multi-device → "Code se judein" → ye code daalein.\n\nCode ek hi phone mein chalega, 48 ghante tak.`;
+  const msg = `${APP.name} – ${Team.st.shopName || 'dukaan'} ki team mein judne ka code:\n\n${code}\n\n1. App install karein: ${Remote.link}\n2. App kholein → ⚙ Settings → Team / Multi-device → "Code se judein" → ye code daalein.\n\nCode ek hi phone mein chalega, 48 ghante tak.`;
   let qr = null; try { qr = qrCanvas(code, 220); } catch (e) {}
   Sheet.show(el('div', { class: 'tm-code' },
     el('h3', { text: role === 'owner' ? '🔐 Aapke doosre phone ka code' : `🔑 ${who} ka code` }),
@@ -934,6 +934,7 @@ function teamJoinSheet() {
   setTimeout(() => inp.focus(), 300);
 }
 function teamCreateSheet() {
+  if (!Remote.teamsOpen()) { toast('Nayi team abhi band hai – thodi der baad dekhein. Baaki app poora chalta hai.', 5000); return; }
   const inp = el('input', { type: 'text', id: 'teamShopName', value: settings.khataShop || '', placeholder: 'Dukaan ka naam', autocomplete: 'off' });
   const go = el('button', { class: 'btn ok', id: 'teamCreateGo', text: 'Team banayein', onclick: async () => {
     go.disabled = true; go.textContent = 'Ban rahi hai…';

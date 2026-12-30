@@ -1,0 +1,73 @@
+<!doctype html>
+<html lang="hi-Latn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; img-src 'self'; media-src 'self'; connect-src https://api.github.com https://uab.m-singh737475.workers.dev; base-uri 'none'; form-action 'none'">
+<title>CalcNote Freedom – bahi-khata ab phone mein</title>
+<meta name="description" content="Naam aur rakam likho, total apne aap. Har grahak ka khata, WhatsApp / SMS se hisaab. Bilkul free, bina internet bhi likho.">
+<meta property="og:title" content="CalcNote Freedom – bahi-khata ab phone mein">
+<meta property="og:description" content="Naam aur rakam likho, total apne aap. Bilkul free Android app.">
+<meta property="og:image" content="https://mahi85180.github.io/calcnote-freedom/app/square.png">
+<meta property="og:url" content="https://mahi85180.github.io/calcnote-freedom/app/">
+<meta name="theme-color" content="#A3161F">
+<link rel="icon" href="../icon-192.png">
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#A3161F;color:#fff;font:18px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+main{max-width:980px;margin:0 auto;padding:28px 20px 48px;display:grid;gap:32px;grid-template-columns:minmax(0,1fr)}
+.name{display:flex;align-items:center;gap:12px;font-weight:700;font-size:18px}.name img{width:52px;height:52px;border-radius:13px}
+h1{font-size:clamp(40px,11vw,68px);line-height:1;letter-spacing:-.03em;margin:22px 0 14px;font-weight:850;text-wrap:balance}
+.lead{font-size:20px;margin:0 0 24px;max-width:30em}
+.get{display:block;background:#FFC21A;color:#1B1720;text-align:center;text-decoration:none;font-weight:800;font-size:21px;padding:18px;border-radius:16px;max-width:420px}
+.get:hover{background:#FFD04D}.get:focus-visible,a:focus-visible,summary:focus-visible{outline:4px solid #fff;outline-offset:3px}
+.sub{font-size:15px;margin:10px 0 0;color:#FFE9D2}a{color:#fff}
+video{width:100%;max-width:340px;border-radius:28px;border:8px solid #1B1720;display:block;margin:0 auto;background:#1B1720;aspect-ratio:9/16}
+section{border-top:3px dashed #F2C9A0;padding-top:24px}h2{font-size:24px;margin:0 0 12px}
+ol,ul{margin:0;padding-left:1.3em}li{margin:9px 0}
+.help{background:#7F0F17;border-radius:14px;padding:14px 18px;margin-top:18px;font-size:16px}
+@media(min-width:820px){main{grid-template-columns:1.25fr .9fr;column-gap:56px;padding-top:56px}.v{grid-row:1/span 3;grid-column:2}section{grid-column:1}}
+</style>
+</head>
+<body>
+<main>
+<div>
+<div class="name"><img src="../icon-192.png" alt="">CalcNote Freedom</div>
+<h1>Bahi-khata ab phone mein.</h1>
+<p class="lead">Naam aur rakam likho, total apne aap. Har grahak ka alag khata, aur WhatsApp ya SMS se hisaab.</p>
+<a class="get" id="get" href="https://github.com/mahi85180/calcnote-freedom/releases/latest">Free download (Android)</a>
+<p class="sub" id="info">Android 7 ya naya phone</p>
+<p class="sub" id="other" hidden></p>
+</div>
+<div class="v"><video id="vid" src="ad.mp4" poster="poster.jpg" controls playsinline preload="none" aria-label="App ka chhota video"></video></div>
+<section>
+<h2>Install kaise karein</h2>
+<ol>
+<li>Upar wala peela button dabayein. File download hogi.</li>
+<li>Download hone par file kholein.</li>
+<li>Phone "unknown app" ke baare mein poochhe to Settings mein <b>Allow</b> karein, phir <b>Install</b>.</li>
+</ol>
+<p class="help">Ye app abhi Play Store par nahi hai, isliye phone ye sawaal poochhta hai. App hamesha isi page se ya app ke andar wale update se hi lein.</p>
+</section>
+<section>
+<h2>App mein kya hai</h2>
+<ul>
+<li>Likhte hi total: <b>gopi 850</b>, <b>doodh 2 × 28</b></li>
+<li>Kisse kitna lena hai aur kitne din se</li>
+<li>WhatsApp ya SMS se yaad dilana, PDF hisaab</li>
+<li>Worker khate mein likhe, aapko har naam ka hisaab dikhe</li>
+<li>Bina internet bhi likho</li>
+</ul>
+</section>
+</main>
+<script>
+(function(){
+  var API='https://uab.m-singh737475.workers.dev/cn/hit',s=(/[?&]s=([a-z]{2,12})\b/.exec(location.search)||[])[1]||'link',ua=navigator.userAgent,$=function(i){return document.getElementById(i)};
+  function hit(k){try{fetch(API,{method:'POST',body:JSON.stringify({s:s,k:k}),keepalive:true,credentials:'omit'}).catch(function(){})}catch(e){}}
+  hit('v');$('get').addEventListener('click',function(){hit('dl')});
+  if(!/Android/i.test(ua)){var o=$('other');o.hidden=false;o.textContent=/iPhone|iPad/i.test(ua)?'iPhone par ye app install nahi hota. ':'Phone par lene ke liye wahan tinyurl.com/CalcNoteFreedom kholein. ';var a=document.createElement('a');a.href='../';a.textContent='Yahin browser mein chala kar dekhein';o.appendChild(a)}
+  fetch('https://api.github.com/repos/mahi85180/calcnote-freedom/releases/latest').then(function(r){return r.ok?r.json():null}).then(function(j){var x=j&&(j.assets||[]).filter(function(q){return /\.apk$/.test(q.name)&&/^https:\/\/github\.com\/mahi85180\/calcnote-freedom\/releases\/download\//.test(q.browser_download_url)})[0];if(!x)return;$('get').href=x.browser_download_url;$('info').textContent='Version '+String(j.tag_name).replace(/^v|-build.*$/g,'')+' · '+(x.size/1048576).toFixed(1)+' MB · Android 7 ya naya phone'}).catch(function(){});
+})();
+</script>
+</body>
+</html>
