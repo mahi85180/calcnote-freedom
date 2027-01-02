@@ -777,14 +777,14 @@ const aligned = p => p.evaluate(() => { const m = [...document.querySelectorAll(
     LS.del('cnf_welcome'); welcomeRestore();
   }, backupText);
   await np.waitForSelector('.sheet.open'); await np.waitForTimeout(300);
-  ok((await np.textContent('.sheet.open')).includes('Naya phone hai?'), 'New phone: first start offers to bring the old data back');
+  ok((await np.textContent('.sheet.open')).includes('Gmail se login karein') && !!(await np.$('#welGmail')), 'New phone: first start offers to bring the old data back');
   await np.screenshot({ path: path.join(OUT, 'drive-welcome.png') });
-  await np.click('.sheet.open .btn.ok'); await np.waitForSelector('.sheet.open .btn.ok'); await np.waitForTimeout(300);
+  await np.click('.sheet.open .btn:has-text("Backup file se")'); await np.waitForFunction(() => /khata found/.test((document.querySelector('.sheet.open') || {}).textContent || '')); await np.waitForTimeout(300);
   ok((await np.textContent('.sheet.open')).includes('1 khata'), 'Restore screen counts files and khata', await np.textContent('.sheet.open'));
   await np.click('.sheet.open .btn.ok'); await np.waitForTimeout(900);
   ok(await np.evaluate(() => KH.data.parties.some(p => p.name === 'Gopi') && state.files.length >= 2), 'Notes and khata are back on the new phone');
   await np.waitForTimeout(2800);
-  ok((await np.textContent('.sheet.open')).includes('Google Drive backup chalu karein?'), 'After restore it offers to turn on Drive backup here too');
+  ok((await np.textContent('.sheet.open')).includes('Gmail se login karein?'), 'After restore it offers the Gmail login');
   ok(errs7.length === 0, 'No JS errors (restore)', errs7);
   await nc.close();
 

@@ -2388,11 +2388,11 @@ function extractFiles(data) {
   else if (data && typeof data === 'object') { if (Array.isArray(data.files)) data.files.forEach(consider); Object.values(data).forEach(v => { if (Array.isArray(v)) v.forEach(consider); else consider(v); }); }
   return [...found.values()];
 }
-async function importBackupText(text) {
+async function importBackupText(text, opt = {}) {
   let data; try { data = JSON.parse(text); } catch (e) { toast('That file is not a valid backup'); return 0; }
   const incoming = extractFiles(data); const kh = data && data.khata && typeof data.khata === 'object' ? data.khata : null;
   if (!incoming.length && !kh) { toast('No files found in this backup'); return 0; }
-  const ok = await dialogConfirm({ title: 'Restore backup?', message: `${incoming.length} file${incoming.length === 1 ? '' : 's'}${kh ? ` and ${(kh.parties || []).length} khata` : ''} found. They will be added (nothing is overwritten).`, okText: 'Restore' });
+  const ok = opt.quiet || await dialogConfirm({ title: 'Restore backup?', message: `${incoming.length} file${incoming.length === 1 ? '' : 's'}${kh ? ` and ${(kh.parties || []).length} khata` : ''} found. They will be added (nothing is overwritten).`, okText: 'Restore' });
   if (!ok) return 0;
   await flushSave();
   const folderMap = {};
@@ -2423,6 +2423,7 @@ async function importBackupText(text) {
   }
   await saveFileList();
   const kn = kh ? await khMergeBackup(kh) : 0;
+  if (opt.settings && data.setAll) gApplySettings(data.setAll);
   if (data && data.set && typeof data.set === 'object') { let ch = false; for (const k of KH_SET_KEYS) if (k in data.set && settings[k] === DEFAULTS[k] && typeof data.set[k] === typeof DEFAULTS[k]) { settings[k] = data.set[k]; ch = true; } if (ch) { persistSettings(); refreshOpenPage(); } }      // only what is not set on this phone yet
   toast(`Restored ${added} file${added === 1 ? '' : 's'}${kn ? ` · ${kn} khata` : ''}${skipped ? ` · ${skipped} already present` : ''} ✓`, 2800);
   return added;
@@ -2601,13 +2602,14 @@ function openHelp() {
       el('button', { class: 'btn ok', text: 'Open example', onclick: async () => { Sheet.close(); closeAllPages(); await createFile('Example', [fmtDate(), 'Groceries:', 'Milk 2 × 28', 'Bread: ₹45', 'Eggs 12 x 6.5', 'sum', '', 'gopi 12+7', 'suri 34+40+7', '', 'rent = 15000', 'Rent per year: rent * 12', 'GST price: 2500 + 18%', '// tap any answer to copy it', '']); } }))));
 }
 function docSheet(title, text) { Sheet.show(el('div', {}, el('h3', { text: title }), el('div', { class: 'doc', text }), el('div', { class: 'sheet-actions' }, el('button', { class: 'btn ok', text: 'Close', onclick: () => Sheet.close() })))); }
-const PRIVACY = `${APP.name} does not collect or sell your notes or your khata.\n\n• All files and settings are stored on this device.\n• The app looks for updates (GitHub Releases) and for a message from its maker. With that it tells its version and that it was opened today, so that phones can be counted. No name, number, ID, note or khata is sent. You can switch both off in Settings → Features.\n• Only if you switch on Team, customer links or a cloud backup, the data for that goes to the server you use for it.\n• Backups and exports are created only when you ask for them, and you choose where they go.\n• Uninstalling the app (or clearing its data) deletes everything, so keep a backup.`;
+const PRIVACY = `${APP.name} does not collect or sell your notes or your khata.\n\n• All files and settings are stored on this device.\n• The app looks for updates (GitHub Releases) and for a message from its maker. With that it tells its version and that it was opened today, so that phones can be counted. No name, number, ID, note or khata is sent. You can switch both off in Settings → Features.\n• With Gmail login your notes, khata and settings are kept in a hidden folder of your own Google Drive. Only you and this app can read it; the maker of the app cannot.\n• Only if you switch on Team, customer links or a cloud backup, the data for that goes to the server you use for it.\n• Backups and exports are created only when you ask for them, and you choose where they go.\n• Uninstalling the app (or clearing its data) deletes everything, so keep a backup.`;
 const LICENSES = `qrcode-generator 1.4.4 – MIT License\nCopyright (c) 2009 Kazuhiko Arase\nhttps://github.com/kazuhikoarase/qrcode-generator\n\nmath.js 11.8.0 – Apache License 2.0\nCopyright (C) 2013-2023 Jos de Jong\nhttps://mathjs.org\n\nCapacitor – MIT License\nCopyright (c) 2017-present Ionic\nhttps://capacitorjs.com\n\n${APP.name} – MIT License\n${APP.repo}`;
 
 /* ---------------- Settings pages (schema driven) ---------------- */
 const opt = (v, l) => [v, l];
 const SETTINGS_PAGES = {
   root: { title: 'Settings', items: [
+    { t: 'nav', page: 'gmail', icon: '☁️', label: 'Gmail login', sub: () => GD.on ? GD.st.email + ' · ' + GD.status() : 'Note, khate aur settings aapke Google mein surakshit', when: () => Native.on && GD.allowed() },
     { t: 'section', label: 'Application Settings' },
     { t: 'nav', page: 'ui', icon: 'phone', label: 'UI Settings', sub: 'Toolbar, serial numbers, result column' },
     { t: 'nav', page: 'calc', icon: 'calc', label: 'Calculation Settings', sub: 'Angles, number format, decimals, total' },
@@ -2780,7 +2782,8 @@ const SETTINGS_PAGES = {
   ] },
   backup: { title: 'File backup/restore', items: [
     { t: 'action', icon: 'send', label: 'Backup all files', sub: 'Creates a .json file with every file and folder', run: () => exportBackup() },
-    { t: 'section', label: '☁️ Google Drive backup', when: () => Native.on },
+    { t: 'nav', page: 'gmail', icon: '☁️', label: 'Gmail login', sub: () => GD.on ? GD.st.email + ' · ' + GD.status() : 'Sabse aasan: sab kuch apne aap Google par', when: () => Native.on && GD.allowed() },
+    { t: 'section', label: 'Doosra tareeka: ek file Drive mein', when: () => Native.on },
     { t: 'info', icon: '☁️', label: 'Drive backup', sub: () => Cloud.status(), when: () => Native.on },
     { t: 'action', icon: '☁️', label: 'Google Drive backup chalu karein', sub: 'Ek baar jagah chunein – phir roz apne aap', run: () => Cloud.setup(), when: () => Native.on && (!Cloud.on || settings.cloudErr === 'lost') },
     { t: 'action', icon: 'send', label: 'Abhi Drive pe backup karein', run: () => Cloud.run(true), when: () => Native.on && Cloud.on },
@@ -2933,8 +2936,8 @@ document.addEventListener('touchend', e => {
   else if (open && dx < -70 && Math.abs(dy) < 50) closeSidebar();
 }, { passive: true });
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'hidden') { flushSave(); Lock.leave(); Cloud.auto(1); }
-  else { applyWakeLock(); setTimeout(() => { khAutoBackup(); Cloud.auto(6); }, 4000); Lock.back(); }
+  if (document.visibilityState === 'hidden') { Promise.resolve(flushSave()).then(() => GD.soon(0)); Lock.leave(); Cloud.auto(1); }
+  else { applyWakeLock(); setTimeout(() => { khAutoBackup(); Cloud.auto(6); GD.soon(0); }, 4000); Lock.back(); }
 });
 window.addEventListener('pagehide', () => flushSave());
 if (window.visualViewport) { const vv = window.visualViewport; vv.addEventListener('resize', () => { document.body.style.height = vv.height + 'px'; document.body.classList.toggle('kbd-open', vv.height < window.innerHeight - 140 && document.activeElement === ED); if (document.activeElement === ED) requestAnimationFrame(caretVisible); }); }
@@ -2962,7 +2965,7 @@ async function init() {
   const app = Native.p('App'); if (app) { try { app.addListener('backButton', nativeBack); } catch (e) {} }
   if (!Native.on && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   Updater.auto(); setTimeout(() => Remote.auto().catch(e => console.error(e)), 9000);
-  setTimeout(() => { khAutoBackup(); Cloud.auto(6); KhSnap.daily().catch(e => console.error(e)); }, 8000);
+  setTimeout(() => { khAutoBackup(); Cloud.auto(6); GD.soon(0); setTimeout(gNews, 12000); KhSnap.daily().catch(e => console.error(e)); }, 8000);
   SendQ.start();
   if (teamOn()) { teamApplyLocalRole(); staffLockCheck(); setTimeout(() => teamConnect(), 600); }
   setTimeout(() => { try { welcomeRestore(); } catch (e) {} }, 1500); setTimeout(() => { try { khNews(); } catch (e) { console.error(e); } }, 3500);

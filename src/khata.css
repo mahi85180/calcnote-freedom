@@ -315,3 +315,7 @@ html[data-theme="dark"] .kp-guess .kp-gr,html[data-theme="black"] .kp-guess .kp-
 html[data-theme="dark"] .kp-line .kp-dup.ask,html[data-theme="black"] .kp-line .kp-dup.ask,html[data-theme="dark"] .kp-line.hot>.kp-dup,html[data-theme="black"] .kp-line.hot>.kp-dup,html[data-theme="dark"] .kp-hot b,html[data-theme="black"] .kp-hot b,html[data-theme="dark"] .kp-lim,html[data-theme="black"] .kp-lim,html[data-theme="dark"] .chip.late,html[data-theme="black"] .chip.late,html[data-theme="dark"] .kv-main .mid .kv-d.late,html[data-theme="black"] .kv-main .mid .kv-d.late{color:#FDBA74}
 html[data-theme="dark"] .kh-a,html[data-theme="black"] .kh-a{color:#93B4FF}
 .kf-steps{margin:4px 0 14px;padding-left:22px;display:grid;gap:8px;font-size:15px;line-height:1.4}
+.g-page{padding:14px}.g-card{background:var(--kk-card,var(--card));border:1px solid var(--kk-line,var(--line));border-radius:16px;padding:18px;margin-bottom:12px}
+.g-card h3{margin:0 0 8px;font-size:20px;color:var(--kk-ink,var(--text))}.g-card p{margin:0 0 14px;font-size:15px;line-height:1.5;color:var(--kk-soft,var(--text-2))}.g-mail{overflow-wrap:anywhere}
+.g-go{width:100%;min-height:50px;font-size:17px}.g-card .g-ok{color:var(--kk-give,#067647);font-weight:600}.g-card .g-bad{color:var(--kk-get,#B42318);font-weight:600}
+.g-row .mid small{font-size:13px;color:var(--kk-soft,var(--text-2));line-height:1.4}.g-i{font-size:20px;width:28px;text-align:center}.g-page .kk-note{white-space:pre-line}

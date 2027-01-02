@@ -1,5 +1,12 @@
 📱 **Install:** neeche se `.apk` download karein → kholein → "Install unknown apps" allow karein. Purani app ke **upar** hi install hota hai – saara hisaab rehta hai. Jinke paas app pehle se hai: app khud update dikhayegi (ya Settings → Check for update).
 
+## Naya in 5.3
+
+- **Gmail se login** – Settings → Gmail login. Saare note, khate aur settings aapke apne Google Drive ke chhupe hue folder mein apne aap sync hote hain, har badlav ke kareeb ek minute baad.
+- **Naya phone?** Usi Gmail se login karein, sab wapas aa jayega – settings bhi.
+- **Purani copy:** pichhle 10 din ki alag copy rehti hai, galti ho jaaye to wapas la sakte hain.
+- App ko aapki mail, photo ya Drive ki doosri files nahi dikhtin. PIN aur password sync nahi hote.
+
 ## Naya in 5.2
 
 - **Chhota link:** app share karne par ab tinyurl.com/CalcNoteFreedom jaata hai.

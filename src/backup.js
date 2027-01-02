@@ -8,10 +8,10 @@ const CLOUD_KEYS = ['cloudUri', 'cloudName', 'cloudWhere', 'cloudAt', 'cloudErr'
 /* shop name, UPI, messages …: part of a backup, so a new phone is ready at once */
 const KH_SET_KEYS = ['khataShop', 'khataShopPhone', 'khataUpi', 'khataMsg', 'khataLang', 'khataChannel', 'khataWaApp', 'khataReason', 'khataLink', 'khataLinkSms', 'khataLive', 'khataCard', 'khataBulk', 'smsShort', 'smsLimit'];
 async function backupData(auto) {
-  removeEmptyPendingDate(); await flushSave(); await khLoad(); await khSaving;
+  if (!auto || document.activeElement !== ED) removeEmptyPendingDate(); await flushSave(); await khLoad(); await khSaving;
   const files = []; for (const m of state.files) { const r = await Store.get(m.id); if (r) files.push(Object.assign({}, r, { folder: m.folder, pinned: m.pinned })); }
   const set = {}; for (const k of KH_SET_KEYS) if (settings[k] !== undefined && settings[k] !== DEFAULTS[k]) set[k] = settings[k];
-  return { app: 'CalcNote', edition: 'Freedom', version: 50, set, exportedAt: new Date().toISOString(), auto: !!auto, folders: state.folders, files, trash: state.trash.length, khata: KH.data };
+  return { app: 'CalcNote', edition: 'Freedom', version: 50, set, exportedAt: new Date().toISOString(), auto: !!auto, setAll: gSettings(), folders: state.folders, files, trash: state.trash.length, khata: KH.data };
 }
 const backupCount = d => (d.files || []).filter(f => (f.rows || []).some(r => String(r.text || '').trim()) || (f.sheets || []).some(sh => (sh.rows || []).some(r => String(r.text || '').trim()))).length + ((d.khata && d.khata.parties) || []).length;
 function setQuiet(k, v) { settings[k] = v; persistSettings(); }
@@ -74,7 +74,7 @@ const Cloud = {
     let r; try { r = await p.open(); } catch (e) { toast('File nahi khuli'); return; }
     if (!r || r.cancelled || !r.text) return;
     const n = await importBackupText(r.text);
-    if (n && !this.on) setTimeout(() => dialogConfirm({ title: '☁️ Google Drive backup chalu karein?', message: 'Taaki aage bhi data roz Drive pe surakshit rahe.', okText: 'Chalu karein' }).then(ok => ok && this.setup()), 3200);
+    if (n && !dataSafe() && GD.allowed()) setTimeout(() => dialogConfirm({ title: '☁️ Gmail se login karein?', message: 'Taaki aage bhi har badlav aapke Google mein surakshit rahe.', okText: 'Login karein' }).then(ok => ok && GD.login()), 3200);
   },
   async off() {
     const ok = await dialogConfirm({ title: 'Drive backup band karein?', message: 'Drive pe pehle se bani file wahin rahegi. Aage ke badlav uspar nahi jaayenge.', okText: 'Band karein', danger: true });
@@ -96,10 +96,10 @@ function welcomeRestore() {
   LS.set('cnf_welcome', '1');
   const empty = !state.files.some(f => f.lines > 0) && !(KH.data && KH.data.parties.length);
   if (empty) {
-    Sheet.show(el('div', {}, el('h3', { text: '👋 Swagat hai!' }), el('p', { class: 'msg', text: 'Naya phone hai? Purana saara hisaab aur khate Google Drive ya backup file se wapas laa sakte hain.' }),
-      el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Naya shuru karein', onclick: () => Sheet.close() }), el('button', { class: 'btn ok', text: '☁️ Wapas laayein', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => Cloud.restore(), 280); } }))));
-  } else if (!Cloud.on) {
-    Sheet.show(el('div', {}, el('h3', { text: '☁️ Naya: Google Drive backup' }), el('p', { class: 'msg', text: 'Abhi aapka saara hisaab sirf is phone mein hai. Phone kho gaya ya badla to data chala jaayega.\nGoogle Drive backup chalu karein – roz apne aap surakshit, naye phone mein ek tap mein wapas.' }),
-      el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Baad mein', onclick: () => Sheet.close() }), el('button', { class: 'btn ok', text: 'Chalu karein', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => Cloud.setup(), 280); } }))));
+    Sheet.show(el('div', {}, el('h3', { text: '👋 Swagat hai!' }), el('p', { class: 'msg', text: 'Apne Gmail se login karein: hisaab, khate aur settings aapke Google Drive mein surakshit rahenge. Pehle se data hai to usi Gmail se wapas aa jayega.' }), el('button', { class: 'btn ok g-go', id: 'welGmail', text: 'Gmail se login karein', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => GD.login(), 280); } }),
+      el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Naya shuru karein', onclick: () => Sheet.close() }), el('button', { class: 'btn cancel', text: 'Backup file se', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => Cloud.restore(), 280); } }))));
+  } else if (!dataSafe()) {
+    Sheet.show(el('div', {}, el('h3', { text: '☁️ Gmail se login karein' }), el('p', { class: 'msg', text: 'Abhi aapka saara hisaab sirf is phone mein hai. Phone kho gaya ya badla to data chala jaayega.\nGmail se login karein – har badlav apne aap surakshit, naye phone mein usi Gmail se sab wapas.' }),
+      el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Baad mein', onclick: () => Sheet.close() }), el('button', { class: 'btn ok', text: 'Login karein', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => GD.login(), 280); } }))));
   }
 }
