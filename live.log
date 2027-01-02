@@ -1,0 +1,55 @@
+[36m[1mi  emulators:[22m[39m Starting emulators: auth, firestore
+[36m[1mi  emulators:[22m[39m Detected demo project ID "demo-calcnote", emulated services will use a demo configuration and attempts to access non-emulated services for this project will fail.
+[36m[1mi  firestore:[22m[39m Firestore Emulator logging to [1mfirestore-debug.log[22m
+[32m[1m✔  firestore:[22m[39m Firestore Emulator was started in standard edition.
+[32m[1m✔  firestore:[22m[39m Firestore Emulator UI websocket is running on 9150.
+[36m[1mi [22m[39m Running script: [1mnode tests/live-test.js[22m
+
+[Live] owner, second owner phone, worker – real SDK, real rules
+  ✓ Team made
+  ✓ Everything sent
+  ✓ Second owner phone joins in one step
+  ✓ It gets notes, khata, settings
+  ✓ Worker joins
+  ✓ Worker sees the khata
+  ✓ The same code on another phone is refused by the server
+  ✓ Published on A → worker sees ₹500
+  ✓ Worker’s new note reaches the owner
+  ✓ His change arrives
+  ✓ Owner sees: "gopi 30 → gopi 35", "suri 20" deleted
+  ✓ A promise noted by the worker reaches the khata
+  ✓ Cash ledger: worker sees what the owner wrote
+
+[Live] customer page
+  ✓ Statement is online, readable with the link only
+  ✓ The list of all pages cannot be read
+  ✓ After "new link" the old one is dead
+
+[Live] without internet
+  ✓ App closed offline, opened again → note and change arrive
+  ✓ Same login after a restart
+  ✓ Both phones write in the same note at once: both lines on both
+
+[Live] permissions and leaving
+  ✓ All phones on the new app → the server gets strict
+  ✓ Khata switched off for the worker → only names left on his phone
+  ✓ The server refuses him khata, numbers, other phones, activity
+  ✓ Removed worker is out
+  ✓ Nothing of the shop stays on his phone (cache, login, notes)
+  ✓ He can come back with a new code (new login)
+  ✓ … and stays connected after a restart
+
+[Live] big blocks
+  ✓ 1,000 entries of one block arrive
+  ✓ No JS errors on A
+  ✓ No JS errors on B
+  ✓ No JS errors on W
+  ✓ No JS errors on X
+
+LIVE PASS 31  FAIL 0
+[32m[1m✔ [22m[39m Script exited successfully (code 0)
+[36m[1mi  emulators:[22m[39m Shutting down emulators.
+[36m[1mi  firestore:[22m[39m Stopping Firestore Emulator
+[36m[1mi  auth:[22m[39m Stopping Authentication Emulator
+[36m[1mi  hub:[22m[39m Stopping emulator hub
+[36m[1mi  logging:[22m[39m Stopping Logging Emulator
