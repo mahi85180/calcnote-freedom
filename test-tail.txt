@@ -1,0 +1,60 @@
+  ✓ Message is shown, as plain text
+  ✓ Only once
+  ✓ A changed message comes again; a bad link gets no button
+  ✓ New teams switched off
+  ✓ Server away: the last answer stays, no trouble
+  ✓ Switched on again
+  ✓ Old build: reminded to update, once a day
+  ✓ Update check switched off: nothing is asked
+  ✓ Download page: button goes straight to the newest file
+  ✓ Visit is counted with its source
+  ✓ Download press is counted
+  ✓ Fits on a phone
+  ✓ No JS errors
+
+REMOTE PASS 17  FAIL 0
+
+[Gmail] login and first copy
+  ✓ Cancelled: stays logged out
+  ✓ Login → everything is sent
+  ✓ One newest file and one of today
+  ✓ Notes, khata and settings are in it
+  ✓ PIN and owner password are not in it
+  ✓ Nothing changed: nothing is sent again
+  ✓ A change is noticed by itself
+  ✓ Newest file is rewritten, no second one
+
+[Gmail] new phone
+  ✓ Old phone’s data is offered
+  ✓ The empty phone has not written anything
+  ✓ Khata and notes are back
+  ✓ Settings too
+  ✓ Each phone has its own files
+  ✓ Brought twice: nothing doubles
+  ✓ Old WebView can read the copy too
+
+[Gmail] trouble
+  ✓ No internet: stays marked
+  ✓ Internet back: sent
+  ✓ Key ran out: a new one without asking
+  ✓ Drive full: said on the khata page
+  ✓ Half a file arrived: not taken as done
+  ✓ Login taken away by Google → one tap to log in again
+  ✓ Phone suddenly empty: the good copy stays
+  ✓ Old daily copies are cleared: 10 days + 6 months stay
+
+[Gmail] other account, big data, worker, logout
+  ✓ Phone with data: only offered, nothing changed
+  ✓ Other Gmail: its own folder
+  ✓ Very big data goes in the long way
+  ✓ Logout: data stays on the phone and at Google
+  ✓ After that nothing is sent
+  ✓ Still logged in after a restart
+  ✓ Phone becomes a worker’s phone: logged out
+  ✓ Phone without login: told about it
+  ✓ … once
+  ✓ No JS errors on A
+  ✓ No JS errors on B
+  ✓ No JS errors on C
+
+GMAIL PASS 35  FAIL 0
