@@ -2965,7 +2965,7 @@ async function init() {
   const app = Native.p('App'); if (app) { try { app.addListener('backButton', nativeBack); } catch (e) {} }
   if (!Native.on && 'serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
   Updater.auto(); setTimeout(() => Remote.auto().catch(e => console.error(e)), 9000);
-  setTimeout(() => { khAutoBackup(); Cloud.auto(6); GD.soon(0); KhSnap.daily().catch(e => console.error(e)); }, 8000);
+  setTimeout(() => { khAutoBackup(); Cloud.auto(6); GD.soon(0); setTimeout(gNews, 12000); KhSnap.daily().catch(e => console.error(e)); }, 8000);
   SendQ.start();
   if (teamOn()) { teamApplyLocalRole(); staffLockCheck(); setTimeout(() => teamConnect(), 600); }
   setTimeout(() => { try { welcomeRestore(); } catch (e) {} }, 1500); setTimeout(() => { try { khNews(); } catch (e) { console.error(e); } }, 3500);

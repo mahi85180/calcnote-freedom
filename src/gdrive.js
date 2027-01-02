@@ -138,3 +138,10 @@ SETTINGS_PAGES.gmail = { title: 'Google account', render: body => {
     el('p', { class: 'kk-note', text: 'Har badlav ke kareeb ek minute baad apne aap sync hota hai. Internet na ho to aate hi.\nDo phone par ek saath kaam karna ho to Team ka istemal karein – ye har phone ki alag copy rakhta hai.' }));
   body.replaceChildren(w);
 } };
+/* once, on phones that were here before the login existed */
+function gNews(tries = 0) {
+  if (!Native.on || GD.on || !GD.allowed() || LS.get('cnf_gnews', '')) return; if (!state.files.some(f => f.lines > 0) && !(KH.data && KH.data.parties.length)) return;
+  if (Sheet.isOpen || pageStack.length || document.hidden || document.activeElement === ED || $('#lock').classList.contains('open')) { if (tries < 30) setTimeout(() => gNews(tries + 1), 6000); return; } LS.set('cnf_gnews', '1');
+  Sheet.show(el('div', { id: 'gNews' }, el('h3', { text: '☁️ Naya: Gmail se login' }), el('p', { class: 'msg', text: 'Saare note, khate aur settings aapke apne Google mein surakshit. Phone kho jaaye ya badle, usi Gmail se login karte hi sab wapas.' }),
+    el('div', { class: 'sheet-actions' }, el('button', { class: 'btn cancel', text: 'Baad mein', onclick: () => Sheet.close() }), el('button', { class: 'btn ok', text: 'Login karein', onclick: () => { Sheet.onClose = null; Sheet.close(); setTimeout(() => GD.login(), 280); } }))));
+}

@@ -39,7 +39,7 @@ const smsBox = () => adb('shell content query --uri content://sms --projection a
   start(); await connect(); await wait(2500); shot('03-new-start');
   const v = await ev(async () => { const out = []; for (const f of state.files) { const r = await Store.get(f.id); out.push(sheetsFromRecord(r).map(s => s.text).join('|')); } return { ver: APP.version, native: Native.on, notes: out, trouble: !!document.querySelector('#trouble'), kind: await Store.kind() }; }); console.log('   ', JSON.stringify(v));
   if (typed) ok(v.notes.join('\n').includes('gopi 512') && v.notes.join('\n').includes('suri 34'), 'Notes of the old version are still there', v); else console.log('   (nothing could be typed into the old version on this phone)'); ok(v.native && !v.trouble && v.kind === 'IndexedDB', 'App runs natively, storage fine', v);
-  await ev(() => { Sheet.onClose = null; if (Sheet.isOpen) Sheet.close(); LS.set('cnf_welcome', '1'); });
+  await ev(() => { Sheet.onClose = null; if (Sheet.isOpen) Sheet.close(); LS.set('cnf_welcome', '1'); LS.set('cnf_gnews', '1'); });
   const step = async (n, f) => {
     try { await f(); } catch (e) {
       const f1 = 'err-' + n.replace(/\W+/g, '_'), pid = adb(`shell pidof ${PKG}`).trim(), L = adb('logcat -d -v time').split('\n'); ok(false, n + ' – stopped', [String(e && e.message), 'pid ' + (pid || 'none')]); shot(f1); fs.writeFileSync(path.join(OUT, f1 + '.txt'), L.slice(-3000).join('\n'));
