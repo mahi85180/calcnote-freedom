@@ -11,6 +11,7 @@ public class MainActivity extends BridgeActivity {
         registerPlugin(KhataSenderPlugin.class);
         registerPlugin(BackupFilePlugin.class);
         registerPlugin(GuardPlugin.class);
+        registerPlugin(GoogleDrivePlugin.class);
         super.onCreate(savedInstanceState);
     }
 }

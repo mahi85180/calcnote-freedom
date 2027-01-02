@@ -797,7 +797,7 @@ async function teamJoin(codeIn) {
   return true;
 }
 /* a copy of this phone's own files made before joining must not be overwritten by the shop's data */
-async function khAutoOff() { if (teamWorker() && Cloud.on) { const u = settings.cloudUri; for (const k of CLOUD_KEYS) settings[k] = k === 'cloudCount' ? 0 : ''; persistSettings(); const p = Cloud.plugin(); if (p) { try { await p.release({ uri: u }); } catch (e) {} } } }
+async function khAutoOff() { if (teamWorker() && GD.on) await GD.stop(); if (teamWorker() && Cloud.on) { const u = settings.cloudUri; for (const k of CLOUD_KEYS) settings[k] = k === 'cloudCount' ? 0 : ''; persistSettings(); const p = Cloud.plugin(); if (p) { try { await p.release({ uri: u }); } catch (e) {} } } }
 /* this phone leaves (owner: the team stays in the cloud for the other phones) */
 async function teamLeaveLocal(removed) {
   if (Team.leaving) return; Team.leaving = true;

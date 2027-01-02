@@ -826,8 +826,9 @@ function khRenderList(body) {
     else khScanNotes().then(drawPend).catch(e => console.error(e));
   }
   wrap.append(pend);
-  if (Native.on && !Cloud.on && can('backup')) wrap.append(el('button', { class: 'kk-pend kk-cloud', id: 'khCloud', onclick: () => Cloud.setup() }, el('span', { text: '☁️' }), el('span', { class: 'm' }, el('b', { text: 'Backup sirf is phone mein hai' }), el('small', { text: 'Google Drive backup chalu karein – phone kho jaaye tab bhi data bachega' })), el('span', { text: '›' })));
-  else if (Native.on && settings.cloudErr === 'lost' && can('backup')) wrap.append(el('button', { class: 'kk-pend kk-cloud', onclick: () => Cloud.setup() }, el('span', { text: '⚠' }), el('span', { class: 'm' }, el('b', { text: 'Drive backup ruk gaya hai' }), el('small', { text: 'Tap karke jagah dobara chunein' })), el('span', { text: '›' })));
+  if (Native.on && GD.on && /^(login|full|empty)$/.test(GD.st.err || '') && GD.allowed()) wrap.append(el('button', { class: 'kk-pend kk-cloud', id: 'khGoogle', onclick: () => openPage('gmail') }, el('span', { text: '⚠' }), el('span', { class: 'm' }, el('b', { text: 'Google par sync ruk gaya hai' }), el('small', { text: GD.errText(GD.st.err) })), el('span', { text: '›' })));
+  else if (Native.on && !dataSafe() && GD.allowed()) wrap.append(el('button', { class: 'kk-pend kk-cloud', id: 'khCloud', onclick: () => openPage('gmail') }, el('span', { text: '☁️' }), el('span', { class: 'm' }, el('b', { text: 'Data sirf is phone mein hai' }), el('small', { text: 'Gmail se login karein – phone kho jaaye tab bhi sab bachega' })), el('span', { text: '›' })));
+  else if (Native.on && !GD.on && settings.cloudErr === 'lost' && can('backup')) wrap.append(el('button', { class: 'kk-pend kk-cloud', onclick: () => Cloud.setup() }, el('span', { text: '⚠' }), el('span', { class: 'm' }, el('b', { text: 'Drive backup ruk gaya hai' }), el('small', { text: 'Tap karke jagah dobara chunein' })), el('span', { text: '›' })));
   const q = el('input', { type: 'search', class: 'kk-q', placeholder: 'Naam ya number khojein', value: KHU.q, autocomplete: 'off' });
   const listBox = el('div', { class: 'kk-list' });
   const drawList = () => {
